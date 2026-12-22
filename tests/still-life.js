@@ -20,13 +20,16 @@ for (const lesson of Object.values(OrganicLessons)) {
   assert.ok(circles.length >= 5);
   for (const c of circles) assert.equal(c.rx, c.ry);
 }
+assert.equal(upright.base.y, StillLife.box.y1);
+assert.ok(upright.base.z < StillLife.box.z1 && upright.base.z + upright.r > StillLife.box.z1);
+assert.notEqual(upright.base.x, (StillLife.box.x0 + StillLife.box.x1) / 2);
 assert.equal(cross.tip, cross.r);
 assert.equal(column.r, upright.r);
 assert.equal(column.tip, column.r);
 assert.ok(column.base.x - column.r > StillLife.box.x1);
 for (let i = 0; i < 360; i++) {
   const [a, b] = joints((i * Math.PI) / 180);
-  assert.ok(a.x < 0 && b.x > 0);
+  assert.ok(a.x < upright.base.x && b.x > upright.base.x);
   for (const p of [a, b]) {
     onSurface(p, upright);
     onSurface(p, cross);
@@ -90,11 +93,35 @@ for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
         for (const step of [10, 11]) {
           const level = step === 10 ? 0 : column.h;
           if (level === eyeY) continue;
+          // Check the measured two-dimensional construction against rays
+          // through independently projected points of the original 3D ring.
+          const markers = ops.filter((o) => o.step === 9 && o.type === 'dot');
+          const offset = step === 10 ? markers.length - 4 : 0;
+          const contacts = markers.slice(offset, offset + 4);
+          const pick = (key, sign) => contacts.reduce((a, b) => (sign * a[key] > sign * b[key] ? a : b));
+          const measured = StillLife.measuredEllipse(
+            pick('x', -1),
+            pick('x', 1),
+            pick('y', -1),
+            pick('y', 1),
+          );
+          for (const pixel of [
+            ...measured.cuts.map((c) => c.contact),
+            ...measured.circle.filter((_, i) => i % 12 === 0),
+          ]) {
+            const depth = (cam.f * (cam.eyeY - level)) / (pixel.y - cam.horizonY);
+            const lateral = ((pixel.x - cam.cx) * depth) / cam.f;
+            const x = cam.camPos.x + lateral * Math.cos(cam.yaw) + depth * Math.sin(cam.yaw);
+            const z = cam.camPos.z + lateral * Math.sin(cam.yaw) - depth * Math.cos(cam.yaw);
+            assert.ok(Math.abs(Math.hypot(x - column.base.x, z - column.base.z) - column.r) < 1e-7);
+          }
           const cut = ops.filter((o) => o.step === step);
           assert.equal(cut.filter((o) => o.type === 'dot').length, 9);
           assert.equal(cut.filter((o) => o.type === 'polyline' && o.points.length > 2).length, 4);
           assert.equal(
-            cut.filter((o) => o.type === 'polyline' && o.color === SketchEngine.PALETTE.red).length,
+            cut.filter(
+              (o) => o.type === 'polyline' && o.color === SketchEngine.PALETTE.red && o.width === 1.65,
+            ).length,
             4,
           );
         }

@@ -17,7 +17,7 @@
   const paper = Object.freeze({ width: 800, height: 1060 });
   const thumb = paper.width * 0.08;
   const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 2.4, z0: -1.24, z1: 1.24 };
-  const upright = { base: point(0, box.y1, 0), axis: Y, u: X, v: Z, r: 1.08, h: 3.24, tip: 0 };
+  const upright = { base: point(-0.18, box.y1, 0.58), axis: Y, u: X, v: Z, r: 1.08, h: 3.24, tip: 0 };
   const column = {
     base: point(3.4, 0, box.z1 - upright.r),
     axis: Y,
@@ -28,7 +28,7 @@
     tip: upright.r,
   };
   const cross = {
-    base: shift(point(0, box.y1 + upright.h * 0.45, 0), along, -2.24),
+    base: shift(shift(upright.base, Y, upright.h * 0.45), along, -2.24),
     axis: along,
     u: Y,
     v: across,
@@ -50,8 +50,9 @@
     const k = upright.r / upright.h,
       R = k * (end(upright).y - p.y);
     const A = d.x * d.x + d.z * d.z - (k * d.y) ** 2;
-    const B = 2 * (p.x * d.x + p.z * d.z + R * k * d.y);
-    const C = p.x * p.x + p.z * p.z - R * R;
+    const q = shift(p, upright.base, -1);
+    const B = 2 * (q.x * d.x + q.z * d.z + R * k * d.y);
+    const C = q.x * q.x + q.z * q.z - R * R;
     const delta = Math.sqrt(B * B - 4 * A * C);
     return [(-B - delta) / (2 * A), (-B + delta) / (2 * A)].map((f) => shift(p, d, f));
   }
@@ -158,14 +159,14 @@
       '先连顶面四点，再把上下对应的点竖直连接，最后连底边。顺着同向棱检查透视收缩，挡住的棱只轻轻带过。',
     ],
     [
-      '给锥底套方框',
-      '在顶面内留出四边',
-      '先连顶面对角线找中心。底座是长方形，圆锥底要另取一个与顶面同向的透视正方形，四周留出窄边。',
+      '先定锥心，再套方框',
+      '量前后偏移，再与锥轴相交',
+      '对照 3D 俯视图，锥心偏左、靠前。先在侧棱量出前后位置，沿顶面横向退线与锥尖垂线相交。再按灰色底圆的范围画外切方框，框边和底座同向，不共用中心。',
     ],
     [
       '切去四个角',
       '找四个边中点，再补四点',
-      '画方框对角线，再过中心向两个灭点送线，得到四个边中点。切掉四角，圆还要与四段新边相切。切点在边上，别连八边形的顶点。',
+      '只连锥底外框的对角线，检查交点是否与锥心重合。沿两组退线找四个边切点，切掉四角再补四个切点。底座顶面的中心与锥心不同。',
     ],
     [
       '分弧画锥底',
@@ -178,24 +179,24 @@
       '从空间圆心的投影竖直往上找到锥尖。左右两笔刚好擦住底圆，接触处不能折。背弧擦淡，留下近处的底弧。',
     ],
     [
-      '先立圆柱的两侧',
-      '用左右轮廓定宽，再量高度',
-      '对照左侧底座，先定圆柱最左和最右的位置，沿两侧各立一条竖线。分别标出顶圆和底圆在两侧相切的位置，检查上下是否对齐。',
+      '沿柱身找左右切点',
+      '先量两侧，再点出转弯处',
+      '对照浅灰的模型投影，把竖线从外侧移到刚碰到柱身的位置。竖线与上下圆弧相接的四处就是侧切点。左右切点允许一高一低。',
     ],
     [
-      '套长方形，找上下开口',
-      '左右定宽，上下定高',
-      '在两侧竖线之间分别框出顶圆和底圆的高低。长方形只管外形，先不连圆弧。比较两个开口，离视平线越远，开口越大。',
+      '量开口，框住四个极点',
+      '上下作水平切线，左右沿用竖线',
+      '从最高和最低处各引一条水平线，和两条竖线合成外接长方形。红点是实测极点，通常不在边中点。仅有框的宽高还不能确定椭圆倾斜多少。',
     ],
     [
-      '底面割圆',
-      '透视方框 → 对角线 → 切角 → 底圆',
-      '底圆和左侧底座同在桌面上。过圆心作与底座两组边同向的透视中线，找到四个边切点。切四角再补四点，逐段画弧。浅色长方形只用来核对宽高。',
+      '底圆就地切角',
+      '保留四个红点，再定四个青点',
+      '连原框对角线，交点为椭圆中心。从中心向各角按图示比例取青点，过青点平行另一条对角线切角。右上比例取右侧红点距底边的高度除以框高，再开平方；右下从顶边量。',
     ],
     [
-      '顶面割圆',
-      '竖直移框，再找八个切点',
-      '沿底面方框的四角竖直向上找顶框。重画对角线、中线、切角和圆弧，不能直接复制底圆。平视时圆面缩成线。',
+      '按顶圆自己的开口再切',
+      '上、下两框分别量取',
+      '顶圆沿用两条竖线，开口单独量。手绘时可先在半对角线约七成处轻点，再按倾斜修正，顺着四红四青八个切点走弧。平视时只画一条线。',
     ],
     [
       '顺着两侧收线',
@@ -269,6 +270,42 @@
     }
     if (run.length > 1) runs.push(run);
     return runs;
+  }
+
+  // Reconstruct a projected ellipse from its screen-space bounds and right
+  // contact. In normalized coordinates x² - 2ρxy + y² = 1 - ρ², where
+  // ρ is the normalized ordinate of the right contact. On y = ±x the
+  // tangent point is sqrt((1 ± ρ)/2) of the way from center to corner.
+  function measuredEllipse(left, right, high, low) {
+    const cx = (left.x + right.x) / 2,
+      cy = (high.y + low.y) / 2;
+    const w = (right.x - left.x) / 2,
+      h = (low.y - high.y) / 2;
+    const center = { x: cx, y: cy };
+    const rect = [
+      { x: left.x, y: high.y },
+      { x: right.x, y: high.y },
+      { x: right.x, y: low.y },
+      { x: left.x, y: low.y },
+    ];
+    if (h < 0.015) return { rect, center };
+    const rho = Math.max(-1, Math.min(1, (right.y - cy) / h));
+    const cuts = rect.map((corner, i) => {
+      const fraction = Math.sqrt((1 + (i % 2 ? -rho : rho)) / 2);
+      const x = corner.x - cx,
+        y = corner.y - cy;
+      const contact = { x: cx + fraction * x, y: cy + fraction * y };
+      // Truncate the tangent at the two neighboring sides.
+      const span = 1 - fraction;
+      const ends = [-1, 1].map((s) => ({ x: contact.x + s * span * x, y: contact.y - s * span * y }));
+      return { contact, ends, fraction };
+    });
+    const circle = samples((t) => {
+      const angle = 2 * Math.PI * t,
+        x = Math.cos(angle);
+      return { x: cx + w * x, y: cy + h * (rho * x + Math.sqrt(1 - rho * rho) * Math.sin(angle)) };
+    }, 144).slice(0, -1);
+    return { rect, center, cuts, circle };
   }
 
   function build(params, pierce) {
@@ -415,11 +452,11 @@
 
       const foot = proj(s.base),
         head = proj(end(s));
-      for (const p of [foot, head]) {
+      for (const p of s === upright ? [head] : [foot, head]) {
         dotAt(p);
         ops[ops.length - 1].fadeAfter = until;
       }
-      pencil([foot, head], { ...blockStyle, dash: [6, 5] }, 0.75);
+      if (s !== upright) pencil([foot, head], { ...blockStyle, dash: [6, 5] }, 0.75);
 
       const edges = sides(s, eye);
       if (edges.length === 2) {
@@ -511,9 +548,39 @@
     }
     step = 4;
     const foot = square(upright);
-    for (const i of [4, 5]) pencil([corners[i], corners[i + 2]], guide);
-    dotAt(foot.center);
-    frameCircle(foot, 6.45);
+    // Use the model as a measuring reference. The two squares share
+    // vanishing directions only; their centers are independent.
+    function reference(points) {
+      add(
+        'fill',
+        { layer: 'marks', points, color: P.graphiteMid, alpha: 0.12, fadeAfter: step + 1.1, fadeTo: 0 },
+        0.65,
+      );
+    }
+    reference(foot.circle);
+    const apex = proj(end(upright)),
+      c = foot.center;
+    pencil([apex, { x: c.x, y: c.y + 18 }], axis);
+    const sideX = fromRight ? box.x1 : box.x0;
+    const depthMark = proj(point(sideX, box.y1, upright.base.z));
+    const corner = proj(point(sideX, box.y1, box.z1));
+    pencil([corner, depthMark], { ...guide, width: 2.6, color: P.teal });
+    dotAt(depthMark, 'marks', P.teal);
+    pencil([depthMark, c], { ...guide, dash: [6, 4], color: P.teal });
+    dotAt(c);
+    const front = proj(point(upright.base.x, box.y1, box.z1));
+    tick(front, true, 7, P.teal);
+    pencil([front, foot.midpoints[2]], { ...axis, dash: null, width: 2.5 });
+    for (const j of [2, 0, 3, 1]) {
+      const m = foot.midpoints[j];
+      pencil([c, m], { ...guide, dash: [4, 4] }, 0.65);
+      dotAt(m);
+      pencil(
+        [foot.sqCorners[j], foot.sqCorners[(j + 1) % 4]],
+        { ...guide, fadeAfter: 6.45, overshoot: 3 },
+        0.95,
+      );
+    }
     step = 5;
     cut(foot);
     step = 6;
@@ -526,6 +593,7 @@
     const uprightPaths = [...coneSides, ring(upright)];
     for (const path of uprightPaths) ink(path, foundation, pierce ? { fadeAfter: 17.35, fadeTo: 0 } : {});
     step = 8;
+    for (const top of [false, true]) reference(ring(column, top).map(proj));
     // A horizontal circle projects to a conic. Its paper-space bounding
     // rectangle is distinct from the perspective square used for the cone.
     for (const [foot, head] of rails) {
@@ -542,6 +610,7 @@
       dotAt(foot);
     }
     step = 9;
+    const measured = [];
     for (const top of [true, false]) {
       // Side contacts come from tangent generators. Vertical extremes have
       // minimum/maximum camera depth, with the order reversed below eye level.
@@ -550,44 +619,60 @@
       const angles = contacts.map((t) => (t + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
       const at = (t) => proj(rim(column, t, top));
       const points = angles.map(at);
-      const [, , low, high] = limits(points);
-      const x0 = rails[0][0].x,
-        x1 = rails[1][0].x;
-      const style = { ...guide, fadeAfter: 10, fadeTo: 0.1, roughness: 0.15 };
-      const rect = [
-        { x: x0, y: high.y },
-        { x: x1, y: high.y },
-        { x: x1, y: low.y },
-        { x: x0, y: low.y },
-      ];
-
-      if (low.y - high.y < 0.03) {
-        pencil(rect.slice(0, 2), style);
+      const [left, right, low, high] = limits(points);
+      const shape = measuredEllipse(left, right, high, low);
+      measured.push({ ...shape, points });
+      const style = { ...guide, fadeAfter: 12, fadeTo: 0, roughness: 0.12, alpha: 0.55 };
+      if (!shape.circle) {
+        pencil(shape.rect.slice(0, 2), style);
         continue;
       }
+      reference(ring(column, top).map(proj));
       for (const p of [high, low]) tick(p, true, 8);
-      for (let i = 0; i < 4; i++) pencil([rect[i], rect[(i + 1) % 4]], style, 0.7);
+      for (let i = 0; i < 4; i++) pencil([shape.rect[i], shape.rect[(i + 1) % 4]], style, 0.7);
       for (const p of points) dotAt(p);
     }
-    const lower = square(column),
-      upper = square(column, true);
-    for (const [i, cc] of [lower, upper].entries()) {
+    for (const [i, shape] of measured.reverse().entries()) {
       step = 10 + i;
-      if (i) {
-        for (let j = 0; j < 4; j++)
-          pencil(
-            [lower.sqCorners[j], upper.sqCorners[j]],
-            { ...guide, dash: [5, 5], alpha: 0.4, fadeTo: 0 },
-            0.55,
-          );
-      }
-      if (i && Math.abs(cam.eyeY - column.h) < 1e-7) {
-        pencil([rails[0][1], rails[1][1]], guide);
+      const { rect, center, cuts, points } = shape;
+      if (!cuts) {
+        pencil(rect.slice(0, 2), guide);
         continue;
       }
-      frameCircle(cc, step + 1.1);
-      cut(cc);
-      sketchCircle(cc, 12.2);
+      for (const p of points) dotAt(p);
+      for (let j = 0; j < 2; j++) pencil([rect[j], rect[j + 2]], { ...guide, dash: [6, 4], fadeTo: 0 });
+      dotAt(center, 'marks', P.graphiteMid);
+      const right = points.reduce((a, b) => (a.x > b.x ? a : b));
+      for (const j of [1, 3, 2, 0]) {
+        const { contact, ends, fraction } = cuts[j];
+        if (j === 1 || j === 2) {
+          const corner = j === 1 ? rect[2] : rect[1];
+          pencil(
+            [right, corner],
+            { ...guide, color: P.red, width: 2.4, fadeAfter: step + 0.84, fadeDur: 0.16, fadeTo: 0 },
+            0.6,
+          );
+          const ratio = Math.abs(corner.y - right.y) / (rect[2].y - rect[1].y);
+          const names = j === 1 ? '右上、左下' : '右下、左上';
+          const edge = j === 1 ? '底边' : '顶边';
+          label(
+            paper.width / 2,
+            j === 1 ? 973 : 1004,
+            names +
+              ' · 右切点距' +
+              edge +
+              '占框高 ' +
+              (ratio * 100).toFixed(1) +
+              '% → 取半对角线的 ' +
+              (fraction * 100).toFixed(1) +
+              '%',
+          );
+        }
+        pencil([center, contact], { ...guide, color: P.teal, width: 1.7, fadeTo: 0 }, 0.65);
+        dotAt(contact, 'marks', P.teal);
+        pencil(ends, { ...guide, color: P.red, width: 1.65, fadeTo: 0 }, 0.8);
+      }
+      sketchCircle(shape, 12.2);
     }
     step = 12;
     for (const path of sides(column, eye)) ink(path);
@@ -676,7 +761,7 @@
         short,
         tip,
         seconds:
-          i === 2 || i === 10 || i === 11 || i === 14
+          i === 2 || i === 4 || i === 10 || i === 11 || i === 14
             ? 10
             : i === 16
               ? 7
@@ -696,6 +781,18 @@
       build: (params) => build(params, pierce),
     };
   }
-  global.StillLife = { scene, joints, obscures, visibleRuns, box, upright, column, cross, ring, sides };
+  global.StillLife = {
+    measuredEllipse,
+    scene,
+    joints,
+    obscures,
+    visibleRuns,
+    box,
+    upright,
+    column,
+    cross,
+    ring,
+    sides,
+  };
   global.StudioLessons = { 'still-life': lesson(false), 'cone-cross': lesson(true) };
 })(window);

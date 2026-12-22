@@ -153,6 +153,30 @@
     ctx.lineWidth = 2.5;
     path([floor(-5, S.box.z1), floor(7, S.box.z1)]);
     raster(ctx, triangles, project, matched);
+    if (mode === 'top') {
+      const b = S.box;
+      const center = project({ x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2 });
+      const axis = project(S.upright.base);
+      const side = project({ x: b.x1, y: b.y1, z: S.upright.base.z });
+      ctx.strokeStyle = '#287973';
+      ctx.setLineDash([7, 5]);
+      path([floor(b.x0, b.z1), floor(b.x1, b.z1)]);
+      path([side, axis]);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#bb4936';
+      path(S.ring(S.upright).map(project));
+      for (const [p, color] of [
+        [center, '#207670'],
+        [axis, '#bb4936'],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'white';
+        ctx.stroke();
+      }
+    }
   }
 
   function setup() {
@@ -171,7 +195,7 @@
       caption.textContent = {
         match: '与画纸共用相机。青线沿底座前沿，经过右侧圆柱的落地点。',
         front: '正视时，底座与圆柱底部都贴在同一条桌面线上。',
-        top: '俯视时，青线经过底座前沿，与右侧圆柱底圆相切。',
+        top: '青点是底座中心，红点是锥心。红圈越过青色前沿的部分悬在外面。',
         orbit: '拖动旋转模型。网格是桌面，青线标出两个物体共同的前沿。',
       }[mode];
     };
