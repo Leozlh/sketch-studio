@@ -731,9 +731,20 @@
     }
     for (let i = 0; i <= step; i++) {
       const batch = ops.filter((o) => o.step === i);
-      const total = batch.reduce((n, o) => n + o.weight, 0);
+      // Allow the wrist to travel between marks, especially across the sheet.
+      let last;
+      const travel = batch.map(o => {
+        if (!pierce) return 0;
+        const points = o.type === 'dot' ? [o] : o.points;
+        if (!points?.length) return 0;
+        const distance = last ? Math.hypot(points[0].x - last.x, points[0].y - last.y) : 200;
+        last = points.at(-1);
+        return .12 + Math.min(.95, distance / 570);
+      });
+      const total = batch.reduce((n, o, j) => n + o.weight + travel[j], 0);
       let t = 0;
-      for (const o of batch) {
+      for (const [j, o] of batch.entries()) {
+        t += travel[j];
         o.t0 = (t / total) * 0.96;
         o.t1 = ((t + 0.94 * o.weight) / total) * 0.96;
         t += o.weight;

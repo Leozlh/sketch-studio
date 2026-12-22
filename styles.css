@@ -777,3 +777,93 @@ select:focus-visible {
   .transport-buttons, .transport-meta { gap: 3px; }
   #speed-select { padding-inline: 1px; }
 }
+
+/* A 1536 × 1024 seated view, with an undistorted 800 × 1060 sheet. */
+#plaster { display: none; }
+#classroom-toggle { color: var(--pencil-teal); font-size: 12px; padding: 5px 10px; }
+.pencil-legend { align-items: center; }
+.board-area.classroom .sheet-frame {
+  --paper-ratio: 1.5;
+  aspect-ratio: 3 / 2;
+  max-width: 1538px;
+  background: #39342b url(assets/studio.png) center / cover;
+  container-type: inline-size;
+}
+.classroom .transport { max-width: 1300px; }
+.classroom #plaster { display: block; width: 58.59375%; position: absolute; inset: 0 auto auto 0; }
+.classroom .easel {
+  position: absolute;
+  width: 44.27%;
+  top: 6%;
+  left: 52%;
+  transform: rotate(-1.2deg);
+  box-shadow: 0.15cqw 0.25cqw 0.35cqw #331906a3;
+}
+.classroom .easel::before {
+  content: "";
+  position: absolute;
+  inset: -4% -5%;
+  z-index: -1;
+  border-radius: .2cqw;
+  background:
+    repeating-linear-gradient(91deg, transparent 0 .12cqw, #3316041c .16cqw, transparent .25cqw .51cqw),
+    linear-gradient(99deg,#8c582e,#c99761 18%,#936337 56%,#85562e 95%,#724623);
+  box-shadow: inset 0 0 .3cqw #341907, .24cqw .45cqw #412510, 0 1cqw 2cqw #140b06b0;
+}
+.classroom #sketch-canvas { filter: sepia(.14) brightness(.97) contrast(1.12); }
+.classroom .tape { display: block; width: 12%; height: 2.2%; top: 0; background: #dfc898d9; }
+.classroom .tape-tl { left: -3%; }
+.classroom .tape-tr { right: -3%; }
+#drawing-hand {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  width: 85%;
+  aspect-ratio: 1.5;
+
+  /* Grip image tip at (50,396) in a 1536 by 1024 frame. */
+  --tip-x: 3.255%;
+  --tip-y: 38.67%;
+  transform-origin: var(--tip-x) var(--tip-y);
+  filter: drop-shadow(.65cqw 1cqw .65cqw #230f0359);
+}
+#drawing-hand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(assets/grip.png) center / contain no-repeat;
+  mask-image: linear-gradient(132deg, black 68%, transparent 84%);
+}
+#drawing-hand::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 63%;
+  top: 53%;
+  width: 110%;
+  height: 49%;
+  transform-origin: left center;
+  transform: rotate(31deg);
+  border-radius: 25%;
+  background:
+    repeating-linear-gradient(70deg, #ffffff0b 0 .08cqw, transparent .16cqw .28cqw),
+    repeating-linear-gradient(-62deg, #0002 0 .12cqw, transparent .21cqw .33cqw),
+    linear-gradient(#353338,#202026 45%,#110f15);
+}
+#drawing-hand.overhand {
+  --tip-x: 3.06%;
+  --tip-y: 20.9%;
+}
+#drawing-hand.overhand::after {
+  background-image: url(assets/overhand.png);
+  filter: saturate(.72) brightness(.93);
+  mask-image: linear-gradient(134deg, black 80%, transparent 94%);
+}
+#drawing-hand.overhand::before {
+  left: 84%;
+  top: 52%;
+  height: 42%;
+  transform: rotate(47deg);
+}

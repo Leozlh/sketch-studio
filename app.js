@@ -68,6 +68,7 @@
   let lastTs = 0;
   let lastActiveStep = -1;
   const openModel = document.getElementById('open-model');
+  const classroom = window.Classroom.setup(board, drawCurrentFrame);
   const showModel = window.ModelView.setup();
   openModel.addEventListener('click', () => {
     pause();
@@ -81,6 +82,7 @@
 
   function rebuildOps() {
     ops = currentLesson.isPerspective ? currentLesson.build(camParams) : currentLesson.build();
+    classroom.prepare(currentLesson.id, camParams, ops);
   }
 
   function syncPlayButton() {
@@ -132,9 +134,10 @@
   }
 
   function drawCurrentFrame() {
-    SE.renderFrame(ctx, ops, stepFloat, visibleLayers, {
-      showPencil: playing && stepFloat < numSteps() - 0.01,
+    const tip = SE.renderFrame(ctx, ops, stepFloat, visibleLayers, {
+      showPencil: !classroom.active() && playing && stepFloat < numSteps() - 0.01,
     });
+    classroom.move(playing, stepFloat, visibleLayers, tip);
     updateStepUI(false);
   }
 
@@ -260,7 +263,7 @@
     const boundary = Math.min(stopAt, stopEach.checked ? Math.floor(stepFloat) + 1 : Infinity);
     const seconds =
       currentLesson.steps[Math.floor(stepFloat)]?.seconds || currentLesson.seconds || SECONDS_PER_STEP;
-    stepFloat += (dt * speed) / seconds;
+    stepFloat += (dt * speed) / Math.max(seconds, classroom.seconds(Math.floor(stepFloat)));
     if (stepFloat >= boundary) {
       stepFloat = boundary;
       stopAt = Infinity;

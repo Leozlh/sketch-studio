@@ -10,9 +10,10 @@
 
   function mesh(scene) {
     const triangles = [];
+    let solid = S.box;
     const tri = (a, b, c, n, m = n, l = n) =>
       triangles.push([
-        { ...a, t: tone(n) },
+        { ...a, solid, t: tone(n) },
         { ...b, t: tone(m) },
         { ...c, t: tone(l) },
       ]);
@@ -23,6 +24,7 @@
       tri(a, c, d, n);
     }
     for (const s of scene.solids.slice(1)) {
+      solid = s;
       const bottom = S.ring(s),
         top = S.ring(s, true);
       const slope = (s.r - s.tip) / s.h;
@@ -55,7 +57,7 @@
 
   // Interpolate reciprocal depth for the two-point view and linear depth
   // for the orthographic views. A depth test resolves both saddle curves.
-  function raster(ctx, triangles, project, perspective) {
+  function raster(ctx, triangles, project, perspective, shade) {
     const { width: w, height: h } = ctx.canvas;
     const image = ctx.getImageData(0, 0, w, h),
       data = image.data;
@@ -87,9 +89,19 @@
             depth = r * a.z + u * b.z + v * c.z;
           if (depth <= z[index]) continue;
           z[index] = depth;
-          const t = perspective
+          let t = perspective
             ? (r * a.t * a.z + u * b.t * b.z + v * c.t * c.z) / depth
             : r * a.t + u * b.t + v * c.t;
+          if (shade && perspective) {
+            const [A, B, C] = vertices;
+            const i = r * a.z / depth, j = u * b.z / depth, k = v * c.z / depth;
+            t = shade({
+              x: A.x * i + B.x * j + C.x * k,
+              y: A.y * i + B.y * j + C.y * k,
+              z: A.z * i + B.z * j + C.z * k,
+            }, t, A.solid);
+          }
+          data[4 * index + 3] = 255;
           data[4 * index] = 256 * t;
           data[4 * index + 1] = 247 * t + 6;
           data[4 * index + 2] = 232 * t + 16;
@@ -240,5 +252,5 @@
       select('match');
     };
   }
-  global.ModelView = { mesh, ortho, render, setup };
+  global.ModelView = { mesh, raster, ortho, render, setup };
 })(window);

@@ -656,6 +656,7 @@
     if (options.showPencil && activeTip) {
       drawPencilTip(ctx, activeTip);
     }
+    return activeTip;
   }
 
   // Export clean vector SVG string of the current rendered state
