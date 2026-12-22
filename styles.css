@@ -139,8 +139,8 @@ html, body {
   font-weight: 600;
 }
 
-.tab-btn[data-lesson="geo-combo"] .tab-kind,
-.tab-btn[data-lesson="cut-circle"] .tab-kind {
+.tab-btn[data-lesson="still-life"] .tab-kind,
+.tab-btn[data-lesson="cone-cross"] .tab-kind {
   background: rgba(39, 120, 118, 0.12);
   color: var(--pencil-teal);
 }
@@ -229,7 +229,7 @@ html, body {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1120 / 700;
+
   touch-action: none;
 }
 
@@ -737,3 +737,35 @@ select:focus-visible {
 .extra-lessons { color: var(--ink-secondary); font-size: 13px; }
 .extra-lessons summary { cursor: pointer; margin-bottom: 8px; }
 #current-tip { min-height: 100px; }
+
+.board-area.portrait .sheet-frame {
+  max-width: clamp(310px, calc((100dvh - 166px) * 800 / 1060), 800px);
+}
+.portrait .sheet-overlay-hint { display: none; }
+.portrait .pencil-legend {
+  left: 9px;
+  right: 9px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 10px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.portrait .transport { max-width: 780px; }
+@media (max-width: 980px) {
+  .board-area.portrait .sheet-frame { max-width: 640px; }
+}
+@media (max-width: 560px) {
+  .transport { flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  .timeline-wrap { order: 3; flex: 1 0 100%; }
+}
+@media (max-width: 980px) {
+  .portrait .pencil-legend { padding: 7px 4px; }
+}
+@media (max-width: 480px) {
+  .lesson-tabs { justify-content: space-between; gap: 2px; }
+  .tab-btn { flex: 1; justify-content: center; padding: 8px 4px; }
+  .tab-kind { display: none; }
+}

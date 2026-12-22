@@ -64,34 +64,35 @@
   }
 
   // Build cotton-rag paper texture once onto an offscreen canvas
-  let cachedPaper = null;
-  function getPaperCanvas() {
-    if (cachedPaper) return cachedPaper;
+  const paperCache = new Map();
+  function getPaperCanvas(width, height) {
+    const key = width + 'x' + height;
+    if (paperCache.has(key)) return paperCache.get(key);
     const c = document.createElement('canvas');
-    c.width = WIDTH;
-    c.height = HEIGHT;
+    c.width = width;
+    c.height = height;
     const ctx = c.getContext('2d');
 
     ctx.fillStyle = PALETTE.paper;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(0, 0, width, height);
 
     // Gentle warm/cool vignette like natural daylight across a drawing board
     const vig = ctx.createRadialGradient(
-      WIDTH * 0.48,
-      HEIGHT * 0.42,
-      WIDTH * 0.12,
-      WIDTH * 0.5,
-      HEIGHT * 0.5,
-      WIDTH * 0.68,
+      width * 0.48,
+      height * 0.42,
+      width * 0.12,
+      width * 0.5,
+      height * 0.5,
+      width * 0.68,
     );
     vig.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
     vig.addColorStop(1, 'rgba(182, 190, 194, 0.18)');
     ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(0, 0, width, height);
 
     // Fine cold-pressed paper tooth speckle
     const rng = mulberry32(4099);
-    const img = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+    const img = ctx.getImageData(0, 0, width, height);
     const d = img.data;
     for (let i = 0; i < d.length; i += 4) {
       const n = (rng() - 0.5) * 9.5;
@@ -105,8 +106,8 @@
     ctx.save();
     ctx.lineWidth = 0.6;
     for (let i = 0; i < 190; i++) {
-      const x = rng() * WIDTH;
-      const y = rng() * HEIGHT;
+      const x = rng() * width;
+      const y = rng() * height;
       const len = 6 + rng() * 16;
       const ang = rng() * Math.PI * 2;
       ctx.strokeStyle = rng() > 0.5 ? 'rgba(140, 148, 152, 0.08)' : 'rgba(255, 255, 255, 0.16)';
@@ -117,7 +118,7 @@
     }
     ctx.restore();
 
-    cachedPaper = c;
+    paperCache.set(key, c);
     return c;
   }
 
@@ -488,7 +489,7 @@
       // Intersect successive complements so overlapping masks stay opaque.
       for (const mask of op.masks || []) {
         ctx.beginPath();
-        ctx.rect(0, 0, WIDTH, HEIGHT);
+        ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.moveTo(mask[0].x, mask[0].y);
         for (const p of mask.slice(1)) ctx.lineTo(p.x, p.y);
         ctx.closePath();
@@ -623,14 +624,15 @@
   // Render an entire frame of ops for a lesson at normalized stepFloat [0..numSteps]
   function renderFrame(ctx, ops, stepFloat, visibleLayers, options) {
     options = options || {};
-    ctx.clearRect(0, 0, WIDTH, HEIGHT);
-    ctx.drawImage(getPaperCanvas(), 0, 0);
+    const { width, height } = ctx.canvas;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(getPaperCanvas(width, height), 0, 0);
 
     // Subtle sheet border & drafting corner marks
     ctx.save();
     ctx.strokeStyle = 'rgba(38, 42, 46, 0.12)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(16.5, 16.5, WIDTH - 33, HEIGHT - 33);
+    ctx.strokeRect(16.5, 16.5, width - 33, height - 33);
     ctx.restore();
 
     let activeTip = null;
@@ -668,8 +670,9 @@
   // A small write-only Canvas2D adapter keeps vector export on the same
   // drawing path as playback. Only the paper texture is a raster image.
   function exportSVG(ops, stepFloat, visibleLayers, title) {
+    const { width, height } = ops.paper || { width: WIDTH, height: HEIGHT };
     const parts = [
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
       `<title>${escXml(title || '素描结构图')}</title>`,
     ];
     const metrics = document.createElement('canvas').getContext('2d');
@@ -678,6 +681,7 @@
     const stack = [];
     const num = (x) => +x.toFixed(3);
     const ctx = {
+      canvas: { width, height },
       globalAlpha: 1,
       lineWidth: 1,
       lineCap: 'butt',
@@ -694,7 +698,7 @@
       },
       clearRect() {},
       drawImage(paper) {
-        parts.push(`<image width="${WIDTH}" height="${HEIGHT}" href="${paper.toDataURL()}"/>`);
+        parts.push(`<image width="${width}" height="${height}" href="${paper.toDataURL()}"/>`);
       },
       beginPath() {
         d = '';

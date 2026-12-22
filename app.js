@@ -188,6 +188,12 @@
     if (!lesson) return;
     if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
+    const paper = lesson.paper || { width: SE.WIDTH, height: SE.HEIGHT };
+    if (canvas.width !== paper.width || canvas.height !== paper.height) {
+      canvas.width = paper.width;
+      canvas.height = paper.height;
+    }
+    canvas.closest('.board-area').classList.toggle('portrait', paper.height > paper.width);
     document.querySelector('.inspector').scrollTop = 0;
     stopAt = Infinity;
 

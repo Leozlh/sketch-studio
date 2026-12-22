@@ -14,6 +14,8 @@
   const a = (6 * Math.PI) / 180;
   const along = point(Math.cos(a), 0, Math.sin(a)),
     across = point(-along.z, 0, along.x);
+  const paper = Object.freeze({ width: 800, height: 1060 });
+  const thumb = paper.width * 0.08;
   const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 2.4, z0: -1.24, z1: 1.24 };
   const upright = { base: point(0, box.y1, 0), axis: Y, u: X, v: Z, r: 1.08, h: 3.24, tip: 0 };
   const column = { base: point(3.12, 0, 1.65), axis: Y, u: X, v: Z, r: upright.r, h: 3.36, tip: upright.r };
@@ -113,13 +115,15 @@
     ];
     if (pierce) groups.push([...ring(cross), ...ring(cross, true)]);
     const bounds = PE.screenBounds(groups.flat().map(unit.project));
-    const scale = Math.min(820 / bounds.w, 470 / bounds.h);
+    // Fit the actual silhouettes, leaving a little more space below the group.
+    const scale = Math.min((paper.width - 2 * thumb) / bounds.w, (paper.height - 180) / bounds.h);
+    const top = (paper.height - scale * bounds.h) * 0.39;
     // Slightly high composition leaves more paper below the objects.
     const cam = PE.createCamera({
       ...camera,
       subjectScale: scale,
-      cx: 560 - (scale * (bounds.minX + bounds.maxX)) / 2,
-      horizonY: 311 - (scale * (bounds.minY + bounds.maxY)) / 2,
+      cx: paper.width / 2 - (scale * (bounds.minX + bounds.maxX)) / 2,
+      horizonY: top - scale * bounds.minY,
     });
     return { cam, groups, solids };
   }
@@ -128,7 +132,7 @@
     [
       '四点定构图',
       '左、右、下、上，宁上勿下',
-      '先把所有物体看成一组。用四道短线卡住最左、最右、最低、最高处。对比上下留白，下面多留一点，给投影留地方。',
+      '竖着用纸，从左右纸边各量进约一拇指宽。先落最低点，留出桌面和投影的位置，再向上量出最高点。检查上窄下宽，整体略偏上。',
     ],
     [
       '分出各个体块',
@@ -256,6 +260,7 @@
       base = PE.buildBox(cam, box);
     const finishStep = common.length + (pierce ? extra.length : 0);
     const ops = [];
+    ops.paper = paper;
     let step = 0;
     // Allocate time per gesture, leaving a short pause before the next stroke.
     function add(type, data, weight = 1) {
@@ -283,11 +288,21 @@
     const dotAt = (p, layer = 'marks', color = P.red) =>
       add('dot', { x: p.x, y: p.y, r: 3, layer, color, fadeAfter: step + 1.02, fadeTo: 0 }, 0.34);
     const axis = { layer: 'marks', color: P.red, dash: [8, 4], width: 1.05 };
-    const guide = { layer: 'draft', color: P.blue, width: 1.04, alpha: 0.68 };
+    const guide = { layer: 'draft', color: P.blue, width: 1.28, alpha: 0.74 };
     const label = (x, y, text) =>
       add(
         'label',
-        { x, y, text, layer: 'marks', align: 'center', color: P.teal, fadeAfter: step + 1, fadeTo: 0 },
+        {
+          x,
+          y,
+          text,
+          font: '600 22px "PingFang SC", system-ui, sans-serif',
+          layer: 'marks',
+          align: 'center',
+          color: P.teal,
+          fadeAfter: step + 1,
+          fadeTo: 0,
+        },
         0.4,
       );
     const tick = (p, h, len = 12, color = P.blue) => {
@@ -312,7 +327,7 @@
           pts,
           {
             color: P.graphite,
-            width: (1.88 * cam.dist) / depth,
+            width: (2.2 * cam.dist) / depth,
             layer: 'final',
             roughness: 0.34,
             alpha: 0.94,
@@ -329,18 +344,32 @@
       );
     }
     const extremes = limits(groups.flat().map(proj));
-    extremes.forEach((p, i) => {
-      tick(p, i > 1, 19, P.graphite);
-      label(p.x + [-32, 32, 0, 0][i], p.y + [0, 0, 26, -24][i], ['左', '右', '下', '上'][i]);
-    });
-    const bounds = PE.screenBounds(groups.flat().map(proj));
-    const frame = [
-      { x: bounds.minX, y: bounds.minY },
-      { x: bounds.maxX, y: bounds.minY },
-      { x: bounds.maxX, y: bounds.maxY },
-      { x: bounds.minX, y: bounds.maxY },
-    ];
-    frame.forEach((p, i) => pencil([p, frame[(i + 1) % 4]], { ...guide, alpha: 0.36, fadeTo: 0 }, 1.15));
+    const [left, right, bottom, topPoint] = extremes;
+    const edgeStyle = { ...guide, layer: 'marks', roughness: 0.12, fadeTo: 0 };
+    for (const [p, edge, text] of [
+      [left, 0, '左'],
+      [right, paper.width, '右'],
+    ]) {
+      // Measure from the paper edge before placing the vertical pencil mark.
+      pencil([{ x: edge, y: p.y }, p], edgeStyle, 1.1);
+      tick(p, false, 19, P.graphite);
+      label((edge + p.x) / 2, p.y - 22, text);
+    }
+    for (const [p, dy, text] of [
+      [bottom, 28, '下'],
+      [topPoint, -26, '上'],
+    ]) {
+      tick(p, true, 19, P.graphite);
+      label(p.x, p.y + dy, text);
+      pencil(
+        [
+          { x: left.x, y: p.y },
+          { x: right.x, y: p.y },
+        ],
+        { ...edgeStyle, dash: [7, 6], alpha: 0.44 },
+        1.5,
+      );
+    }
     step = 1;
     const columnSides = sides(column, eye).sort((a, b) => proj(a[0]).x - proj(b[0]).x);
     const rails = columnSides.map((pair) => pair.map(proj));
@@ -420,7 +449,7 @@
       else {
         // Draw through while constructing the box, then lift only the hidden stretches.
         draw(path, { width: 1.36, fadeAfter: 7, fadeTo: 0 }, 0.75);
-        ink(path, solids, { width: 1.58 });
+        ink(path, solids, { width: 1.9 });
       }
     }
 
@@ -567,12 +596,12 @@
 
     step = finishStep;
     for (const e of boxEdges.filter((e) => e.visible && e.isSilhouette))
-      ink([e.a3, e.b3], solids, { width: 2.3 });
-    for (const path of [ring(column), ring(upright)]) ink(path, solids, { width: 2.05 });
+      ink([e.a3, e.b3], solids, { width: 2.6 });
+    for (const path of [ring(column), ring(upright)]) ink(path, solids, { width: 2.4 });
     // One light cast-shadow pass on the table, masked by the silhouettes.
     const masks = groups.map((g) => PE.hull(g.map(proj)));
     for (const group of [groups[0], groups[2]]) {
-      const points = PE.hull(group.map((p) => proj(point(p.x + p.y * 0.48, 0, p.z + p.y * 0.09))));
+      const points = PE.hull(group.map((p) => proj(point(p.x + p.y * 0.1, 0, p.z + p.y * 0.025))));
       add(
         'hatch',
         { points, masks, layer: 'shade', color: P.graphite, alpha: 0.24, angle: -9, spacing: 5, width: 1 },
@@ -601,6 +630,7 @@
         ? '默认从高处俯视，视平线在画纸上方。第 12 步起画横穿立锥的圆柱，分别找出两侧交线。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
+      paper,
       defaultCam: pierce ? { yawDeg: -6, eyeY: 8.1, dist: 11.4 } : { yawDeg: 39, eyeY: 7.65, dist: 11.4 },
       cameraLimits: pierce ? { minYaw: -15, yaw: 84, eye: 9, minEye: 2.5 } : { eye: 9, minEye: 2.5 },
       steps: [...common, ...(pierce ? extra : []), finish].map(([title, short, tip], i) => ({

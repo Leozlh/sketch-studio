@@ -34,6 +34,12 @@ for (let i = 0; i < 360; i++) {
 const crossing = StudioLessons['cone-cross'];
 assert.equal(crossing.defaultCam.yawDeg, StudioLessons['still-life'].defaultCam.yawDeg - 45);
 assert.ok(scene(crossing.defaultCam, true).cam.horizonY < 0);
+for (const lesson of Object.values(StudioLessons)) {
+  const { cam, groups } = scene(lesson.defaultCam, lesson === crossing);
+  const b = PerspectiveEngine.screenBounds(groups.flat().map(cam.project));
+  assert.ok(lesson.paper.height > lesson.paper.width && cam.horizonY < 0);
+  assert.ok(Math.abs(b.minX - 64) < 1e-7 && Math.abs(lesson.paper.width - b.maxX - 64) < 1e-7);
+}
 let views = 0,
   checks = 0;
 for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
@@ -45,8 +51,15 @@ for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
         if (!pierce && (yawDeg < 15 || yawDeg > 75)) continue;
         const { cam, groups } = scene(params, pierce);
         const b = PerspectiveEngine.screenBounds(groups.flat().map(cam.project));
-        assert.ok(b.minY < 700 - b.maxY && b.minY > 60 && b.maxX <= 971 && b.minX >= 149);
+        const { width, height } = l.paper;
+        assert.ok(b.minY < height - b.maxY && b.minY > 60);
+        assert.ok(b.minX >= 63.99 && Math.abs(b.minX - (width - b.maxX)) < 1e-6);
         const ops = l.build(params);
+        assert.equal(ops.paper, l.paper);
+        const start = ops.filter((o) => o.step === 0);
+        assert.equal(start[0].points[0].x, 0);
+        assert.equal(start[3].points[0].x, width);
+        assert.ok(start[6].points[0].y > start[9].points[0].y);
         // Each corner gets its own pair of measuring lines before any edge is inked.
         const locate = ops.filter((o) => o.step === 2);
         const dots = locate.filter((o) => o.type === 'dot');
@@ -78,8 +91,10 @@ for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
           if (o.type === 'hatch') assert.equal(o.step, l.steps.length - 1);
           for (const p of o.points || [o]) {
             assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), o.id);
-            if (o.layer === 'final' || o.layer === 'marks')
-              assert.ok(p.x > 20 && p.x < 1100 && p.y > 20 && p.y < 676, JSON.stringify([params, o.id, p]));
+            assert.ok(
+              p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height,
+              JSON.stringify([params, o.id, p]),
+            );
           }
         }
         for (const s of [upright, column, ...(pierce ? [cross] : [])]) {
