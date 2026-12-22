@@ -731,3 +731,9 @@ select:focus-visible {
 }
 
 [hidden] { display: none !important; }
+
+.step-list { max-height: clamp(178px, 32vh, 345px); overflow-y: auto; padding-right: 4px; }
+.step-item { flex: none; }
+.extra-lessons { color: var(--ink-secondary); font-size: 13px; }
+.extra-lessons summary { cursor: pointer; margin-bottom: 8px; }
+#current-tip { min-height: 100px; }

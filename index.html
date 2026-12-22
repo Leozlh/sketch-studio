@@ -22,11 +22,11 @@
         <button class="tab-btn" role="tab" aria-selected="false" data-lesson="face">
           <span class="tab-kind">概括</span>人脸
         </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="geo-combo">
-          <span class="tab-kind">透视</span>几何穿插组合
+        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="still-life">
+          <span class="tab-kind">起稿</span>几何静物
         </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="cut-circle">
-          <span class="tab-kind">专题</span>割圆法画椭圆
+        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="cone-cross">
+          <span class="tab-kind">进阶</span>双锥穿插
         </button>
       </nav>
 
@@ -107,8 +107,15 @@
           <p class="lesson-lead" id="lesson-desc"></p>
         </div>
 
+        <div class="inspector-section tip-card" id="current-tip">
+          <div class="tip-title" id="tip-title">本步要点</div>
+          <p class="tip-body" id="tip-body"></p>
+        </div>
         <div class="inspector-section">
-          <div class="section-label">绘画步骤</div>
+          <div class="section-label-row"><span class="section-label">绘画步骤</span>
+            <label class="layer-toggle"><input id="step-stop" type="checkbox">每步停笔</label>
+            <button class="text-btn" id="repeat-step">重看本步</button>
+          </div>
           <ol class="step-list" id="step-list"></ol>
         </div>
 
@@ -137,10 +144,11 @@
           <div class="layer-list" id="layer-list"></div>
         </div>
 
-        <div class="inspector-section tip-card" id="current-tip">
-          <div class="tip-title" id="tip-title">本步要点</div>
-          <p class="tip-body" id="tip-body"></p>
-        </div>
+        <details class="extra-lessons">
+          <summary>补充练习</summary>
+          <button class="text-btn" data-practice="geo-combo">方柱穿插</button>
+          <button class="text-btn" data-practice="cut-circle">单独练习割圆</button>
+        </details>
       </aside>
     </main>
   </div>
@@ -149,6 +157,7 @@
   <script src="perspective-engine.js"></script>
   <script src="lessons-organic.js"></script>
   <script src="lessons-geo.js"></script>
+  <script src="still-life.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

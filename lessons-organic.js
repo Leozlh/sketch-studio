@@ -8,6 +8,63 @@
 
   const P = global.SketchEngine.PALETTE;
 
+  // Reuse the lesson's actual landmarks for the two small comparison sketches.
+  function compareShapes(ops) {
+    const face = ops[0].id.startsWith('fc-');
+    for (const op of ops) {
+      if (op.layer !== 'shade') continue;
+      op.t0 = 0.78 + 0.21 * op.t0;
+      op.t1 = 0.78 + 0.21 * op.t1;
+      op.alpha = 0.72;
+    }
+    for (const [i, center] of [196, 924].entries()) {
+      const k = 0.64;
+      const X = (x) => center + (x - 560) * k,
+        Y = (y) => 324 + (y - 330) * k;
+      const parts = ops.filter((o) =>
+        i === 0
+          ? o.layer === 'shapes'
+          : o.layer === 'cuts' ||
+            (face && ['fc-jaw-wedge', 'fc-sphere', 'fc-ear-round-0', 'fc-ear-round-1'].includes(o.id)),
+      );
+      parts.forEach((op, j) => {
+        const mini = {
+          ...op,
+          step: 5,
+          layer: 'compare',
+          id: 'mini-' + i + '-' + op.id,
+          width: 1.42,
+          alpha: 0.9,
+          fadeAfter: null,
+          t0: 0.38 * (i + j / parts.length),
+          t1: 0.38 * (i + (j + 1) / parts.length),
+        };
+        if (op.type === 'ellipse')
+          Object.assign(mini, { cx: X(op.cx), cy: Y(op.cy), rx: k * op.rx, ry: k * op.ry });
+        else if (op.type === 'line')
+          Object.assign(mini, { x1: X(op.x1), y1: Y(op.y1), x2: X(op.x2), y2: Y(op.y2) });
+        else mini.points = op.points.map((p) => ({ x: X(p.x), y: Y(p.y) }));
+        ops.push(mini);
+      });
+      ops.push({
+        id: 'caption-' + i,
+        step: 5,
+        t0: i * 0.38,
+        t1: i * 0.38 + 0.15,
+        layer: 'compare',
+        type: 'label',
+        x: center,
+        y: 510,
+        align: 'center',
+        color: i ? P.red : P.blue,
+        text: face
+          ? ['大小圆 · 定头颅与耳朵', '梯形和三角形 · 找五官'][i]
+          : ['大小圆 · 组合果瓣', '直线切角 · 找转折'][i],
+      });
+    }
+    return ops;
+  }
+
   // ===========================================================================
   // Lesson 1A: 青椒 (Bell Pepper)
   // ===========================================================================
@@ -214,85 +271,77 @@
       fadeTo: 0,
     });
 
-    // Step 2: Basic geometric shapes (3 ellipses for lobes + top collar + tapered stem cylinder)
-    push({
-      id: 'pep-lobe-l',
-      step: 2,
-      t0: 0.0,
-      t1: 0.34,
-      layer: 'shapes',
-      type: 'ellipse',
-      cx: 468,
-      cy: 344,
-      rx: 78,
-      ry: 162,
-      rot: -0.07,
-      color: P.blue,
-      width: 1.55,
-      alpha: 0.86,
-      fadeAfter: 4.1,
-      fadeTo: 0.16,
+    // One large shoulder circle and one smaller foot per lobe.
+    const lobes = [
+      [470, 264, 79, 469, 459, 61],
+      [642, 262, 78, 638, 459, 60],
+      [554, 294, 82, 555, 468, 69],
+    ];
+    lobes.forEach(([x, y, r, bx, by, br], i) => {
+      const color = i === 2 ? P.teal : P.blue;
+      const start = i * 0.26;
+      const style = {
+        step: 2,
+        layer: 'shapes',
+        color,
+        width: 1.55,
+        alpha: 0.84,
+        fadeAfter: 3.8,
+        fadeTo: 0.11,
+      };
+      for (const [cx, cy, radius, offset] of [
+        [x, y, r, 0],
+        [bx, by, br, 0.09],
+      ]) {
+        push({
+          ...style,
+          id: 'pep-round-' + i + '-' + offset,
+          type: 'ellipse',
+          cx,
+          cy,
+          rx: radius,
+          ry: radius,
+          t0: start + offset,
+          t1: start + offset + 0.088,
+        });
+      }
+      for (const side of [-1, 1]) {
+        const t = start + (side < 0 ? 0.18 : 0.22);
+        push({
+          ...style,
+          id: 'pep-join-' + i + '-' + side,
+          type: 'line',
+          x1: x + side * r,
+          y1: y,
+          x2: bx + side * br,
+          y2: by,
+          t0: t,
+          t1: t + 0.039,
+          alpha: 0.58,
+        });
+      }
     });
-    push({
-      id: 'pep-lobe-r',
-      step: 2,
-      t0: 0.18,
-      t1: 0.52,
-      layer: 'shapes',
-      type: 'ellipse',
-      cx: 642,
-      cy: 342,
-      rx: 78,
-      ry: 160,
-      rot: 0.07,
-      color: P.blue,
-      width: 1.55,
-      alpha: 0.86,
-      fadeAfter: 4.1,
-      fadeTo: 0.16,
-    });
-    push({
-      id: 'pep-lobe-c',
-      step: 2,
-      t0: 0.36,
-      t1: 0.72,
-      layer: 'shapes',
-      type: 'ellipse',
-      cx: 556,
-      cy: 368,
-      rx: 84,
-      ry: 166,
-      rot: 0.01,
-      color: P.teal,
-      width: 1.7,
-      alpha: 0.9,
-      fadeAfter: 4.1,
-      fadeTo: 0.18,
-    });
-    // Top saddle ellipse where stem sits
     push({
       id: 'pep-top-cup',
       step: 2,
-      t0: 0.62,
-      t1: 0.84,
+      t0: 0.78,
+      t1: 0.86,
       layer: 'shapes',
       type: 'ellipse',
       cx: 556,
       cy: 210,
-      rx: 46,
-      ry: 18,
-      rot: 0.02,
+      rx: 22,
+      ry: 22,
       color: P.red,
       width: 1.35,
-      alpha: 0.8,
-      fadeAfter: 4.1,
-      fadeTo: 0.14,
+      fadeAfter: 4,
+      fadeTo: 0.1,
     });
     // Tilted short cylinder / trapezoid for the stem
     push({
       id: 'pep-stem-cyl',
       step: 2,
-      t0: 0.74,
+      t0: 0.86,
       t1: 0.96,
       layer: 'shapes',
       type: 'polyline',
@@ -319,7 +368,7 @@
       x: 752,
       y: 266,
       color: P.teal,
-      text: '3 个立椭圆概括主瓣',
+      text: '上大下小，两圆接成一瓣',
       fadeAfter: 3.1,
       fadeTo: 0,
     });
@@ -333,7 +382,7 @@
       x: 626,
       y: 122,
       color: P.teal,
-      text: '短圆柱 / 梯形概括果柄',
+      text: '小圆接斜梯形，画出果柄',
       fadeAfter: 3.1,
       fadeTo: 0,
     });
@@ -456,19 +505,20 @@
       width: 2.45,
       roughness: 0.68,
     });
-    // Stem cross-section ellipse cap at top
+    // A short curved lip completes the cut stem.
     push({
       id: 'pep-stem-cap',
       step: 4,
       t0: 0.68,
       t1: 0.82,
       layer: 'final',
-      type: 'ellipse',
-      cx: 583,
-      cy: 114,
-      rx: 17,
-      ry: 7,
-      rot: 0.26,
+      type: 'curve',
+      points: [
+        { x: 565, y: 110 },
+        { x: 572, y: 118 },
+        { x: 587, y: 122 },
+        { x: 598, y: 119 },
+      ],
       color: P.graphite,
       width: 2.0,
     });
@@ -615,22 +665,7 @@
       color: 'rgba(38, 42, 46, 0.18)',
       width: 0.95,
     });
-    // Soft highlight ring cue
-    push({
-      id: 'pep-hi-lbl',
-      step: 5,
-      t0: 0.72,
-      t1: 1.0,
-      layer: 'shade',
-      type: 'label',
-      x: 340,
-      y: 258,
-      align: 'right',
-      color: P.graphiteSoft,
-      text: '↖ 左上受光（留白）',
-    });
-
-    return ops;
+    return compareShapes(ops);
   }
 
   // ===========================================================================
@@ -698,7 +733,7 @@
       fadeAfter: 4.1,
       fadeTo: 0.18,
     });
-    // Side cut plane (Loomis sliced sphere side)
+    // Circular landmark for the temple, not the projected disk
     push({
       id: 'fc-side-plane',
       step: 0,
@@ -708,8 +743,8 @@
       type: 'ellipse',
       cx: 652,
       cy: 292,
-      rx: 56,
-      ry: 102,
+      rx: 55,
+      ry: 55,
       rot: -0.06,
       color: P.blue,
       width: 1.5,
@@ -727,7 +762,7 @@
       x: 742,
       y: 236,
       color: P.blue,
-      text: '颅骨球体 + 两侧削平',
+      text: '大圆定头，小圆找太阳穴',
       fadeAfter: 2.0,
       fadeTo: 0,
     });
@@ -796,7 +831,7 @@
       { id: 'hair', y: 202, lbl: '发际线', t0: 0.56 },
       { id: 'brow', y: 294, lbl: '眉弓线', t0: 0.64 },
       { id: 'nose', y: 402, lbl: '鼻底线', t0: 0.72 },
-      { id: 'chin', y: 512, lbl: '下巴底', t0: 0.80 },
+      { id: 'chin', y: 512, lbl: '下巴底', t0: 0.8 },
     ];
     for (const th of thirds) {
       push({
@@ -912,24 +947,27 @@
       fadeAfter: 4.1,
       fadeTo: 0.12,
     });
-    // Ear oval located in the lower-back quadrant of side cut plane (brow to nose base)
-    push({
-      id: 'fc-ear-oval',
-      step: 2,
-      t0: 0.56,
-      t1: 0.84,
-      layer: 'shapes',
-      type: 'ellipse',
-      cx: 668,
-      cy: 342,
-      rx: 20,
-      ry: 46,
-      rot: 0.14,
-      color: P.teal,
-      width: 1.5,
-      fadeAfter: 4.1,
-      fadeTo: 0.16,
-    });
+    for (const [i, cx, cy, r] of [
+      [0, 670, 324, 22],
+      [1, 663, 365, 17],
+    ]) {
+      push({
+        id: 'fc-ear-round-' + i,
+        step: 2,
+        t0: 0.56 + i * 0.13,
+        t1: 0.69 + i * 0.13,
+        layer: 'shapes',
+        type: 'ellipse',
+        cx,
+        cy,
+        rx: r,
+        ry: r,
+        color: P.teal,
+        width: 1.5,
+        fadeAfter: 4.1,
+        fadeTo: 0.1,
+      });
+    }
     // Simple neck cylinder
     push({
       id: 'fc-neck-l',
@@ -1041,25 +1079,28 @@
       fadeAfter: 4.3,
       fadeTo: 0.14,
     });
-    // Mouth barrel oval
-    push({
-      id: 'fc-mouth-barrel',
-      step: 3,
-      t0: 0.56,
-      t1: 0.82,
-      layer: 'cuts',
-      type: 'ellipse',
-      cx: 506,
-      cy: 446,
-      rx: 42,
-      ry: 24,
-      rot: -0.04,
-      color: P.red,
-      width: 1.25,
-      alpha: 0.78,
-      fadeAfter: 4.3,
-      fadeTo: 0.14,
-    });
+    for (const [i, cx, r] of [
+      [0, 490, 18],
+      [1, 525, 22],
+    ]) {
+      push({
+        id: 'fc-mouth-round-' + i,
+        step: 3,
+        t0: 0.56 + i * 0.13,
+        t1: 0.69 + i * 0.13,
+        layer: 'cuts',
+        type: 'ellipse',
+        cx,
+        cy: 446,
+        rx: r,
+        ry: r,
+        color: P.red,
+        width: 1.25,
+        alpha: 0.78,
+        fadeAfter: 4.3,
+        fadeTo: 0.1,
+      });
+    }
     // Mouth line
     push({
       id: 'fc-mouth-line',
@@ -1087,7 +1128,7 @@
       x: 722,
       y: 446,
       color: P.red,
-      text: '眼窝梯形 · 鼻楔体 · 嘴部圆柱面',
+      text: '梯形眼窝 · 三角鼻 · 双圆定嘴',
       fadeAfter: 4.2,
       fadeTo: 0,
     });
@@ -1481,22 +1522,24 @@
       width: 1.05,
     });
 
-    return ops;
+    return compareShapes(ops);
   }
 
   global.OrganicLessons = {
     pepper: {
       id: 'pepper',
+      seconds: 3.7,
       title: '青椒：基本图形概括',
-      desc: '把复杂有机轮廓拆成“矩形比例框 → 三个立椭圆与短圆柱 → 直线切角 → 圆润收线”，是最直观的观察翻译法。',
+      desc: '先把青椒看成三对大小圆。用直线接出果瓣、斜梯形定果柄，最后顺着圆的外缘修形。',
       isPerspective: false,
       layers: [
         { id: 'ref', label: '淡灰参考剪影', color: '#9aa3aa', defaultOn: true },
         { id: 'guide', label: '外框与比例线', color: P.blue, defaultOn: true },
         { id: 'axis', label: '倾斜中轴线', color: P.red, defaultOn: true },
-        { id: 'shapes', label: '基础圆/柱概括', color: P.teal, defaultOn: true },
+        { id: 'shapes', label: '大小圆与梯形', color: P.teal, defaultOn: true },
         { id: 'cuts', label: '直线切角修形', color: P.red, defaultOn: true },
         { id: 'final', label: '成稿轮廓线', color: P.graphite, defaultOn: true },
+        { id: 'compare', label: '基本形对照', color: P.blue, defaultOn: true },
         { id: 'shade', label: '明暗轻排线', color: '#6b737b', defaultOn: true },
       ],
       steps: [
@@ -1512,8 +1555,8 @@
         },
         {
           title: '几何体概括',
-          short: '3 个立椭圆 + 短圆柱',
-          tip: '青椒本质是几瓣鼓起的球/椭球拼在一起：先用三个高低错落的椭圆概括果瓣，再在顶部凹陷处插一个短圆柱果柄。',
+          short: '三对大小圆 + 斜梯形',
+          tip: '每瓣先画一个大圆定肩，再画一个小圆定底，用两笔连接两侧。中瓣稍低，顶部用小圆定蒂，接一个斜梯形画柄。',
         },
         {
           title: '切线修形',
@@ -1526,17 +1569,18 @@
           tip: '顺着切线拐点圆滑连接外轮廓，加重果瓣交界处的凹沟线和果柄托叶边；此时把先前的辅助线放轻退后。',
         },
         {
-          title: '轻排线塑形',
-          short: '区分受光与背光大面',
-          tip: '假设左上来光，只需沿着右侧背光瓣、凹沟暗带和桌面投影铺一层简洁排线，画面就立刻从“平贴纸”变成立体物。',
+          title: '对照圆与轮廓',
+          short: '用圆找体量，用折线找转折',
+          tip: '对照左边的圆和右边的折线。看看中间成稿的肩部沿着哪个圆走，哪几处转弯又离开了圆。最后在背光处轻扫几笔。',
         },
       ],
       build: buildPepperOps,
     },
     face: {
       id: 'face',
+      seconds: 3.7,
       title: '人脸：Loomis 几何概括',
-      desc: '用经典 3/4 视角展示“圆球削侧面 → 十字中轴与三庭 → 下颌楔形 → 五官体块 → 结构收线”的头像起稿逻辑。',
+      desc: '用经典 3/4 视角展示“大小圆定位 → 十字中轴与三庭 → 下颌楔形 → 五官体块 → 结构收线”的头像起稿逻辑。',
       isPerspective: false,
       layers: [
         { id: 'ref', label: '淡灰轮廓参照', color: '#9aa3aa', defaultOn: true },
@@ -1545,13 +1589,14 @@
         { id: 'guide', label: '三庭比例参考线', color: P.teal, defaultOn: true },
         { id: 'cuts', label: '五官几何块面', color: P.red, defaultOn: true },
         { id: 'final', label: '成稿结构线', color: P.graphite, defaultOn: true },
+        { id: 'compare', label: '基本形对照', color: P.blue, defaultOn: true },
         { id: 'shade', label: '明暗轻排线', color: '#6b737b', defaultOn: true },
       ],
       steps: [
         {
-          title: '球体起稿与削侧面',
+          title: '大圆套小圆',
           short: '确定头颅体量与朝向',
-          tip: '先画一个圆作为颅骨主体，再在右侧画一个纵向椭圆表示太阳穴两侧被削平的“侧面”，头的透视朝向立刻就能看出来。',
+          tip: '用大圆定头颅，在右侧叠一个小圆找太阳穴。小圆只用来定位，脸朝哪边还要看下一步的中轴。',
         },
         {
           title: '十字中轴与三庭',
@@ -1561,12 +1606,12 @@
         {
           title: '接下颌楔形与耳朵',
           short: '把球体延伸成完整头型',
-          tip: '从颧骨和削平面引出折线向下收拢成下颌楔形；耳朵放在侧面圆的后下象限，正好卡在眉弓线与鼻底线之间。',
+          tip: '从颧骨和削平面引出折线向下收拢成下颌楔形；用上下两个圆找耳廓与耳垂，大致放在眉弓与鼻底之间。',
         },
         {
           title: '五官几何定位',
-          short: '梯形眼窝、鼻楔、口圆柱',
-          tip: '不要直接画眼睛睫毛！先把眼窝当梯形凹槽、鼻子当三棱楔形、嘴部当包裹牙齿的微凸圆柱面，确认对称和透视后再细化。',
+          short: '梯形眼窝、三角鼻、双圆定嘴',
+          tip: '不要直接画眼睛睫毛！先把眼窝当梯形凹槽、鼻子当三棱楔形、嘴部用一大一小两个圆找左右起伏，远侧略窄，确认对称和透视后再细化。',
         },
         {
           title: '轮廓与五官收线',
@@ -1574,9 +1619,9 @@
           tip: '退淡几何起稿线，顺着结构交代额骨、颧骨、下颌角折线与发型大体块，再精细勾出眉眼、鼻尖、唇缝和耳廓。',
         },
         {
-          title: '二分明暗示意',
-          short: '交代侧脸、鼻底与颈部阴影',
-          tip: '从左上打光：把侧脸面、鼻底三角形、下巴下方投在颈部的影子以及背光头发统一归入暗部，整张脸的体积感马上站住。',
+          title: '对照基本形与五官',
+          short: '从圆与折线看回头像',
+          tip: '看左边的大小圆怎样定位头和耳朵，再看右边的梯形眼窝、三角鼻怎样对应中间的五官。最后在侧脸和下巴下面略加排线。',
         },
       ],
       build: buildFaceOps,

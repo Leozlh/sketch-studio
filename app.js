@@ -8,7 +8,7 @@
   'use strict';
 
   const SE = window.SketchEngine;
-  const ALL_LESSONS = Object.assign({}, window.OrganicLessons, window.GeoLessons);
+  const ALL_LESSONS = Object.assign({}, window.OrganicLessons, window.GeoLessons, window.StudioLessons);
 
   // DOM refs
   const canvas = document.getElementById('sketch-canvas');
@@ -29,6 +29,8 @@
 
   const lessonTitle = document.getElementById('lesson-title');
   const lessonDesc = document.getElementById('lesson-desc');
+  const stopEach = document.getElementById('step-stop');
+  let stopAt = Infinity;
   const stepList = document.getElementById('step-list');
   const layerList = document.getElementById('layer-list');
   const perspPanel = document.getElementById('perspective-panel');
@@ -100,6 +102,12 @@
         btn.classList.toggle('is-active', i === idx);
         btn.classList.toggle('is-done', i < idx || stepFloat === n);
       });
+      const selected = items[idx]?.parentElement;
+      if (selected) {
+        const dy = selected.getBoundingClientRect().top - stepList.getBoundingClientRect().top;
+        if (dy < 0 || dy + selected.offsetHeight > stepList.clientHeight)
+          stepList.scrollTop += dy - stepList.clientHeight / 3;
+      }
       const stepMeta = currentLesson.steps[idx];
       if (stepMeta) {
         tipTitle.textContent = `第 ${idx + 1} 步 · ${stepMeta.title}`;
@@ -120,6 +128,7 @@
     lessonDesc.textContent = currentLesson.desc;
 
     // Steps list
+    stepList.scrollTop = 0;
     stepList.innerHTML = '';
     currentLesson.steps.forEach((st, i) => {
       const li = document.createElement('li');
@@ -179,6 +188,8 @@
     if (!lesson) return;
     if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
+    document.querySelector('.inspector').scrollTop = 0;
+    stopAt = Infinity;
 
     tabBtns.forEach((b) => {
       const active = b.dataset.lesson === id;
@@ -217,7 +228,16 @@
     const dt = Math.min(0.08, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    stepFloat += (dt * speed) / SECONDS_PER_STEP;
+    const boundary = Math.min(stopAt, stopEach.checked ? Math.floor(stepFloat) + 1 : Infinity);
+    const seconds =
+      currentLesson.steps[Math.floor(stepFloat)]?.seconds || currentLesson.seconds || SECONDS_PER_STEP;
+    stepFloat += (dt * speed) / seconds;
+    if (stepFloat >= boundary) {
+      stepFloat = boundary;
+      stopAt = Infinity;
+      pause();
+      return;
+    }
     if (stepFloat >= numSteps()) {
       stepFloat = numSteps();
       playing = false;
@@ -258,6 +278,7 @@
   }
 
   function seek(value) {
+    stopAt = Infinity;
     pause(false);
     stepFloat = Math.max(0, Math.min(value, numSteps()));
     lastActiveStep = -1;
@@ -275,6 +296,7 @@
   }
 
   function replay() {
+    stopAt = Infinity;
     stepFloat = 0;
     lastActiveStep = -1;
     play();
@@ -285,6 +307,18 @@
     btn.addEventListener('click', () => loadLesson(btn.dataset.lesson));
   });
 
+  document.querySelectorAll('[data-practice]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      loadLesson(btn.dataset.practice);
+      document.querySelector('.inspector').scrollTop = 0;
+    }),
+  );
+  document.getElementById('repeat-step').addEventListener('click', () => {
+    const idx = activeStepIndex();
+    stepFloat = idx + 1e-8;
+    stopAt = idx + 1;
+    play();
+  });
   btnPlay.addEventListener('click', togglePlay);
   btnPrev.addEventListener('click', prevStep);
   btnNext.addEventListener('click', nextStep);
