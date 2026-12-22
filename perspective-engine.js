@@ -57,14 +57,11 @@
     }
 
     // Exact vanishing points on the horizon line!
-    const vpRightDir = { x: sinY, y: 0, z: cosY }; // world +Z in rotated space
-    // Wait: let's double check with world basis vectors directly:
-    // +X = (1,0,0): rx = cosY, rz = -sinY -> depth = sinY -> screenX = cx + f * (cosY / sinY)
-    // -Z = (0,0,-1): rx = -sinY, rz = -cosY -> depth = cosY -> screenX = cx - f * (sinY / cosY)
     const vpR = {
-      x: cx + f * (cosY / Math.max(0.05, sinY)),
+      x: sinY === 0 ? null : cx + f * (cosY / sinY),
       y: horizonY,
       label: 'VP2',
+      parallel: sinY === 0,
     };
     const vpL = {
       x: cx - f * (sinY / Math.max(0.05, cosY)),
@@ -307,6 +304,7 @@
 
   // Extend a ray from point `from` toward target `vp` by drawing fraction `t` or clipping to paper
   function rayTowardVP(from, vp, distPx) {
+    if (vp.parallel) return { x: from.x + (distPx ?? 1120), y: from.y };
     const dx = vp.x - from.x;
     const dy = vp.y - from.y;
     const len = Math.hypot(dx, dy);

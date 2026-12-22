@@ -16,7 +16,7 @@
     across = point(-along.z, 0, along.x);
   const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 0.88, z0: -1.24, z1: 1.24 };
   const upright = { base: point(0, box.y1, 0), axis: Y, u: X, v: Z, r: 1.08, h: 2.86, tip: 0 };
-  const column = { base: point(2.28, 0, 1.83), axis: Y, u: X, v: Z, r: 0.68, h: 1.94, tip: 0.68 };
+  const column = { base: point(3.12, 0, 1.65), axis: Y, u: X, v: Z, r: upright.r, h: 1.94, tip: upright.r };
   const cross = {
     base: shift(point(0, 2.22, 0), along, -2.24),
     axis: along,
@@ -24,7 +24,7 @@
     v: across,
     r: 0.49,
     h: 4.04,
-    tip: 0,
+    tip: 0.49,
   };
   const end = (s) => shift(s.base, s.axis, s.h);
   const normal = (s, t) => shift(shift(point(0, 0, 0), s.u, Math.cos(t)), s.v, Math.sin(t));
@@ -32,11 +32,11 @@
   const samples = (fn, n = 144) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
   const ring = (s, top = false) => samples((t) => rim(s, t * 2 * Math.PI, top));
 
-  // Each generator of the horizontal cone meets the upright cone twice.
+  // Each generator of the horizontal cylinder meets the upright cone twice.
   // Substitution into x²+z² = (k*(apexY-y))² gives a quadratic on [0,1].
   function joints(t) {
     const p = rim(cross, t),
-      d = shift(end(cross), p, -1);
+      d = shift(rim(cross, t, true), p, -1);
     const k = upright.r / upright.h,
       R = k * (end(upright).y - p.y);
     const A = d.x * d.x + d.z * d.z - (k * d.y) ** 2;
@@ -111,7 +111,7 @@
       [...ring(upright), end(upright)],
       [...ring(column), ...ring(column, true)],
     ];
-    if (pierce) groups.push([...ring(cross), end(cross)]);
+    if (pierce) groups.push([...ring(cross), ...ring(cross, true)]);
     const bounds = PE.screenBounds(groups.flat().map(unit.project));
     const scale = Math.min(820 / bounds.w, 470 / bounds.h);
     // Slightly high composition leaves more paper below the objects.
@@ -183,29 +183,29 @@
   ];
   const extra = [
     [
-      '横放第二个圆锥',
-      '定底心、穿入方向和锥尖',
-      '先在左侧点出底心，向右穿过立锥的中轴，直到另一侧的锥尖。横轴在空间中水平，纸上要按透视略微倾斜。',
+      '定横圆柱的轴线',
+      '先定两端圆心，再穿过立锥',
+      '在立锥两侧各点一个圆心，连成横轴。横轴在空间里水平，画在纸上要服从透视。',
     ],
     [
-      '在竖面上割圆',
-      '底面垂直于横锥轴',
-      '把方框立起来，两条边保持竖直。画对角线和中线，切角取点，再用一圈轻线画出横锥底。正看底面时接近圆，侧看时变窄。',
+      '两端分别割圆',
+      '在两个竖直方框内画等大的圆',
+      '两个端面都垂直于横轴。逐个找对角线、切点和圆弧。实际半径相同，画面上开口大小随视角变化。',
     ],
     [
-      '轻接横锥的两条母线',
+      '轻接两条母线',
       '先画通，再找穿插处',
-      '从横锥的尖端向底圆作两条切线。先把伸进立锥内部的部分也画通，锥尖即使被挡住，也要先轻轻定出它的位置。',
+      '沿两个端圆的公切线画通柱身。两条母线在空间里平行，投影后与横轴收向同一方向。',
     ],
     [
       '找穿入和穿出的交点',
       '沿母线依次找两组点',
-      '沿横锥表面选几条从底圆通往锥尖的直线，每条在立锥表面上先进入、再穿出。红点分成两组，分别顺着两个交口连接。',
+      '在两端圆周上取对应的点，顺着横轴方向连接。每条母线与锥面相交两次，把同侧交点分别连成曲线。',
     ],
     [
       '擦去被挡住的线',
       '分清近面、远面和内部',
-      '比较两个锥面谁更靠近眼睛。只留下眼睛能直接看到的交线，擦掉内部母线和被横锥挡住的立锥轮廓。转动画布检查另一面。',
+      '比较柱面和锥面谁更靠近眼睛。只留下能看见的交线，擦掉内部母线和被横柱挡住的立锥轮廓。',
     ],
   ];
   const finish = [
@@ -365,7 +365,11 @@
           const edges = sides(s, eye);
           if (edges.length === 2) {
             const [p, q] = edges.map((e) => proj(e[0]));
-            pencil([p, head, q, p], blockStyle, 1.6);
+            pencil(
+              s === cross ? [p, proj(edges[0][1]), proj(edges[1][1]), q, p] : [p, head, q, p],
+              blockStyle,
+              1.6,
+            );
           }
           return;
         }
@@ -386,7 +390,10 @@
 
     step = 2;
     const corners = base.p,
-      near = corners[7];
+      fromRight = cam.yawDeg < 0,
+      near = corners[fromRight ? 6 : 7],
+      adjacent = fromRight ? [5, 7] : [4, 6],
+      opposite = fromRight ? 4 : 5;
     if (cam.horizonY > 40 && cam.horizonY < 610) {
       pencil(
         [
@@ -397,12 +404,17 @@
       );
       label(94, cam.horizonY - 15, '视平线');
     }
-    for (const [i, vp] of [
-      [4, cam.vpL],
-      [6, cam.vpR],
-    ]) {
+    // Extend the projected edges themselves, including the parallel case at zero yaw.
+    for (const i of adjacent) {
       dotAt(near);
-      pencil([near, PE.rayTowardVP(near, vp, vp.x < near.x ? near.x - 52 : 1068 - near.x)], {
+      const dx = corners[i].x - near.x,
+        dy = corners[i].y - near.y;
+      const t = Math.min(
+        dx ? ((dx < 0 ? 52 : 1068) - near.x) / dx : Infinity,
+        dy ? ((dy < 0 ? 38 : 638) - near.y) / dy : Infinity,
+        2.3,
+      );
+      pencil([near, { x: near.x + t * dx, y: near.y + t * dy }], {
         ...guide,
         color: P.teal,
         dash: [8, 5],
@@ -410,11 +422,13 @@
       });
       pencil([near, corners[i]], { overshoot: 6, fadeAfter: finishStep, fadeTo: 0.04 }, 1.6);
     }
-    for (const i of [4, 6])
-      pencil([corners[i], corners[5]], { overshoot: 4, fadeAfter: finishStep, fadeTo: 0.04 });
+    for (const i of adjacent)
+      pencil([corners[i], corners[opposite]], { overshoot: 4, fadeAfter: finishStep, fadeTo: 0.04 });
     step = 3;
     const foundation = solids.filter((s) => s !== cross);
-    const boxEdges = [11, 8, 10, 3, 2, 9, 0, 1, 7, 6, 4, 5].map((i) => base.edges[i]);
+    const boxEdges = (
+      fromRight ? [10, 9, 11, 1, 2, 8, 0, 3, 5, 6, 4, 7] : [11, 8, 10, 3, 2, 9, 0, 1, 7, 6, 4, 5]
+    ).map((i) => base.edges[i]);
     for (const e of boxEdges) {
       const path = [e.a3, e.b3];
       if (!e.visible) draw(path, { ...guide, dash: [6, 5], fadeTo: 0 }, 0.55);
@@ -472,7 +486,7 @@
     draw([upright.base, end(upright)], axis);
     dotAt(proj(end(upright)));
     const coneSides = sides(upright, eye);
-    // A high view can put the horizontal cone in front of the base arc too.
+    // A high view can put the horizontal cylinder in front of the base arc too.
     const uprightPaths = [...coneSides, ring(upright)];
     for (const path of uprightPaths) ink(path, foundation, pierce ? { fadeAfter: 15.35, fadeTo: 0 } : {});
     step = 8;
@@ -501,26 +515,30 @@
 
     if (pierce) {
       step = 11;
-      const side = square(cross);
+      const side = square(cross),
+        other = square(cross, true);
       dotAt(side.center);
       dotAt(proj(end(cross)));
       draw([cross.base, end(cross)], { ...axis, fadeAfter: 15 });
       frameCircle(side, 13);
+      frameCircle(other, 13);
       step = 12;
       cut(side);
       sketchCircle(side, 15.35);
+      cut(other);
+      sketchCircle(other, 15.35);
       step = 13;
       const generators = sides(cross, eye);
       for (const path of generators) draw(path, { fadeAfter: 15.35, fadeTo: 0, width: 1.6 });
       step = 14;
       for (let i = 0; i < 8; i++) {
         const t = (2 * Math.PI * i) / 8;
-        draw([rim(cross, t), end(cross)], { ...guide, alpha: 0.4, fadeTo: 0 }, 0.68);
+        draw([rim(cross, t), rim(cross, t, true)], { ...guide, alpha: 0.4, fadeTo: 0 }, 0.68);
         joints(t).forEach((p) => dotAt(proj(p)));
       }
       for (const loop of loops) draw(loop, { ...axis, dash: [4, 3], fadeTo: 0 }, 2);
       step = 15;
-      for (const path of [...uprightPaths, ...generators, ring(cross)]) ink(path);
+      for (const path of [...uprightPaths, ...generators, ring(cross), ring(cross, true)]) ink(path);
       for (const loop of loops) ink(loop, solids, { width: 2.08 });
     }
 
@@ -555,18 +573,27 @@
     const finishIndex = common.length + (pierce ? extra.length : 0);
     return {
       id: pierce ? 'cone-cross' : 'still-life',
-      title: pierce ? '双锥穿插 · 结构素描' : '几何静物 · 从整体到局部',
+      title: pierce ? '柱锥穿插 · 结构素描' : '几何静物 · 从整体到局部',
       desc: pierce
-        ? '默认从高处俯视，视平线在画纸上方。第 12 步起画横锥，注意近端底面和被立锥挡住的尖端。'
+        ? '默认从高处俯视，视平线在画纸上方。第 12 步起画横穿立锥的圆柱，分别找出两侧交线。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
-      defaultCam: pierce ? { yawDeg: 84, eyeY: 5.35, dist: 11.4 } : { yawDeg: 39, eyeY: 3.15, dist: 11.4 },
-      cameraLimits: pierce ? { yaw: 84, eye: 6 } : null,
+      defaultCam: pierce ? { yawDeg: -6, eyeY: 5.35, dist: 11.4 } : { yawDeg: 39, eyeY: 3.15, dist: 11.4 },
+      cameraLimits: pierce ? { minYaw: -15, yaw: 84, eye: 6 } : null,
       steps: [...common, ...(pierce ? extra : []), finish].map(([title, short, tip], i) => ({
         title,
         short,
         tip,
-        seconds: i === 9 ? 10 : i === 14 ? 7 : i === 1 || i === 3 ? 6.2 : i === finishIndex ? 2.6 : undefined,
+        seconds:
+          i === 9 || i === 12
+            ? 10
+            : i === 14
+              ? 7
+              : i === 1 || i === 3
+                ? 6.2
+                : i === finishIndex
+                  ? 2.6
+                  : undefined,
       })),
       layers: [
         ['marks', '定位点与中轴', P.red],

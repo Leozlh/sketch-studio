@@ -8,37 +8,41 @@ require('../still-life');
 const { scene, joints, upright, column, cross, obscures, sides } = StillLife;
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
-function onCone(p, s) {
+function onSurface(p, s) {
   const q = sub(p, s.base),
     h = dot(s.axis, q);
   assert.ok(h > 0 && h < s.h);
-  assert.ok(Math.abs(dot(q, q) - h * h - (s.r * (1 - h / s.h)) ** 2) < 1e-9);
+  assert.ok(Math.abs(dot(q, q) - h * h - (s.r + ((s.tip - s.r) * h) / s.h) ** 2) < 1e-9);
 }
 for (const lesson of Object.values(OrganicLessons)) {
   const circles = lesson.build().filter((o) => o.type === 'ellipse');
   assert.ok(circles.length >= 5);
   for (const c of circles) assert.equal(c.rx, c.ry);
 }
+assert.equal(cross.tip, cross.r);
+assert.equal(column.r, upright.r);
+assert.equal(column.tip, column.r);
+assert.ok(column.base.x - column.r > StillLife.box.x1);
 for (let i = 0; i < 360; i++) {
   const [a, b] = joints((i * Math.PI) / 180);
   assert.ok(a.x < 0 && b.x > 0);
   for (const p of [a, b]) {
-    onCone(p, upright);
-    onCone(p, cross);
+    onSurface(p, upright);
+    onSurface(p, cross);
   }
 }
 const crossing = StudioLessons['cone-cross'];
-assert.equal(crossing.defaultCam.yawDeg, StudioLessons['still-life'].defaultCam.yawDeg + 45);
+assert.equal(crossing.defaultCam.yawDeg, StudioLessons['still-life'].defaultCam.yawDeg - 45);
 assert.ok(scene(crossing.defaultCam, true).cam.horizonY < 0);
 let views = 0,
   checks = 0;
-for (let yawDeg = 15; yawDeg <= 84; yawDeg++)
+for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
   for (const eyeY of [1.35, 1.94, 2.22, 3.15, 3.74, 4.4, 5.35, 6])
     for (const dist of [7.2, 11.4, 18]) {
       const params = { yawDeg, eyeY, dist };
       for (const l of Object.values(StudioLessons)) {
         const pierce = l.id === 'cone-cross';
-        if (!pierce && (yawDeg > 75 || eyeY > 4.4)) continue;
+        if (!pierce && (yawDeg < 15 || yawDeg > 75 || eyeY > 4.4)) continue;
         const { cam, groups } = scene(params, pierce);
         const b = PerspectiveEngine.screenBounds(groups.flat().map(cam.project));
         assert.ok(b.minY < 700 - b.maxY && b.minY > 60 && b.maxX <= 971 && b.minX >= 149);
@@ -75,9 +79,9 @@ for (let yawDeg = 15; yawDeg <= 84; yawDeg++)
               for (const s of [upright, cross]) {
                 const d = sub(p, s.base),
                   h = dot(d, s.axis),
-                  k = s.r / s.h;
+                  k = (s.r - s.tip) / s.h;
                 const v = sub(cam.camPos, p);
-                const facing = dot(d, v) + (k * k * (s.h - h) - h) * dot(s.axis, v);
+                const facing = dot(d, v) + (k * (s.r - k * h) - h) * dot(s.axis, v);
                 if (Math.abs(facing) > 0.001) {
                   assert.equal(obscures(s, p, cam.camPos), facing < 0);
                   checks++;
