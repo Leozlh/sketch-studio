@@ -27,14 +27,18 @@ for (let i = 0; i < 360; i++) {
     onCone(p, cross);
   }
 }
+const crossing = StudioLessons['cone-cross'];
+assert.equal(crossing.defaultCam.yawDeg, StudioLessons['still-life'].defaultCam.yawDeg + 45);
+assert.ok(scene(crossing.defaultCam, true).cam.horizonY < 0);
 let views = 0,
   checks = 0;
-for (let yawDeg = 15; yawDeg <= 75; yawDeg++)
-  for (const eyeY of [1.35, 1.94, 2.22, 3.15, 3.74, 4.4])
+for (let yawDeg = 15; yawDeg <= 84; yawDeg++)
+  for (const eyeY of [1.35, 1.94, 2.22, 3.15, 3.74, 4.4, 5.35, 6])
     for (const dist of [7.2, 11.4, 18]) {
       const params = { yawDeg, eyeY, dist };
       for (const l of Object.values(StudioLessons)) {
         const pierce = l.id === 'cone-cross';
+        if (!pierce && (yawDeg > 75 || eyeY > 4.4)) continue;
         const { cam, groups } = scene(params, pierce);
         const b = PerspectiveEngine.screenBounds(groups.flat().map(cam.project));
         assert.ok(b.minY < 700 - b.maxY && b.minY > 60 && b.maxX <= 971 && b.minX >= 149);

@@ -190,12 +190,12 @@
     [
       '在竖面上割圆',
       '底面垂直于横锥轴',
-      '把方框立起来，两条边保持竖直。画对角线和中线，切角取点，再用一圈轻线画出横锥底。顺着底面看过去时，圆会很窄。',
+      '把方框立起来，两条边保持竖直。画对角线和中线，切角取点，再用一圈轻线画出横锥底。正看底面时接近圆，侧看时变窄。',
     ],
     [
       '轻接横锥的两条母线',
       '先画通，再找穿插处',
-      '从横锥的尖端向底圆作两条切线。先把伸进立锥内部的部分也画通，核对露出的两段能否接回同一条直线。',
+      '从横锥的尖端向底圆作两条切线。先把伸进立锥内部的部分也画通，锥尖即使被挡住，也要先轻轻定出它的位置。',
     ],
     [
       '找穿入和穿出的交点',
@@ -472,8 +472,9 @@
     draw([upright.base, end(upright)], axis);
     dotAt(proj(end(upright)));
     const coneSides = sides(upright, eye);
-    for (const path of coneSides) ink(path, foundation, pierce ? { fadeAfter: 15.35, fadeTo: 0 } : {});
-    ink(ring(upright), foundation);
+    // A high view can put the horizontal cone in front of the base arc too.
+    const uprightPaths = [...coneSides, ring(upright)];
+    for (const path of uprightPaths) ink(path, foundation, pierce ? { fadeAfter: 15.35, fadeTo: 0 } : {});
     step = 8;
     const bottom = square(column),
       top = square(column, true);
@@ -519,7 +520,7 @@
       }
       for (const loop of loops) draw(loop, { ...axis, dash: [4, 3], fadeTo: 0 }, 2);
       step = 15;
-      for (const path of [...coneSides, ...generators, ring(cross)]) ink(path);
+      for (const path of [...uprightPaths, ...generators, ring(cross)]) ink(path);
       for (const loop of loops) ink(loop, solids, { width: 2.08 });
     }
 
@@ -556,10 +557,11 @@
       id: pierce ? 'cone-cross' : 'still-life',
       title: pierce ? '双锥穿插 · 结构素描' : '几何静物 · 从整体到局部',
       desc: pierce
-        ? '先搭底座、立锥和圆柱。第 12 步起横穿第二个锥，先画通，再擦出遮挡。'
+        ? '默认从高处俯视，视平线在画纸上方。第 12 步起画横锥，注意近端底面和被立锥挡住的尖端。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
-      defaultCam: { yawDeg: 39, eyeY: 3.15, dist: 11.4 },
+      defaultCam: pierce ? { yawDeg: 84, eyeY: 5.35, dist: 11.4 } : { yawDeg: 39, eyeY: 3.15, dist: 11.4 },
+      cameraLimits: pierce ? { yaw: 84, eye: 6 } : null,
       steps: [...common, ...(pierce ? extra : []), finish].map(([title, short, tip], i) => ({
         title,
         short,

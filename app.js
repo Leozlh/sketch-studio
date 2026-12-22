@@ -198,6 +198,8 @@
     });
 
     if (lesson.isPerspective && lesson.defaultCam) {
+      ctrlYaw.max = String(lesson.cameraLimits?.yaw ?? 75);
+      ctrlEye.max = String(lesson.cameraLimits?.eye ?? 4.4);
       camParams = Object.assign({}, lesson.defaultCam);
       syncCamReadouts();
     }
@@ -382,8 +384,8 @@
     if (!dragging || e.pointerId !== dragStart.id || !currentLesson.isPerspective) return;
     const dx = e.clientX - dragStart.x;
     const dy = e.clientY - dragStart.y;
-    camParams.yawDeg = Math.max(15, Math.min(75, dragCamStart.yawDeg + dx * 0.14));
-    camParams.eyeY = Math.max(1.35, Math.min(4.4, dragCamStart.eyeY - dy * 0.008));
+    camParams.yawDeg = Math.max(15, Math.min(Number(ctrlYaw.max), dragCamStart.yawDeg + dx * 0.14));
+    camParams.eyeY = Math.max(1.35, Math.min(Number(ctrlEye.max), dragCamStart.eyeY - dy * 0.008));
     cameraFrame ??= requestAnimationFrame(flushCamera);
   });
 
