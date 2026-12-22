@@ -8,6 +8,7 @@
 (function (global) {
   'use strict';
 
+  const LABEL_FONT = '600 13px "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif';
   const WIDTH = 1120;
   const HEIGHT = 700;
 
@@ -81,7 +82,7 @@
       WIDTH * 0.12,
       WIDTH * 0.5,
       HEIGHT * 0.5,
-      WIDTH * 0.68
+      WIDTH * 0.68,
     );
     vig.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
     vig.addColorStop(1, 'rgba(182, 190, 194, 0.18)');
@@ -108,8 +109,7 @@
       const y = rng() * HEIGHT;
       const len = 6 + rng() * 16;
       const ang = rng() * Math.PI * 2;
-      ctx.strokeStyle =
-        rng() > 0.5 ? 'rgba(140, 148, 152, 0.08)' : 'rgba(255, 255, 255, 0.16)';
+      ctx.strokeStyle = rng() > 0.5 ? 'rgba(140, 148, 152, 0.08)' : 'rgba(255, 255, 255, 0.16)';
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
@@ -165,10 +165,7 @@
       for (let s = 0; s < steps; s++) {
         const t = s / steps;
         const arch = Math.sin(t * Math.PI) * bow;
-        const jitter =
-          roughness > 0
-            ? (rng() - 0.5) * roughness * 1.15 * (s === 0 && i === 0 ? 0.35 : 1)
-            : 0;
+        const jitter = roughness > 0 ? (rng() - 0.5) * roughness * 1.15 * (s === 0 && i === 0 ? 0.35 : 1) : 0;
         out.push({
           x: sx + (ex - sx) * t + nx * (arch + jitter),
           y: sy + (ey - sy) * t + ny * (arch + jitter),
@@ -218,12 +215,14 @@
       const p2 = anchors[(i + 1) % n];
       const p3 = anchors[(i + 2) % n];
 
-      const cp1 = !closed && i === 0
-        ? { x: p1.x + (p2.x - p1.x) * k, y: p1.y + (p2.y - p1.y) * k }
-        : { x: p1.x + (p2.x - p0.x) * k, y: p1.y + (p2.y - p0.y) * k };
-      const cp2 = !closed && i === n - 2
-        ? { x: p2.x - (p2.x - p1.x) * k, y: p2.y - (p2.y - p1.y) * k }
-        : { x: p2.x - (p3.x - p1.x) * k, y: p2.y - (p3.y - p1.y) * k };
+      const cp1 =
+        !closed && i === 0
+          ? { x: p1.x + (p2.x - p1.x) * k, y: p1.y + (p2.y - p1.y) * k }
+          : { x: p1.x + (p2.x - p0.x) * k, y: p1.y + (p2.y - p0.y) * k };
+      const cp2 =
+        !closed && i === n - 2
+          ? { x: p2.x - (p2.x - p1.x) * k, y: p2.y - (p2.y - p1.y) * k }
+          : { x: p2.x - (p3.x - p1.x) * k, y: p2.y - (p3.y - p1.y) * k };
 
       const seg = sampleCubic(p1, cp1, cp2, p2, steps);
       if (i > 0) seg.shift();
@@ -256,37 +255,43 @@
     return sampleEllipse(cx, cy, r, r, 0, segments || 36, startAngle, endAngle);
   }
 
-  function polylineLength(pts) {
-    let total = 0;
-    for (let i = 1; i < pts.length; i++) {
-      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  // Operations are immutable once a lesson has been constructed.
+  const strokes = new WeakMap();
+  function strokeData(op, seed, rough) {
+    if (!strokes.has(op)) {
+      const closed = op.type === 'rect' || (op.type === 'ellipse' && op.startAngle == null) || op.closed;
+      const pts = buildWobblyPoints(
+        primitiveToPoints(op),
+        seed,
+        rough,
+        false,
+        closed ? 0 : op.overshoot || 0,
+      );
+      const lengths = [0];
+      for (let i = 1; i < pts.length; i++) {
+        lengths.push(lengths[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      }
+      strokes.set(op, { pts, lengths });
     }
-    return total;
+    return strokes.get(op);
   }
 
-  // Return truncated polyline up to fraction [0..1] of arc length, plus head tip
-  function slicePolyline(pts, frac) {
-    if (frac >= 0.999) return { pts, tip: pts[pts.length - 1] };
-    if (frac <= 0 || pts.length < 2) return { pts: [], tip: pts[0] || null };
-
-    const total = polylineLength(pts);
-    const target = total * frac;
-    let acc = 0;
-    const out = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      const seg = Math.hypot(b.x - a.x, b.y - a.y);
-      if (acc + seg >= target) {
-        const t = seg > 0 ? (target - acc) / seg : 0;
-        const tip = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-        out.push(tip);
-        return { pts: out, tip };
-      }
-      out.push(b);
-      acc += seg;
+  function slicePolyline({ pts, lengths }, frac) {
+    if (pts.length < 2) return { pts: [], tip: null };
+    if (frac >= 1) return { pts, tip: pts[pts.length - 1] };
+    const target = lengths[lengths.length - 1] * frac;
+    let lo = 1,
+      hi = pts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (lengths[mid] < target) lo = mid + 1;
+      else hi = mid;
     }
-    return { pts: out, tip: out[out.length - 1] };
+    const a = pts[lo - 1],
+      b = pts[lo];
+    const t = (target - lengths[lo - 1]) / (lengths[lo] - lengths[lo - 1] || 1);
+    const tip = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    return { pts: pts.slice(0, lo).concat(tip), tip };
   }
 
   // Compute alpha fade factor if element declares fadeFromStep / fadeTo
@@ -375,7 +380,7 @@
         op.rot || 0,
         op.segments || 52,
         op.startAngle,
-        op.endAngle
+        op.endAngle,
       );
     }
     if (op.type === 'curve') {
@@ -387,42 +392,16 @@
     return [];
   }
 
-  // Render a single primitive op with reveal progress [0..1]
-  function renderOpCanvas(ctx, op, progress, stepFloat) {
-    if (progress <= 0) return null;
-    const opacity = computeOpacity(op, stepFloat);
-    if (opacity <= 0.01) return null;
-
-    const seed = hashString(op.id || JSON.stringify(op).slice(0, 64));
-
-    // Soft polygon fill (shading planes / reference silhouettes)
-    if (op.type === 'fill') {
-      const a = opacity * easeOutCubic(progress);
-      if (a <= 0.005) return null;
-      const pts = op.curve
-        ? sampleSmoothCurve(op.points, true, op.tension, 10)
-        : op.points;
-      if (!pts || pts.length < 3) return null;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.fillStyle = op.color || PALETTE.shade;
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      return null;
-    }
-
-    // Parallel pencil hatching clipped to a polygon/smooth shape
-    if (op.type === 'hatch') {
-      const pts = op.curve
-        ? sampleSmoothCurve(op.points, true, op.tension, 10)
-        : op.points;
+  const hatches = new WeakMap();
+  function hatchData(op, seed) {
+    if (!hatches.has(op)) {
+      const pts = op.curve ? sampleSmoothCurve(op.points, true, op.tension, 10) : op.points;
       if (!pts || pts.length < 3) return null;
 
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity;
       for (const p of pts) {
         if (p.x < minX) minX = p.x;
         if (p.x > maxX) maxX = p.x;
@@ -440,15 +419,81 @@
       const vx = -uy;
       const vy = ux;
       const count = Math.ceil((diag * 2) / spacing);
-      const visibleCount = Math.ceil(count * easeOutCubic(progress));
+
       const rng = mulberry32(seed);
 
+      const lines = [];
+      for (let i = 0; i < count; i++) {
+        const offset = -diag + i * spacing + (rng() - 0.5) * 1.4;
+        const j1 = (rng() - 0.5) * 2.2;
+        const j2 = (rng() - 0.5) * 2.2;
+
+        lines.push([
+          cx + vx * offset - ux * (diag + j1),
+          cy + vy * offset - uy * (diag + j1),
+          cx + vx * offset + ux * (diag + j2),
+          cy + vy * offset + uy * (diag + j2),
+        ]);
+      }
+      hatches.set(op, { pts, lines });
+    }
+    return hatches.get(op);
+  }
+
+  // Render a single primitive op with reveal progress [0..1]
+  function renderOpCanvas(ctx, op, progress, stepFloat) {
+    if (progress <= 0) return null;
+    const opacity = computeOpacity(op, stepFloat);
+    if (opacity <= 0.01) return null;
+
+    const seed = hashString(op.id || JSON.stringify(op).slice(0, 64));
+
+    // Soft polygon fill (shading planes / reference silhouettes)
+    if (op.type === 'fill') {
+      const a = opacity * easeOutCubic(progress);
+      if (a <= 0.005) return null;
+      const pts = op.curve ? sampleSmoothCurve(op.points, true, op.tension, 10) : op.points;
+      if (!pts || pts.length < 3) return null;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = op.color || PALETTE.shade;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return null;
+    }
+
+    // Parallel pencil hatching clipped to a polygon/smooth shape
+    if (op.type === 'hatch') {
+      const data = hatchData(op, seed);
+      if (!data) return null;
+      const { pts, lines } = data;
+      const visibleCount = Math.ceil(lines.length * easeOutCubic(progress));
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath();
       ctx.clip();
+      if (op.within) {
+        ctx.beginPath();
+        ctx.moveTo(op.within[0].x, op.within[0].y);
+        for (const p of op.within.slice(1)) ctx.lineTo(p.x, p.y);
+        ctx.closePath();
+        ctx.clip();
+      }
+      // Intersect successive complements so overlapping masks stay opaque.
+      for (const mask of op.masks || []) {
+        ctx.beginPath();
+        ctx.rect(0, 0, WIDTH, HEIGHT);
+        ctx.moveTo(mask[0].x, mask[0].y);
+        for (const p of mask.slice(1)) ctx.lineTo(p.x, p.y);
+        ctx.closePath();
+        ctx.clip('evenodd');
+      }
 
       ctx.strokeStyle = op.color || PALETTE.hatch;
       ctx.lineWidth = op.width || 1.05;
@@ -456,12 +501,10 @@
       ctx.globalAlpha = opacity;
 
       for (let i = 0; i < visibleCount; i++) {
-        const offset = -diag + i * spacing + (rng() - 0.5) * 1.4;
-        const j1 = (rng() - 0.5) * 2.2;
-        const j2 = (rng() - 0.5) * 2.2;
+        const [x1, y1, x2, y2] = lines[i];
         ctx.beginPath();
-        ctx.moveTo(cx + vx * offset - ux * (diag + j1), cy + vy * offset - uy * (diag + j1));
-        ctx.lineTo(cx + vx * offset + ux * (diag + j2), cy + vy * offset + uy * (diag + j2));
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
         ctx.stroke();
       }
       ctx.restore();
@@ -494,7 +537,7 @@
       if (a <= 0.02) return null;
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.font = op.font || '600 13px "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif';
+      ctx.font = op.font || LABEL_FONT;
       ctx.textAlign = op.align || 'left';
       ctx.textBaseline = op.baseline || 'middle';
       if (op.halo !== false) {
@@ -510,18 +553,10 @@
     }
 
     // Stroke-based geometry
-    const basePts = primitiveToPoints(op);
-    if (basePts.length < 2) return null;
-
     const rough = op.roughness == null ? 0.65 : op.roughness;
-    const overshoot = op.overshoot || 0;
-    const isClosed =
-      op.type === 'rect' ||
-      op.type === 'ellipse' && op.startAngle == null ||
-      !!op.closed;
-    const wobbly = buildWobblyPoints(basePts, seed, rough, false, isClosed ? 0 : overshoot);
-    const { pts, tip } = slicePolyline(wobbly, easeInOutQuad(progress));
+    const { pts, tip } = slicePolyline(strokeData(op, seed, rough), easeInOutQuad(progress));
 
+    if (pts.length < 2) return null;
     drawGraphitePath(ctx, pts, {
       color: op.color || PALETTE.graphite,
       width: op.width || 1.6,
@@ -532,7 +567,9 @@
       alpha: opacity,
     });
 
-    return progress > 0.03 && progress < 0.985 && tip ? { x: tip.x, y: tip.y, color: op.color || PALETTE.graphite } : null;
+    return progress > 0.03 && progress < 0.985 && tip
+      ? { x: tip.x, y: tip.y, color: op.color || PALETTE.graphite }
+      : null;
   }
 
   // Subtle moving pencil nib indicator shown only while drawing in real time
@@ -621,99 +658,113 @@
 
   // Export clean vector SVG string of the current rendered state
   function escXml(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  function ptsToSvgD(pts, closed) {
-    if (!pts || pts.length < 2) return '';
-    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 1; i < pts.length; i++) {
-      d += ` L ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}`;
-    }
-    if (closed) d += ' Z';
-    return d;
-  }
-
+  // A small write-only Canvas2D adapter keeps vector export on the same
+  // drawing path as playback. Only the paper texture is a raster image.
   function exportSVG(ops, stepFloat, visibleLayers, title) {
     const parts = [
-      `<?xml version="1.0" encoding="UTF-8"?>`,
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">`,
       `<title>${escXml(title || '素描结构图')}</title>`,
-      `<rect width="${WIDTH}" height="${HEIGHT}" fill="${PALETTE.paper}" />`,
-      `<rect x="16.5" y="16.5" width="${WIDTH - 33}" height="${HEIGHT - 33}" fill="none" stroke="rgba(38,42,46,0.14)" stroke-width="1" />`,
     ];
-
-    let clipIdx = 0;
-    for (const op of ops) {
-      if (op.layer && visibleLayers && visibleLayers[op.layer] === false) continue;
-      const s = op.step || 0;
-      const t0 = op.t0 == null ? 0 : op.t0;
-      const t1 = op.t1 == null ? 1 : op.t1;
-      const localStep = stepFloat - s;
-      if (localStep <= t0) continue;
-      const prog = clamp01((localStep - t0) / Math.max(0.01, t1 - t0));
-      const opacity = computeOpacity(op, stepFloat);
-      if (opacity <= 0.01) continue;
-
-      const seed = hashString(op.id || JSON.stringify(op).slice(0, 64));
-
-      if (op.type === 'fill') {
-        const pts = op.curve ? sampleSmoothCurve(op.points, true, op.tension, 10) : op.points;
-        parts.push(`<path d="${ptsToSvgD(pts, true)}" fill="${op.color || PALETTE.shade}" opacity="${(opacity * easeOutCubic(prog)).toFixed(3)}" />`);
-      } else if (op.type === 'hatch') {
-        const pts = op.curve ? sampleSmoothCurve(op.points, true, op.tension, 10) : op.points;
-        const cid = `hc_${clipIdx++}`;
-        parts.push(`<defs><clipPath id="${cid}"><path d="${ptsToSvgD(pts, true)}" /></clipPath></defs>`);
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (const p of pts) {
-          if (p.x < minX) minX = p.x;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
-        }
-        const cx = (minX + maxX) * 0.5;
-        const cy = (minY + maxY) * 0.5;
-        const diag = Math.hypot(maxX - minX, maxY - minY) * 0.65;
-        const spacing = op.spacing || 7;
-        const ang = ((op.angle == null ? -42 : op.angle) * Math.PI) / 180;
-        const ux = Math.cos(ang), uy = Math.sin(ang);
-        const vx = -uy, vy = ux;
-        const count = Math.ceil((diag * 2) / spacing);
-        const visibleCount = Math.ceil(count * easeOutCubic(prog));
-        const lines = [];
-        for (let i = 0; i < visibleCount; i++) {
-          const offset = -diag + i * spacing;
-          lines.push(
-            `<line x1="${(cx + vx * offset - ux * diag).toFixed(1)}" y1="${(cy + vy * offset - uy * diag).toFixed(1)}" x2="${(cx + vx * offset + ux * diag).toFixed(1)}" y2="${(cy + vy * offset + uy * diag).toFixed(1)}" />`
-          );
-        }
-        parts.push(`<g clip-path="url(#${cid})" stroke="${op.color || PALETTE.hatch}" stroke-width="${op.width || 1.05}" stroke-linecap="round" opacity="${opacity.toFixed(3)}">${lines.join('')}</g>`);
-      } else if (op.type === 'dot') {
-        parts.push(`<circle cx="${op.x.toFixed(1)}" cy="${op.y.toFixed(1)}" r="${(op.r || 3.6).toFixed(1)}" fill="${op.color || PALETTE.red}" opacity="${opacity.toFixed(3)}" />`);
-        if (op.ring) {
-          parts.push(`<circle cx="${op.x.toFixed(1)}" cy="${op.y.toFixed(1)}" r="${((op.r || 3.6) + 3.2).toFixed(1)}" fill="none" stroke="${op.color || PALETTE.red}" stroke-width="1.25" opacity="${opacity.toFixed(3)}" />`);
-        }
-      } else if (op.type === 'label') {
-        const anchor = op.align === 'center' ? 'middle' : op.align === 'right' ? 'end' : 'start';
-        parts.push(`<text x="${op.x.toFixed(1)}" y="${(op.y + 4).toFixed(1)}" font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="13" font-weight="600" text-anchor="${anchor}" fill="${op.color || PALETTE.graphiteMid}" opacity="${(opacity * easeOutCubic(prog)).toFixed(3)}">${escXml(op.text)}</text>`);
-      } else {
-        const basePts = primitiveToPoints(op);
-        if (basePts.length < 2) continue;
-        const rough = op.roughness == null ? 0.65 : op.roughness;
-        const isClosed = op.type === 'rect' || (op.type === 'ellipse' && op.startAngle == null) || !!op.closed;
-        const wobbly = buildWobblyPoints(basePts, seed, rough, false, isClosed ? 0 : op.overshoot || 0);
-        const { pts } = slicePolyline(wobbly, easeInOutQuad(prog));
-        if (pts.length < 2) continue;
-        const dashAttr = op.dash ? ` stroke-dasharray="${op.dash.join(' ')}"` : '';
-        parts.push(`<path d="${ptsToSvgD(pts, false)}" fill="none" stroke="${op.color || PALETTE.graphite}" stroke-width="${(op.width || 1.6).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} opacity="${opacity.toFixed(3)}" />`);
-      }
-    }
-
-    parts.push('</svg>');
-    return parts.join('\n');
+    const metrics = document.createElement('canvas').getContext('2d');
+    let d = '',
+      clipId = 0;
+    const stack = [];
+    const num = (x) => +x.toFixed(3);
+    const ctx = {
+      globalAlpha: 1,
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      dash: [],
+      groups: 0,
+      save() {
+        stack.push({ ...this });
+      },
+      restore() {
+        const prev = stack.pop();
+        parts.push('</g>'.repeat(this.groups - prev.groups));
+        Object.assign(this, prev);
+      },
+      clearRect() {},
+      drawImage(paper) {
+        parts.push(`<image width="${WIDTH}" height="${HEIGHT}" href="${paper.toDataURL()}"/>`);
+      },
+      beginPath() {
+        d = '';
+      },
+      moveTo(x, y) {
+        d += 'M' + num(x) + ' ' + num(y);
+      },
+      lineTo(x, y) {
+        d += 'L' + num(x) + ' ' + num(y);
+      },
+      closePath() {
+        d += 'Z';
+      },
+      rect(x, y, w, h) {
+        d += `M${x} ${y}h${w}v${h}h${-w}Z`;
+      },
+      strokeRect(x, y, w, h) {
+        this.beginPath();
+        this.rect(x, y, w, h);
+        this.stroke();
+      },
+      // All arcs in the op renderer are full circular point markers.
+      arc(x, y, r) {
+        d = `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+      },
+      clip(rule = 'nonzero') {
+        const id = 'clip' + clipId++;
+        parts.push(
+          `<defs><clipPath id="${id}"><path clip-rule="${rule}" d="${d}"/></clipPath></defs><g clip-path="url(#${id})">`,
+        );
+        this.groups++;
+      },
+      setLineDash(dash) {
+        this.dash = dash;
+      },
+      paint(stroke) {
+        const attr = stroke
+          ? `fill="none" stroke="${this.strokeStyle}" stroke-width="${this.lineWidth}" stroke-linecap="${this.lineCap}" stroke-linejoin="${this.lineJoin}"`
+          : `fill="${this.fillStyle}"`;
+        const dash = stroke && this.dash.length ? ` stroke-dasharray="${this.dash.join(' ')}"` : '';
+        return attr + dash + ` opacity="${this.globalAlpha}"`;
+      },
+      stroke() {
+        parts.push(`<path d="${d}" ${this.paint(true)}/>`);
+      },
+      fill() {
+        parts.push(`<path d="${d}" ${this.paint(false)}/>`);
+      },
+      text(str, x, y, stroke) {
+        metrics.font = this.font;
+        metrics.textBaseline = this.textBaseline;
+        const baseline = metrics.measureText(str).alphabeticBaseline;
+        const anchor = { center: 'middle', right: 'end' }[this.textAlign] || 'start';
+        parts.push(
+          `<text x="${x}" y="${y - (baseline ?? -4)}" style="font:${escXml(this.font)}" text-anchor="${anchor}" ${this.paint(stroke)}>${escXml(str)}</text>`,
+        );
+      },
+      strokeText(str, x, y) {
+        this.text(str, x, y, true);
+      },
+      fillText(str, x, y) {
+        this.text(str, x, y, false);
+      },
+    };
+    renderFrame(ctx, ops, stepFloat, visibleLayers, { showPencil: false });
+    return parts.join('') + '</svg>';
   }
 
   global.SketchEngine = {
+    LABEL_FONT,
     WIDTH,
     HEIGHT,
     PALETTE,

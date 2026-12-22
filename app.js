@@ -63,14 +63,12 @@
   }
 
   function rebuildOps() {
-    ops = currentLesson.isPerspective
-      ? currentLesson.build(camParams)
-      : currentLesson.build();
+    ops = currentLesson.isPerspective ? currentLesson.build(camParams) : currentLesson.build();
   }
 
   function syncPlayButton() {
-    iconPlay.hidden = playing;
-    iconPause.hidden = !playing;
+    iconPlay.toggleAttribute('hidden', playing);
+    iconPause.toggleAttribute('hidden', !playing);
     btnPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
   }
 
@@ -86,7 +84,7 @@
   function activeStepIndex() {
     const n = numSteps();
     if (stepFloat >= n) return n - 1;
-    return Math.max(0, Math.floor(stepFloat));
+    return Math.max(0, Math.ceil(stepFloat) - 1);
   }
 
   function updateStepUI(force) {
@@ -95,12 +93,12 @@
     timeline.value = String(Math.round((stepFloat / n) * 1000));
     stepReadout.textContent = `步骤 ${idx + 1} / ${n}`;
 
-    if (force || idx !== lastActiveStep) {
+    if (force || idx !== lastActiveStep || stepFloat === n) {
       lastActiveStep = idx;
       const items = stepList.querySelectorAll('.step-item');
       items.forEach((btn, i) => {
         btn.classList.toggle('is-active', i === idx);
-        btn.classList.toggle('is-done', i < idx || stepFloat >= n - 0.01);
+        btn.classList.toggle('is-done', i < idx || stepFloat === n);
       });
       const stepMeta = currentLesson.steps[idx];
       if (stepMeta) {
@@ -179,6 +177,7 @@
     options = options || {};
     const lesson = ALL_LESSONS[id];
     if (!lesson) return;
+    if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
 
     tabBtns.forEach((b) => {
@@ -233,7 +232,7 @@
   }
 
   function play() {
-    if (stepFloat >= numSteps() - 0.01) {
+    if (stepFloat >= numSteps()) {
       stepFloat = 0;
     }
     playing = true;
@@ -243,14 +242,14 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  function pause() {
+  function pause(redraw = true) {
     playing = false;
     syncPlayButton();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    drawCurrentFrame();
+    if (redraw) drawCurrentFrame();
   }
 
   function togglePlay() {
@@ -258,29 +257,21 @@
     else play();
   }
 
+  function seek(value) {
+    pause(false);
+    stepFloat = Math.max(0, Math.min(value, numSteps()));
+    lastActiveStep = -1;
+    drawCurrentFrame();
+  }
+
   function jumpToStepEnd(idx) {
-    pause();
-    stepFloat = Math.min(numSteps(), Math.max(0.01, idx + 1));
-    updateStepUI(true);
-    drawCurrentFrame();
+    seek(idx + 1);
   }
-
   function prevStep() {
-    pause();
-    const cur = Math.floor(stepFloat - 0.02);
-    const target = Math.max(1, cur);
-    stepFloat = target;
-    updateStepUI(true);
-    drawCurrentFrame();
+    seek(Math.ceil(stepFloat) - 1);
   }
-
   function nextStep() {
-    pause();
-    const cur = Math.floor(stepFloat + 0.02);
-    const target = Math.min(numSteps(), cur + 1);
-    stepFloat = target;
-    updateStepUI(true);
-    drawCurrentFrame();
+    seek(Math.floor(stepFloat) + 1);
   }
 
   function replay() {
@@ -300,9 +291,9 @@
   btnReplay.addEventListener('click', replay);
 
   timeline.addEventListener('input', () => {
-    if (playing) pause();
-    stepFloat = (Number(timeline.value) / 1000) * numSteps();
-    drawCurrentFrame();
+    const value = (Number(timeline.value) * numSteps()) / 1000;
+    // Snap rounded tick positions back to exact chapter boundaries.
+    seek(Math.abs(value - Math.round(value)) <= numSteps() / 2000 ? Math.round(value) : value);
   });
 
   speedSelect.addEventListener('change', () => {
@@ -331,43 +322,59 @@
   });
 
   // Direct canvas dragging for perspective lessons
+  let cameraFrame = null;
+  function flushCamera() {
+    if (cameraFrame === null) return;
+    cancelAnimationFrame(cameraFrame);
+    cameraFrame = null;
+    syncCamReadouts();
+    rebuildOps();
+    drawCurrentFrame();
+  }
   let dragging = false;
   let dragStart = null;
   let dragCamStart = null;
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (!currentLesson.isPerspective) return;
+    if (dragging || e.button !== 0 || !currentLesson.isPerspective) return;
     dragging = true;
-    dragStart = { x: e.clientX, y: e.clientY };
+    dragStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
     dragCamStart = Object.assign({}, camParams);
     canvas.classList.add('is-dragging');
     canvas.setPointerCapture(e.pointerId);
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging || !currentLesson.isPerspective) return;
+    if (!dragging || e.pointerId !== dragStart.id || !currentLesson.isPerspective) return;
     const dx = e.clientX - dragStart.x;
     const dy = e.clientY - dragStart.y;
     camParams.yawDeg = Math.max(15, Math.min(75, dragCamStart.yawDeg + dx * 0.14));
     camParams.eyeY = Math.max(1.35, Math.min(4.4, dragCamStart.eyeY - dy * 0.008));
-    syncCamReadouts();
-    rebuildOps();
-    drawCurrentFrame();
+    cameraFrame ??= requestAnimationFrame(flushCamera);
   });
 
   function endDrag(e) {
-    if (!dragging) return;
+    if (!dragging || e.pointerId !== dragStart.id) return;
+    flushCamera();
     dragging = false;
     canvas.classList.remove('is-dragging');
-    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    try {
+      canvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
   }
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', endDrag);
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.target.closest('input,select,textarea,[contenteditable]')) return;
+    if (e.code === 'Space' && e.target.closest('button')) return;
+    if (e.repeat && (e.code === 'Space' || e.code === 'KeyR')) {
+      e.preventDefault();
+      return;
+    }
     if (e.code === 'Space') {
       e.preventDefault();
       togglePlay();
@@ -395,11 +402,13 @@
   }
 
   btnExportPng.addEventListener('click', () => {
-    // Render without pencil tip for crisp export
-    SE.renderFrame(ctx, ops, stepFloat, visibleLayers, { showPencil: false });
-    canvas.toBlob((blob) => {
-      if (blob) downloadBlob(blob, `${currentLesson.id}-step${activeStepIndex() + 1}.png`);
-      drawCurrentFrame();
+    const name = `${currentLesson.id}-step${activeStepIndex() + 1}.png`;
+    const snapshot = document.createElement('canvas');
+    snapshot.width = canvas.width;
+    snapshot.height = canvas.height;
+    SE.renderFrame(snapshot.getContext('2d'), ops, stepFloat, visibleLayers, { showPencil: false });
+    snapshot.toBlob((blob) => {
+      if (blob) downloadBlob(blob, name);
     }, 'image/png');
   });
 
@@ -410,7 +419,6 @@
   });
 
   // Respect prefers-reduced-motion: show completed initial composition unless user clicks play
-  const prefersReduced =
-    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   loadLesson('pepper', { showComplete: prefersReduced });
 })();

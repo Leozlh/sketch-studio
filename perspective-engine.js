@@ -14,16 +14,16 @@
     const eyeY = params.eyeY == null ? 2.95 : params.eyeY;
     // Dolly-zoom coupling: changing dist moves VPs dramatically while keeping the hero subject size steady
     const dist = params.dist == null ? 11.0 : params.dist;
-    const baseDist = params.baseDist == null ? 11.0 : params.baseDist;
     const subjectScale = params.subjectScale == null ? 155 : params.subjectScale;
-    const f = subjectScale * (dist / 1.0); // scaled focal length
+    const f = subjectScale * dist; // scaled focal length
     const cx = params.cx == null ? 555 : params.cx;
-    const target = params.target || { x: 0, y: 1.05, z: 0 };
+    const target = params.target || { x: 0, z: 0 };
     // Screen horizon Y responds naturally to eyeY (higher eyeY raises HL on the sheet)
     const groundRefY = params.groundRefY == null ? 458 : params.groundRefY;
-    const horizonY = params.horizonY != null
-      ? params.horizonY
-      : Math.max(78, Math.min(430, groundRefY - (eyeY - 0.15) * (params.eyeToPx || 92)));
+    const horizonY =
+      params.horizonY != null
+        ? params.horizonY
+        : Math.max(78, Math.min(430, groundRefY - (eyeY - 0.15) * (params.eyeToPx || 92)));
 
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
@@ -57,8 +57,6 @@
     }
 
     // Exact vanishing points on the horizon line!
-    // World -X direction goes left-up on the horizon; world +Z goes right-up
-    const vpLeftDir = { x: -cosY, y: 0, z: sinY }; // world -X in rotated space
     const vpRightDir = { x: sinY, y: 0, z: cosY }; // world +Z in rotated space
     // Wait: let's double check with world basis vectors directly:
     // +X = (1,0,0): rx = cosY, rz = -sinY -> depth = sinY -> screenX = cx + f * (cosY / sinY)
@@ -73,11 +71,6 @@
       y: horizonY,
       label: 'VP1',
     };
-
-    // Keep baseDist available in case UI wants normalized zoom readout
-    void baseDist;
-    void vpLeftDir;
-    void vpRightDir;
 
     return {
       yawDeg,
@@ -128,12 +121,42 @@
     const p = verts.map(cam.project);
 
     const faces = [
-      { idx: [3, 2, 1, 0], n: { x: 0, y: -1, z: 0 }, c: { x: (x0 + x1) / 2, y: y0, z: (z0 + z1) / 2 }, key: 'bottom' },
-      { idx: [4, 5, 6, 7], n: { x: 0, y: 1, z: 0 }, c: { x: (x0 + x1) / 2, y: y1, z: (z0 + z1) / 2 }, key: 'top' },
-      { idx: [3, 7, 6, 2], n: { x: 0, y: 0, z: 1 }, c: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: z1 }, key: 'front' },
-      { idx: [1, 5, 4, 0], n: { x: 0, y: 0, z: -1 }, c: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: z0 }, key: 'back' },
-      { idx: [0, 4, 7, 3], n: { x: -1, y: 0, z: 0 }, c: { x: x0, y: (y0 + y1) / 2, z: (z0 + z1) / 2 }, key: 'left' },
-      { idx: [2, 6, 5, 1], n: { x: 1, y: 0, z: 0 }, c: { x: x1, y: (y0 + y1) / 2, z: (z0 + z1) / 2 }, key: 'right' },
+      {
+        idx: [3, 2, 1, 0],
+        n: { x: 0, y: -1, z: 0 },
+        c: { x: (x0 + x1) / 2, y: y0, z: (z0 + z1) / 2 },
+        key: 'bottom',
+      },
+      {
+        idx: [4, 5, 6, 7],
+        n: { x: 0, y: 1, z: 0 },
+        c: { x: (x0 + x1) / 2, y: y1, z: (z0 + z1) / 2 },
+        key: 'top',
+      },
+      {
+        idx: [3, 7, 6, 2],
+        n: { x: 0, y: 0, z: 1 },
+        c: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: z1 },
+        key: 'front',
+      },
+      {
+        idx: [1, 5, 4, 0],
+        n: { x: 0, y: 0, z: -1 },
+        c: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: z0 },
+        key: 'back',
+      },
+      {
+        idx: [0, 4, 7, 3],
+        n: { x: -1, y: 0, z: 0 },
+        c: { x: x0, y: (y0 + y1) / 2, z: (z0 + z1) / 2 },
+        key: 'left',
+      },
+      {
+        idx: [2, 6, 5, 1],
+        n: { x: 1, y: 0, z: 0 },
+        c: { x: x1, y: (y0 + y1) / 2, z: (z0 + z1) / 2 },
+        key: 'right',
+      },
     ];
 
     const faceVis = {};
@@ -187,10 +210,14 @@
     // Tangent lines at 45° diagonal circle points cut each square corner at t = sqrt(2) - 1 ≈ 0.41421
     const k = Math.SQRT2 - 1;
     const octCorners3 = [
-      pt(-k, -1), pt(k, -1),
-      pt(1, -k), pt(1, k),
-      pt(k, 1), pt(-k, 1),
-      pt(-1, k), pt(-1, -k),
+      pt(-k, -1),
+      pt(k, -1),
+      pt(1, -k),
+      pt(1, k),
+      pt(k, 1),
+      pt(-k, 1),
+      pt(-1, k),
+      pt(-1, -k),
     ];
 
     // Exact diagonal intersection points on the circle (distance 1/sqrt(2))
@@ -256,10 +283,8 @@
     };
     const pathA = walk(minIdx, maxIdx);
     const pathB = walk(maxIdx, minIdx);
-    const avgYA = pathA.reduce((s, p) => s + p.y, 0) / pathA.length;
-    const avgYB = pathB.reduce((s, p) => s + p.y, 0) / pathB.length;
-    // Lower on screen (larger Y) is the closer front rim when viewed from above
-    if (avgYA >= avgYB) {
+    const depth = (arc) => arc.reduce((sum, p) => sum + p.depth, 0) / arc.length;
+    if (depth(pathA) < depth(pathB)) {
       return { front: pathA, back: pathB, left: circlePts[minIdx], right: circlePts[maxIdx] };
     }
     return { front: pathB, back: pathA, left: circlePts[minIdx], right: circlePts[maxIdx] };
@@ -267,7 +292,10 @@
 
   // Project a 2D bounding box of a list of projected points
   function screenBounds(points) {
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
     for (const p of points) {
       if (p.x < minX) minX = p.x;
       if (p.x > maxX) maxX = p.x;
@@ -287,9 +315,77 @@
     return { x: from.x + (dx / len) * distPx, y: from.y + (dy / len) * distPx };
   }
 
-  // Intersection of an axis-aligned piercing horizontal beam along X through a vertical pillar
-  // vertical bounds: vB, beam bounds: hB (must overlap in Y and Z, extend past vB in X)
+  // Convex silhouette in paper coordinates, counterclockwise in numeric x/y.
+  function hull(points) {
+    const sorted = points.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    const half = (list) => {
+      const out = [];
+      for (const p of list) {
+        while (out.length > 1 && side(out[out.length - 2], out[out.length - 1], p) <= 1e-8) out.pop();
+        out.push(p);
+      }
+      return out.slice(0, -1);
+    };
+    return half(sorted).concat(half(sorted.reverse()));
+  }
+
+  function side(a, b, p) {
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  }
+
+  function mix(a, b, t) {
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  }
+
+  // Split a stroke at the exact entry/exit parameters of a nearer convex mask.
+  function splitStroke(a, b, masks) {
+    let spans = [{ a, b, visible: true }];
+    for (const mask of masks) {
+      spans = spans.flatMap((span) => {
+        if (!span.visible) return [span];
+        const { a, b } = span;
+        let lo = 0,
+          hi = 1;
+        for (let i = 0; i < mask.length; i++) {
+          const u = mask[i],
+            v = mask[(i + 1) % mask.length];
+          const d = side(u, v, a),
+            e = side(u, v, b);
+          if (Math.max(d, e) <= 1e-7) return [span];
+          if (d < 0) lo = Math.max(lo, d / (d - e));
+          if (e < 0) hi = Math.min(hi, d / (d - e));
+        }
+        if (hi - lo < 1e-8) return [span];
+        const start = mix(a, b, lo),
+          end = mix(a, b, hi);
+        const result = [{ a: start, b: end, visible: false }];
+        if (lo > 1e-8) result.unshift({ a, b: start, visible: true });
+        if (hi < 1 - 1e-8) result.push({ a: end, b, visible: true });
+        return result;
+      });
+    }
+    return spans;
+  }
+
+  // This lesson models a through joint only. Reject partial or flush joints.
+  function requireThrough(v, h) {
+    if (!(
+      h.x0 < v.x0 &&
+      v.x0 < v.x1 &&
+      v.x1 < h.x1 &&
+      v.y0 < h.y0 &&
+      h.y0 < h.y1 &&
+      h.y1 < v.y1 &&
+      v.z0 < h.z0 &&
+      h.z0 < h.z1 &&
+      h.z1 < v.z1
+    )) {
+      throw new RangeError('Expected an X beam passing fully through the pillar');
+    }
+  }
+
   function computePiercingSeams(cam, vB, hB) {
+    requireThrough(vB, hB);
     // Entry face on vertical pillar: left (x = vB.x0) and right (x = vB.x1)
     const makeQuad = (xConst, faceVisible) => {
       const q3 = [
@@ -314,7 +410,9 @@
 
   // Split a beam along X into left outer segment, hidden inner segment, right outer segment
   function splitBeamAlongX(cam, vB, hB) {
-    const makeSubBox = (xa, xb) => buildBox(cam, { x0: xa, x1: xb, y0: hB.y0, y1: hB.y1, z0: hB.z0, z1: hB.z1 });
+    requireThrough(vB, hB);
+    const makeSubBox = (xa, xb) =>
+      buildBox(cam, { x0: xa, x1: xb, y0: hB.y0, y1: hB.y1, z0: hB.z0, z1: hB.z1 });
     return {
       leftPart: makeSubBox(hB.x0, vB.x0),
       innerPart: makeSubBox(vB.x0, vB.x1),
@@ -323,6 +421,8 @@
   }
 
   global.PerspectiveEngine = {
+    hull,
+    splitStroke,
     createCamera,
     buildBox,
     buildCuttingCircle,

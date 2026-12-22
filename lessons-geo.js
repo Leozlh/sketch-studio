@@ -13,6 +13,50 @@
   // ===========================================================================
   // Lesson 2A: 几何组合全流程（两点透视 + 穿插体 + 割圆圆柱）
   // ===========================================================================
+  let measure;
+  function layoutLabels(ops, solids = []) {
+    if (typeof document === 'undefined') return ops;
+    measure ||= document.createElement('canvas').getContext('2d');
+    measure.font = global.SketchEngine.LABEL_FONT;
+    const occupied = [];
+    for (const label of ops.filter((o) => o.type === 'label')) {
+      const w = measure.measureText(label.text).width;
+      const shift = label.align === 'center' ? w / 2 : label.align === 'right' ? w : 0;
+      let x = Math.max(32, Math.min(1088 - w, label.x - shift));
+      // Keep horizon text close to its line by moving it sideways first.
+      if (label.layer === 'perspective') {
+        const free = [x, 40, 1080 - w].find(
+          (left) =>
+            !solids.some(
+              (b) =>
+                left + w + 6 > b.minX && left < b.maxX + 6 && label.y > b.minY - 14 && label.y < b.maxY + 14,
+            ),
+        );
+        if (free !== undefined) x = free;
+      }
+      const base = Math.max(36, Math.min(639, label.y));
+      for (let i = 0; i < 60; i++) {
+        const y = base + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 21;
+        if (solids.some((b) => x + w + 6 > b.minX && x < b.maxX + 6 && y > b.minY - 14 && y < b.maxY + 14))
+          continue;
+        if (
+          y < 36 ||
+          y > 640 ||
+          occupied.some((b) => Math.abs(b.y - y) < 19 && b.x < x + w + 6 && x < b.x + b.w + 6)
+        )
+          continue;
+        occupied.push({ x, y, w });
+        label.x = x + shift;
+        label.y = y;
+        if (label.id === 'gc-seam-lbl') {
+          ops.find((o) => o.id === 'gc-seam-leader').points[1] = { x: label.x + 18, y: y + 10 };
+        }
+        break;
+      }
+    }
+    return ops;
+  }
+
   function buildGeoComboOps(camParams) {
     const ops = [];
     const push = (op) => ops.push(op);
@@ -24,7 +68,7 @@
       dist: camParams.dist,
       subjectScale: 96,
       cx: 548,
-      target: { x: 0.35, y: 1.05, z: -0.05 },
+      target: { x: 0.35, z: -0.05 },
       groundRefY: 422,
       eyeToPx: 76,
     });
@@ -35,7 +79,7 @@
     // 2) Horizontal piercing beam along X (穿插横梁)
     const hB = { x0: -1.55, x1: 1.45, y0: 0.85, y1: 1.56, z0: -0.32, z1: 0.32 };
     // 3) Upright cylinder placed front-right (完整割圆法圆柱体)
-    const cyl = { cx: 1.88, cz: 0.52, r: 0.64, h: 1.88 };
+    const cyl = { cx: 2.55, cz: 1.32, r: 0.64, h: 1.88 };
 
     const vBox = PE.buildBox(cam, vB);
     const beamParts = PE.splitBeamAlongX(cam, vB, hB);
@@ -46,14 +90,14 @@
       { x: cyl.cx, y: 0, z: cyl.cz },
       { x: 1, y: 0, z: 0 },
       { x: 0, y: 0, z: 1 },
-      cyl.r
+      cyl.r,
     );
     const cylTop = PE.buildCuttingCircle(
       cam,
       { x: cyl.cx, y: cyl.h, z: cyl.cz },
       { x: 1, y: 0, z: 0 },
       { x: 0, y: 0, z: 1 },
-      cyl.r
+      cyl.r,
     );
     const cylBotArcs = PE.splitHorizontalCircleFrontBack(cylBot.circle);
     const cylTopArcs = PE.splitHorizontalCircleFrontBack(cylTop.circle);
@@ -110,10 +154,26 @@
     // L-shaped viewfinder corner brackets (emphasize cropping framing)
     const br = 20;
     const corners = [
-      [[vfX, vfY + br], [vfX, vfY], [vfX + br, vfY]],
-      [[vfX + vfW - br, vfY], [vfX + vfW, vfY], [vfX + vfW, vfY + br]],
-      [[vfX, vfY + vfH - br], [vfX, vfY + vfH], [vfX + br, vfY + vfH]],
-      [[vfX + vfW - br, vfY + vfH], [vfX + vfW, vfY + vfH], [vfX + vfW, vfY + vfH - br]],
+      [
+        [vfX, vfY + br],
+        [vfX, vfY],
+        [vfX + br, vfY],
+      ],
+      [
+        [vfX + vfW - br, vfY],
+        [vfX + vfW, vfY],
+        [vfX + vfW, vfY + br],
+      ],
+      [
+        [vfX, vfY + vfH - br],
+        [vfX, vfY + vfH],
+        [vfX + br, vfY + vfH],
+      ],
+      [
+        [vfX + vfW - br, vfY + vfH],
+        [vfX + vfW, vfY + vfH],
+        [vfX + vfW, vfY + vfH - br],
+      ],
     ];
     corners.forEach((pts, i) => {
       push({
@@ -383,8 +443,10 @@
         t1: tOffset + 0.22,
         layer: 'cutcircle',
         type: 'line',
-        x1: cc.sqCorners[0].x, y1: cc.sqCorners[0].y,
-        x2: cc.sqCorners[2].x, y2: cc.sqCorners[2].y,
+        x1: cc.sqCorners[0].x,
+        y1: cc.sqCorners[0].y,
+        x2: cc.sqCorners[2].x,
+        y2: cc.sqCorners[2].y,
         color: P.blue,
         width: 0.95,
         alpha: 0.68,
@@ -398,8 +460,10 @@
         t1: tOffset + 0.26,
         layer: 'cutcircle',
         type: 'line',
-        x1: cc.sqCorners[1].x, y1: cc.sqCorners[1].y,
-        x2: cc.sqCorners[3].x, y2: cc.sqCorners[3].y,
+        x1: cc.sqCorners[1].x,
+        y1: cc.sqCorners[1].y,
+        x2: cc.sqCorners[3].x,
+        y2: cc.sqCorners[3].y,
         color: P.blue,
         width: 0.95,
         alpha: 0.68,
@@ -414,8 +478,10 @@
         t1: tOffset + 0.3,
         layer: 'cutcircle',
         type: 'line',
-        x1: cc.midpoints[0].x, y1: cc.midpoints[0].y,
-        x2: cc.midpoints[2].x, y2: cc.midpoints[2].y,
+        x1: cc.midpoints[0].x,
+        y1: cc.midpoints[0].y,
+        x2: cc.midpoints[2].x,
+        y2: cc.midpoints[2].y,
         color: P.teal,
         width: 1.0,
         dash: [4, 3],
@@ -430,8 +496,10 @@
         t1: tOffset + 0.32,
         layer: 'cutcircle',
         type: 'line',
-        x1: cc.midpoints[1].x, y1: cc.midpoints[1].y,
-        x2: cc.midpoints[3].x, y2: cc.midpoints[3].y,
+        x1: cc.midpoints[1].x,
+        y1: cc.midpoints[1].y,
+        x2: cc.midpoints[3].x,
+        y2: cc.midpoints[3].y,
         color: P.teal,
         width: 1.0,
         dash: [4, 3],
@@ -474,19 +542,22 @@
       });
       // 5. Smooth projected ellipse (split front/back for top/bottom realism)
       const arcs = isTop ? cylTopArcs : cylBotArcs;
-      push({
-        id: `${prefix}-ell-back`,
-        step: 2,
-        t0: tOffset + 0.4,
-        t1: tOffset + 0.54,
-        layer: isTop ? 'final' : 'hidden',
-        type: 'polyline',
-        points: arcs.back,
-        color: isTop ? P.graphite : P.graphiteSoft,
-        width: isTop ? 2.15 : 1.15,
-        dash: isTop ? null : [5, 5],
-        roughness: 0.35,
-      });
+      const topVisible = isTop && cam.eyeY > cyl.h;
+      const edgeOn = isTop && Math.abs(cam.eyeY - cyl.h) < 1e-7;
+      if (!edgeOn)
+        push({
+          id: `${prefix}-ell-back`,
+          step: 2,
+          t0: tOffset + 0.4,
+          t1: tOffset + 0.54,
+          layer: topVisible ? 'final' : 'hidden',
+          type: 'polyline',
+          points: arcs.back,
+          color: topVisible ? P.graphite : P.graphiteSoft,
+          width: topVisible ? 2.15 : 1.15,
+          dash: topVisible ? null : [5, 5],
+          roughness: 0.35,
+        });
       push({
         id: `${prefix}-ell-front`,
         step: 2,
@@ -494,7 +565,7 @@
         t1: tOffset + 0.56,
         layer: 'final',
         type: 'polyline',
-        points: arcs.front,
+        points: edgeOn ? [arcs.left, arcs.right] : arcs.front,
         color: P.graphite,
         width: 2.25,
         roughness: 0.38,
@@ -513,8 +584,10 @@
       t1: 0.96,
       layer: 'final',
       type: 'line',
-      x1: cylTop.leftTangent.x, y1: cylTop.leftTangent.y,
-      x2: cylBot.leftTangent.x, y2: cylBot.leftTangent.y,
+      x1: cylTop.leftTangent.x,
+      y1: cylTop.leftTangent.y,
+      x2: cylBot.leftTangent.x,
+      y2: cylBot.leftTangent.y,
       color: P.graphite,
       width: 2.25,
     });
@@ -525,8 +598,10 @@
       t1: 0.98,
       layer: 'final',
       type: 'line',
-      x1: cylTop.rightTangent.x, y1: cylTop.rightTangent.y,
-      x2: cylBot.rightTangent.x, y2: cylBot.rightTangent.y,
+      x1: cylTop.rightTangent.x,
+      y1: cylTop.rightTangent.y,
+      x2: cylBot.rightTangent.x,
+      y2: cylBot.rightTangent.y,
       color: P.graphite,
       width: 2.25,
     });
@@ -593,8 +668,10 @@
         t1: 0.3,
         layer: 'perspective',
         type: 'line',
-        x1: r.pt.x, y1: r.pt.y,
-        x2: r.vp.x, y2: r.vp.y,
+        x1: r.pt.x,
+        y1: r.pt.y,
+        x2: r.vp.x,
+        y2: r.vp.y,
         color: P.teal,
         width: 0.78,
         alpha: 0.28,
@@ -604,23 +681,58 @@
       });
     });
 
-    // Hidden back edges of vertical pillar (drawn lightly dashed first — 透视穿帮校验线)
-    vBox.edges.forEach((e, i) => {
-      if (e.visible) return;
-      push({
-        id: `gc-v-hid-${i}`,
-        step: 3,
-        t0: 0.22,
-        t1: 0.44,
-        layer: 'hidden',
-        type: 'line',
-        x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y,
-        color: P.graphiteSoft,
-        width: 1.15,
-        dash: [5, 5],
-        roughness: 0.35,
+    // Camera lies on the -X side of the pillar throughout the slider range.
+    // Along a viewing ray X is monotone, so the disjoint X slabs have an
+    // exact near-to-far order wherever their projections overlap.
+    const near = beamParts.leftPart,
+      far = beamParts.rightPart;
+    const nearMask = PE.hull(near.p),
+      pillarMask = PE.hull(vBox.p);
+    const parts = [
+      { box: near, masks: [], cap: 'right', name: 'near' },
+      { box: vBox, masks: [nearMask], name: 'pillar' },
+      { box: far, masks: [pillarMask, nearMask], cap: 'left', name: 'far' },
+    ];
+    for (const { box, masks, cap, name } of parts) {
+      box.edges.forEach((edge, i) => {
+        if (edge.faces.includes(cap)) return; // artificial cut face
+        const spans = edge.visible ? PE.splitStroke(edge.a, edge.b, masks) : [edge];
+        spans.forEach(({ a, b, visible }, j) => {
+          if (Math.hypot(a.x - b.x, a.y - b.y) < 0.01) return;
+          const id = 'gc-' + name + '-' + i + '-' + j;
+          const stroke = {
+            id,
+            step: 3,
+            t0: visible ? 0.36 : 0.22,
+            t1: visible ? 0.68 : 0.44,
+            layer: visible ? 'final' : 'hidden',
+            type: 'line',
+            x1: a.x,
+            y1: a.y,
+            x2: b.x,
+            y2: b.y,
+            roughness: 0.28,
+            width: visible ? (edge.isSilhouette ? 2.1 : 1.65) : 1,
+            color: visible ? P.graphite : P.graphiteSoft,
+            dash: visible ? null : [5, 5],
+            alpha: visible ? 1 : 0.48,
+          };
+          push(stroke);
+          if (visible && edge.isSilhouette) {
+            const depth = (edge.a.depth + edge.b.depth) / 2;
+            push({
+              ...stroke,
+              id: id + '-accent',
+              step: 4,
+              t0: 0,
+              t1: 0.34,
+              width: (2.55 * cam.dist) / depth,
+              alpha: 0.65,
+            });
+          }
+        });
       });
-    });
+    }
 
     // Hidden inner segment of the horizontal beam passing INSIDE the vertical pillar!
     beamParts.innerPart.edges.forEach((e, i) => {
@@ -633,7 +745,10 @@
           t1: 0.56,
           layer: 'hidden',
           type: 'line',
-          x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y,
+          x1: e.a.x,
+          y1: e.a.y,
+          x2: e.b.x,
+          y2: e.b.y,
           color: P.red,
           width: 1.15,
           dash: [4, 4],
@@ -643,96 +758,47 @@
       }
     });
 
-    // Solid outer segments of horizontal beam (left emerging + right emerging)
-    const addBeamPartEdges = (part, prefix, t0) => {
-      part.edges.forEach((e, i) => {
-        if (!e.visible) {
-          push({
-            id: `${prefix}-h-${i}`,
-            step: 3,
-            t0: t0 + 0.04,
-            t1: t0 + 0.22,
-            layer: 'hidden',
-            type: 'line',
-            x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y,
-            color: P.graphiteSoft,
-            width: 1.05,
-            dash: [5, 5],
-            roughness: 0.3,
-          });
-        } else {
-          push({
-            id: `${prefix}-v-${i}`,
-            step: 3,
-            t0: t0,
-            t1: t0 + 0.28,
-            layer: 'final',
-            type: 'line',
-            x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y,
-            color: P.graphite,
-            width: e.isSilhouette ? 2.15 : 1.75,
-            roughness: 0.45,
-          });
+    // The opening is a concave joint. Only edges adjacent to BOTH a
+    // camera-facing beam face and a camera-facing pillar face are exposed.
+    const exposed = [];
+    for (const [key, seam, beam] of [
+      ['l', seams.leftSeam, near],
+      ['r', seams.rightSeam, far],
+    ]) {
+      ['bottom', 'front', 'top', 'back'].forEach((face, i) => {
+        const a = seam.q2[i],
+          b = seam.q2[(i + 1) % 4];
+        const visible = seam.visible && beam.faceVis[face];
+        const line = {
+          id: 'gc-seam-' + key + i,
+          step: 3,
+          t0: 0.68,
+          t1: 0.92,
+          type: 'line',
+          x1: a.x,
+          y1: a.y,
+          x2: b.x,
+          y2: b.y,
+          roughness: 0.16,
+        };
+        if (visible) {
+          exposed.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+          push({ ...line, id: line.id + '-edge', layer: 'final', color: P.graphite, width: 1.7 });
         }
+        push({
+          ...line,
+          layer: 'hidden',
+          color: P.red,
+          width: visible ? 2.3 : 1.1,
+          alpha: visible ? 1 : 0.48,
+          dash: visible ? null : [4, 4],
+        });
       });
-    };
-    addBeamPartEdges(beamParts.leftPart, 'gc-bl', 0.42);
-    addBeamPartEdges(beamParts.rightPart, 'gc-br', 0.48);
-
-    // Solid front edges of vertical pillar
-    vBox.edges.forEach((e, i) => {
-      if (!e.visible) return;
-      push({
-        id: `gc-v-vis-${i}`,
-        step: 3,
-        t0: 0.36,
-        t1: 0.68,
-        layer: 'final',
-        type: 'line',
-        x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y,
-        color: P.graphite,
-        width: e.isSilhouette ? 2.25 : 1.85,
-        roughness: 0.48,
-      });
-    });
-
-    // Exact piercing intersection seam loops (穿插交线) highlighted in vermilion red-lead!
-    const drawSeam = (seam, id, t0) => {
-      push({
-        id: `${id}-fill`,
-        step: 3,
-        t0: t0,
-        t1: t0 + 0.16,
-        layer: 'hidden',
-        type: 'fill',
-        points: seam.q2,
-        color: seam.visible ? 'rgba(182, 64, 59, 0.12)' : 'rgba(182, 64, 59, 0.05)',
-      });
-      push({
-        id: `${id}-loop`,
-        step: 3,
-        t0: t0,
-        t1: t0 + 0.24,
-        layer: 'hidden',
-        type: 'polyline',
-        closed: true,
-        points: seam.q2,
-        color: P.red,
-        width: seam.visible ? 2.5 : 1.45,
-        dash: seam.visible ? null : [5, 4],
-        roughness: 0.25,
-      });
-    };
-    drawSeam(seams.leftSeam, 'gc-seam-l', 0.68);
-    drawSeam(seams.rightSeam, 'gc-seam-r', 0.74);
+    }
 
     // Annotate intersection seam with clean offset + leader line
-    const activeSeam = seams.leftSeam.visible ? seams.leftSeam : seams.rightSeam;
-    const seamTopMid = {
-      x: (activeSeam.q2[2].x + activeSeam.q2[3].x) * 0.5,
-      y: (activeSeam.q2[2].y + activeSeam.q2[3].y) * 0.5,
-    };
-    const lblX = seamTopMid.x + (seams.leftSeam.visible ? -92 : 92);
+    const seamTopMid = exposed[exposed.length - 1];
+    const lblX = seamTopMid.x - 92;
     const lblY = seamTopMid.y - 82;
     push({
       id: 'gc-seam-leader',
@@ -743,7 +809,7 @@
       type: 'polyline',
       points: [
         { x: seamTopMid.x, y: seamTopMid.y - 2 },
-        { x: lblX + (seams.leftSeam.visible ? 18 : -18), y: lblY + 12 },
+        { x: lblX + 18, y: lblY + 12 },
       ],
       color: P.red,
       width: 1.0,
@@ -770,155 +836,110 @@
     // -------------------------------------------------------------------------
     // STEP 4: 主次虚实与轻排线收尾 (Line weight hierarchy + simple core shadow hatching)
     // -------------------------------------------------------------------------
-    // Reinforce vertical front edge & piercing seam junction with crisp 2B/4B accents
-    vBox.edges.forEach((e, i) => {
-      if (!e.visible || !e.isSilhouette) return;
-      push({
-        id: `gc-acc-v-${i}`,
-        step: 4,
-        t0: 0.0,
-        t1: 0.34,
-        layer: 'final',
-        type: 'line',
-        x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y,
-        color: P.graphite,
-        width: 2.9,
-        roughness: 0.52,
-      });
-    });
-
-    // Pick whichever visible vertical face sits furthest to the right (away from upper-left light!)
-    const pickRightmostFace = (box) => {
-      const sideKeys = new Set(['front', 'back', 'left', 'right']);
-      let best = null;
-      let bestX = -Infinity;
-      for (const f of box.faces) {
-        if (!f.visible || !sideKeys.has(f.key)) continue;
-        const avgX = f.idx.reduce((s, k) => s + box.p[k].x, 0) / f.idx.length;
-        if (avgX > bestX) {
-          bestX = avgX;
-          best = f;
-        }
+    // Fixed world-space light pointing toward upper left in every allowed view.
+    const light = { x: -0.52, y: 1, z: -0.26 };
+    for (const { box, masks, cap, name } of parts) {
+      for (const face of box.faces) {
+        if (!face.visible || face.key === cap) continue;
+        const n = face.n;
+        const intensity = Math.max(0, n.x * light.x + n.y * light.y + n.z * light.z);
+        if (intensity >= 0.5) continue;
+        push({
+          id: 'gc-shade-' + name + face.key,
+          step: 4,
+          t0: 0.24,
+          t1: 0.67,
+          layer: 'shade',
+          type: 'hatch',
+          points: face.idx.map((k) => box.p[k]),
+          masks,
+          angle: -52,
+          spacing: 6.5,
+          color: P.graphite,
+          alpha: 0.24 * (1 - intensity),
+          width: 1,
+        });
       }
-      return best;
+    }
+    // Shadow of the projecting beam on the lit pillar face. Project the
+    // entire prism along -light, then restrict it to the receiving face.
+    const cast = (p, axis, value) => {
+      const t = (p[axis] - value) / light[axis];
+      return cam.project({ x: p.x - t * light.x, y: p.y - t * light.y, z: p.z - t * light.z });
     };
-
-    const pillarShadowFace = pickRightmostFace(vBox);
-    if (pillarShadowFace) {
+    function faceShadow(id, source, receiver, key, axis, value, masks) {
+      const face = receiver.faces.find((f) => f.key === key);
+      if (!face.visible) return;
       push({
-        id: 'gc-shade-pillar-r',
+        id,
         step: 4,
-        t0: 0.24,
-        t1: 0.62,
-        layer: 'shade',
+        t0: 0.48,
+        t1: 0.85,
         type: 'hatch',
-        points: pillarShadowFace.idx.map((k) => vBox.p[k]),
+        layer: 'shade',
+        points: PE.hull(source.map((p) => cast(p, axis, value))),
+        within: face.idx.map((i) => receiver.p[i]),
+        masks,
         angle: -52,
-        spacing: 7.5,
-        color: 'rgba(38, 42, 46, 0.21)',
-        width: 1.0,
+        spacing: 5.8,
+        color: P.graphite,
+        alpha: 0.18,
+        width: 1,
       });
     }
-
-    // Shadow side of right beam end
-    const bRightFace = beamParts.rightPart.faces.find((f) => f.key === 'right');
-    const bRightShadow = bRightFace && bRightFace.visible ? bRightFace : pickRightmostFace(beamParts.rightPart);
-    if (bRightShadow) {
+    faceShadow('gc-shadow-joint', near.verts, vBox, 'left', 'x', vB.x0, [nearMask]);
+    const upper = vBox.verts.map((p) => ({ ...p, y: Math.max(hB.y1, p.y) }));
+    faceShadow('gc-shadow-top', upper, far, 'top', 'y', hB.y1, [pillarMask, nearMask]);
+    const cylinderMask = PE.hull(cylBot.circle.concat(cylTop.circle));
+    const dark = cylBotArcs.front.filter((p) => {
+      const angle = (cylBot.circle.indexOf(p) * 2 * Math.PI) / cylBot.circle.length;
+      return Math.cos(angle) * light.x + Math.sin(angle) * light.z <= 0;
+    });
+    if (dark.length >= 2)
       push({
-        id: 'gc-shade-beam-r',
+        id: 'gc-shade-cyl',
         step: 4,
-        t0: 0.36,
-        t1: 0.66,
+        t0: 0.42,
+        t1: 0.8,
         layer: 'shade',
         type: 'hatch',
-        points: bRightShadow.idx.map((k) => beamParts.rightPart.p[k]),
-        angle: -52,
-        spacing: 6.2,
-        color: 'rgba(38, 42, 46, 0.24)',
-        width: 1.0,
+        angle: -86,
+        spacing: 5.8,
+        width: 1,
+        color: P.graphite,
+        alpha: 0.22,
+        points: dark.concat(dark.map((p) => cylTop.circle[cylBot.circle.indexOf(p)]).reverse()),
       });
-    }
 
-    // Shadow side of left beam's lower-right visible face
-    const bLeftShadow = pickRightmostFace(beamParts.leftPart);
-    if (bLeftShadow) {
+    const ground = (p) => cast(p, 'y', 0);
+    const masks = [nearMask, pillarMask, PE.hull(far.p), cylinderMask];
+    const cylinderVerts = cylBot.circle.flatMap((_, i) => {
+      const angle = (2 * Math.PI * i) / cylBot.circle.length;
+      return [0, cyl.h].map((y) => ({
+        x: cyl.cx + cyl.r * Math.cos(angle),
+        y,
+        z: cyl.cz + cyl.r * Math.sin(angle),
+      }));
+    });
+    for (const verts of [vBox.verts, near.verts, far.verts, cylinderVerts]) {
+      const points = PE.hull(verts.map(ground));
       push({
-        id: 'gc-shade-beam-l',
+        id: 'gc-cast-' + masks.length,
         step: 4,
-        t0: 0.38,
-        t1: 0.64,
+        t0: 0.56,
+        t1: 0.96,
         layer: 'shade',
         type: 'hatch',
-        points: bLeftShadow.idx.map((k) => beamParts.leftPart.p[k]),
-        angle: -52,
-        spacing: 6.8,
-        color: 'rgba(38, 42, 46, 0.16)',
-        width: 0.95,
+        points,
+        masks: masks.slice(),
+        angle: -3,
+        spacing: 5.5,
+        color: P.graphite,
+        alpha: 0.2,
+        width: 1,
       });
+      masks.push(points);
     }
-
-    // Sort front rim left-to-right so cylinder core shadow ALWAYS sits on its true RIGHT half!
-    const topL2R = cylTopArcs.front.slice().sort((a, b) => a.x - b.x);
-    const botL2R = cylBotArcs.front.slice().sort((a, b) => a.x - b.x);
-    const cylRightBand = [];
-    const sStart = Math.floor(topL2R.length * 0.56);
-    for (let i = sStart; i < topL2R.length; i++) cylRightBand.push(topL2R[i]);
-    for (let i = botL2R.length - 1; i >= Math.floor(botL2R.length * 0.56); i--) cylRightBand.push(botL2R[i]);
-    push({
-      id: 'gc-shade-cyl',
-      step: 4,
-      t0: 0.42,
-      t1: 0.8,
-      layer: 'shade',
-      type: 'hatch',
-      points: cylRightBand,
-      angle: -86,
-      spacing: 5.8,
-      color: 'rgba(38, 42, 46, 0.22)',
-      width: 0.98,
-    });
-
-    // Subtle ground cast shadow to the right of the upright pillar and cylinder
-    const pillarBaseRight = vBox.p.slice(0, 4).sort((a, b) => b.x - a.x);
-    const shadowPts = [
-      { x: pillarBaseRight[0].x, y: pillarBaseRight[0].y },
-      { x: pillarBaseRight[1].x, y: pillarBaseRight[1].y },
-      { x: pillarBaseRight[1].x + 92, y: pillarBaseRight[1].y + 12 },
-      { x: pillarBaseRight[0].x + 98, y: pillarBaseRight[0].y + 4 },
-    ];
-    push({
-      id: 'gc-cast-pillar',
-      step: 4,
-      t0: 0.56,
-      t1: 0.92,
-      layer: 'shade',
-      type: 'hatch',
-      points: shadowPts,
-      angle: -3,
-      spacing: 5.5,
-      color: 'rgba(38, 42, 46, 0.17)',
-      width: 1.0,
-    });
-    const cylShadowPts = [
-      { x: cylBot.center.x + 8, y: cylBot.center.y + 8 },
-      { x: cylBot.rightTangent.x, y: cylBot.rightTangent.y },
-      { x: cylBot.rightTangent.x + 68, y: cylBot.rightTangent.y + 6 },
-      { x: cylBot.rightTangent.x + 36, y: cylBot.rightTangent.y + 24 },
-      { x: cylBot.center.x + 12, y: cylBot.center.y + 22 },
-    ];
-    push({
-      id: 'gc-cast-cyl',
-      step: 4,
-      t0: 0.64,
-      t1: 0.96,
-      layer: 'shade',
-      type: 'hatch',
-      points: cylShadowPts,
-      angle: -3,
-      spacing: 5.5,
-      color: 'rgba(38, 42, 46, 0.16)',
-      width: 0.98,
-    });
 
     // Table horizon plane faint line label
     push({
@@ -935,7 +956,7 @@
       text: '↖ 左上主光',
     });
 
-    return ops;
+    return layoutLabels(ops, [vBounds, hBounds, PE.screenBounds(cylBot.circle.concat(cylTop.circle))]);
   }
 
   // ===========================================================================
@@ -945,13 +966,15 @@
     const ops = [];
     const push = (op) => ops.push(op);
 
+    // Fit the nearest bottom corner while keeping the horizon and both VPs coherent.
+    const angle = (camParams.yawDeg * Math.PI) / 180;
+    const closest = camParams.dist - 1.35 * (Math.sin(angle) + Math.cos(angle));
+    const horizon = 410 - (camParams.eyeY - 0.15) * 76;
     const cam = PE.createCamera({
-      yawDeg: camParams.yawDeg,
-      eyeY: camParams.eyeY,
-      dist: camParams.dist,
-      subjectScale: 112,
+      ...camParams,
+      subjectScale: Math.min(112, ((595 - horizon) * closest) / (camParams.eyeY * camParams.dist)),
       cx: 560,
-      target: { x: 0, y: 0.55, z: 0 },
+      target: { x: 0, z: 0 },
       groundRefY: 410,
       eyeToPx: 76,
     });
@@ -962,7 +985,7 @@
       { x: 0, y: 0, z: 0 },
       { x: 1, y: 0, z: 0 },
       { x: 0, y: 0, z: 1 },
-      1.35
+      1.35,
     );
     // Secondary smaller upper circle (closer to HL = flatter ellipse!)
     const ccTop = PE.buildCuttingCircle(
@@ -970,7 +993,7 @@
       { x: 0, y: 1.35, z: 0 },
       { x: 1, y: 0, z: 0 },
       { x: 0, y: 0, z: 1 },
-      1.35
+      1.35,
     );
 
     // Horizon line reference
@@ -981,8 +1004,14 @@
       t1: 0.35,
       layer: 'perspective',
       type: 'line',
-      x1: 36, y1: cam.horizonY, x2: 1084, y2: cam.horizonY,
-      color: P.teal, width: 1.35, dash: [9, 5], alpha: 0.8,
+      x1: 36,
+      y1: cam.horizonY,
+      x2: 1084,
+      y2: cam.horizonY,
+      color: P.teal,
+      width: 1.35,
+      dash: [9, 5],
+      alpha: 0.8,
     });
     push({
       id: 'cc-hl-lbl',
@@ -991,17 +1020,25 @@
       t1: 0.45,
       layer: 'perspective',
       type: 'label',
-      x: 560, y: cam.horizonY - 14, align: 'center', color: P.teal,
+      x: 560,
+      y: cam.horizonY - 14,
+      align: 'center',
+      color: P.teal,
       text: '视平线 HL（越接近视平线，椭圆越扁）',
     });
 
     // Step 0: Perspective Square + VP rays
     push({
       id: 'cc-sq-bot',
-      step: 0, t0: 0.1, t1: 0.65,
+      step: 0,
+      t0: 0.1,
+      t1: 0.65,
       layer: 'viewfinder',
-      type: 'polyline', closed: true, points: ccBot.sqCorners,
-      color: P.blue, width: 2.0,
+      type: 'polyline',
+      closed: true,
+      points: ccBot.sqCorners,
+      color: P.blue,
+      width: 2.0,
     });
     // Corner convergence rays to VP1/VP2
     [
@@ -1012,97 +1049,161 @@
     ].forEach(([pt, vp], i) => {
       push({
         id: `cc-ray-${i}`,
-        step: 0, t0: 0.42 + i * 0.05, t1: 0.88,
+        step: 0,
+        t0: 0.42 + i * 0.05,
+        t1: 0.88,
         layer: 'perspective',
-        type: 'line', x1: pt.x, y1: pt.y, x2: vp.x, y2: vp.y,
-        color: P.teal, width: 0.85, alpha: 0.32, roughness: 0.15,
+        type: 'line',
+        x1: pt.x,
+        y1: pt.y,
+        x2: vp.x,
+        y2: vp.y,
+        color: P.teal,
+        width: 0.85,
+        alpha: 0.32,
+        roughness: 0.15,
       });
     });
     push({
       id: 'cc-lbl-0',
-      step: 0, t0: 0.6, t1: 0.96,
+      step: 0,
+      t0: 0.6,
+      t1: 0.96,
       layer: 'viewfinder',
       type: 'label',
-      x: Math.max(150, ccBot.sqCorners[0].x - 16), y: Math.max(110, ccBot.sqCorners[0].y - 6),
-      align: 'right', color: P.blue, text: '① 两点透视正方形',
+      x: Math.max(150, ccBot.sqCorners[0].x - 16),
+      y: Math.max(110, ccBot.sqCorners[0].y - 6),
+      align: 'right',
+      color: P.blue,
+      text: '① 两点透视正方形',
     });
 
     // Step 1: Diagonals & perspective center + midlines (4 exact tangent points)
     push({
       id: 'cc-d1',
-      step: 1, t0: 0.0, t1: 0.28,
+      step: 1,
+      t0: 0.0,
+      t1: 0.28,
       layer: 'cutcircle',
       type: 'line',
-      x1: ccBot.sqCorners[0].x, y1: ccBot.sqCorners[0].y,
-      x2: ccBot.sqCorners[2].x, y2: ccBot.sqCorners[2].y,
-      color: P.blue, width: 1.4,
+      x1: ccBot.sqCorners[0].x,
+      y1: ccBot.sqCorners[0].y,
+      x2: ccBot.sqCorners[2].x,
+      y2: ccBot.sqCorners[2].y,
+      color: P.blue,
+      width: 1.4,
     });
     push({
       id: 'cc-d2',
-      step: 1, t0: 0.18, t1: 0.46,
+      step: 1,
+      t0: 0.18,
+      t1: 0.46,
       layer: 'cutcircle',
       type: 'line',
-      x1: ccBot.sqCorners[1].x, y1: ccBot.sqCorners[1].y,
-      x2: ccBot.sqCorners[3].x, y2: ccBot.sqCorners[3].y,
-      color: P.blue, width: 1.4,
+      x1: ccBot.sqCorners[1].x,
+      y1: ccBot.sqCorners[1].y,
+      x2: ccBot.sqCorners[3].x,
+      y2: ccBot.sqCorners[3].y,
+      color: P.blue,
+      width: 1.4,
     });
     push({
       id: 'cc-center',
-      step: 1, t0: 0.38, t1: 0.54,
+      step: 1,
+      t0: 0.38,
+      t1: 0.54,
       layer: 'cutcircle',
-      type: 'dot', x: ccBot.center.x, y: ccBot.center.y, r: 4.5, ring: true, color: P.red,
+      type: 'dot',
+      x: ccBot.center.x,
+      y: ccBot.center.y,
+      r: 4.5,
+      ring: true,
+      color: P.red,
     });
     push({
       id: 'cc-m1',
-      step: 1, t0: 0.46, t1: 0.72,
+      step: 1,
+      t0: 0.46,
+      t1: 0.72,
       layer: 'cutcircle',
       type: 'line',
-      x1: ccBot.midpoints[0].x, y1: ccBot.midpoints[0].y,
-      x2: ccBot.midpoints[2].x, y2: ccBot.midpoints[2].y,
-      color: P.teal, width: 1.5, dash: [6, 4],
+      x1: ccBot.midpoints[0].x,
+      y1: ccBot.midpoints[0].y,
+      x2: ccBot.midpoints[2].x,
+      y2: ccBot.midpoints[2].y,
+      color: P.teal,
+      width: 1.5,
+      dash: [6, 4],
     });
     push({
       id: 'cc-m2',
-      step: 1, t0: 0.58, t1: 0.84,
+      step: 1,
+      t0: 0.58,
+      t1: 0.84,
       layer: 'cutcircle',
       type: 'line',
-      x1: ccBot.midpoints[1].x, y1: ccBot.midpoints[1].y,
-      x2: ccBot.midpoints[3].x, y2: ccBot.midpoints[3].y,
-      color: P.teal, width: 1.5, dash: [6, 4],
+      x1: ccBot.midpoints[1].x,
+      y1: ccBot.midpoints[1].y,
+      x2: ccBot.midpoints[3].x,
+      y2: ccBot.midpoints[3].y,
+      color: P.teal,
+      width: 1.5,
+      dash: [6, 4],
     });
     ccBot.midpoints.forEach((m, i) => {
       push({
         id: `cc-mid-dot-${i}`,
-        step: 1, t0: 0.74 + i * 0.04, t1: 0.96,
+        step: 1,
+        t0: 0.74 + i * 0.04,
+        t1: 0.96,
         layer: 'cutcircle',
-        type: 'dot', x: m.x, y: m.y, r: 4.4, color: P.red,
+        type: 'dot',
+        x: m.x,
+        y: m.y,
+        r: 4.4,
+        color: P.red,
       });
     });
     push({
       id: 'cc-lbl-1',
-      step: 1, t0: 0.72, t1: 1.0,
+      step: 1,
+      t0: 0.72,
+      t1: 1.0,
       layer: 'cutcircle',
       type: 'label',
-      x: 560, y: Math.min(638, Math.max(ccBot.sqCorners[2].y, ccBot.sqCorners[3].y) + 28),
-      align: 'center', color: P.red,
+      x: 560,
+      y: Math.min(638, Math.max(ccBot.sqCorners[2].y, ccBot.sqCorners[3].y) + 28),
+      align: 'center',
+      color: P.red,
       text: '② 对角线定中心（略偏后）→ 过中心得 4 切点',
     });
 
     // Step 2: Cut the 4 corners -> inscribed-tangent octagon (割圆法切角)
     push({
       id: 'cc-oct',
-      step: 2, t0: 0.0, t1: 0.65,
+      step: 2,
+      t0: 0.0,
+      t1: 0.65,
       layer: 'cutcircle',
-      type: 'polyline', closed: true, points: ccBot.octCorners,
-      color: P.red, width: 2.25,
+      type: 'polyline',
+      closed: true,
+      points: ccBot.octCorners,
+      color: P.red,
+      width: 2.25,
     });
     // Mark diagonal circle intersection points
     ccBot.diagCirclePts.forEach((pt, i) => {
       push({
         id: `cc-diag-pt-${i}`,
-        step: 2, t0: 0.45 + i * 0.06, t1: 0.82,
+        step: 2,
+        t0: 0.45 + i * 0.06,
+        t1: 0.82,
         layer: 'cutcircle',
-        type: 'dot', x: pt.x, y: pt.y, r: 3.6, color: P.teal,
+        type: 'dot',
+        x: pt.x,
+        y: pt.y,
+        r: 3.6,
+        color: P.teal,
       });
     });
     // Shaded cut corner triangles to make "cutting corners" unmistakable!
@@ -1115,106 +1216,170 @@
     cutTris.forEach((tri, i) => {
       push({
         id: `cc-tri-${i}`,
-        step: 2, t0: 0.25 + i * 0.08, t1: 0.72,
+        step: 2,
+        t0: 0.25 + i * 0.08,
+        t1: 0.72,
         layer: 'cutcircle',
-        type: 'fill', points: tri, color: 'rgba(182, 64, 59, 0.14)',
+        type: 'fill',
+        points: tri,
+        color: 'rgba(182, 64, 59, 0.14)',
       });
     });
     push({
       id: 'cc-lbl-2',
-      step: 2, t0: 0.62, t1: 0.98,
+      step: 2,
+      t0: 0.62,
+      t1: 0.98,
       layer: 'cutcircle',
       type: 'label',
-      x: Math.max(290, ccBot.sqCorners[3].x - 16), y: Math.min(615, ccBot.sqCorners[3].y + 4),
-      align: 'right', color: P.red, text: '③ 切去四角得八边形（8 点贴圆弧）',
+      x: Math.max(290, ccBot.sqCorners[3].x - 16),
+      y: Math.min(615, ccBot.sqCorners[3].y + 4),
+      align: 'right',
+      color: P.red,
+      text: '③ 外切八边形 · 切点在边上',
     });
 
     // Step 3: Smooth perspective ellipse inside octagon + avoid "pointy football" callout
     push({
       id: 'cc-ell-bot',
-      step: 3, t0: 0.0, t1: 0.72,
+      step: 3,
+      t0: 0.0,
+      t1: 0.72,
       layer: 'final',
-      type: 'polyline', closed: true, points: ccBot.circle,
-      color: P.graphite, width: 3.0, roughness: 0.35,
+      type: 'polyline',
+      closed: true,
+      points: ccBot.circle,
+      color: P.graphite,
+      width: 3.0,
+      roughness: 0.35,
     });
     // Emphasize rounded left/right ends
     [ccBot.leftTangent, ccBot.rightTangent].forEach((pt, i) => {
       push({
         id: `cc-end-ring-${i}`,
-        step: 3, t0: 0.62, t1: 0.9,
+        step: 3,
+        t0: 0.62,
+        t1: 0.9,
         layer: 'final',
-        type: 'dot', x: pt.x, y: pt.y, r: 2.5, ring: true, color: P.red,
+        type: 'dot',
+        x: pt.x,
+        y: pt.y,
+        r: 2.5,
+        ring: true,
+        color: P.red,
       });
     });
     push({
       id: 'cc-lbl-3',
-      step: 3, t0: 0.65, t1: 1.0,
+      step: 3,
+      t0: 0.65,
+      t1: 1.0,
       layer: 'final',
       type: 'label',
-      x: Math.min(930, ccBot.rightTangent.x + 28), y: Math.min(585, ccBot.rightTangent.y + 4),
-      color: P.red, text: '④ 两端圆转，切忌画尖',
+      x: Math.min(930, ccBot.rightTangent.x + 28),
+      y: Math.min(585, ccBot.rightTangent.y + 4),
+      color: P.red,
+      text: '④ 两端圆转，切忌画尖',
     });
 
     // Step 4: Compare with a higher parallel circle (closer to HL -> flatter ellipse!)
     push({
       id: 'cc-v-axis',
-      step: 4, t0: 0.0, t1: 0.28,
+      step: 4,
+      t0: 0.0,
+      t1: 0.28,
       layer: 'viewfinder',
       type: 'line',
-      x1: ccBot.center.x, y1: ccBot.center.y,
-      x2: ccTop.center.x, y2: ccTop.center.y - 24,
-      color: P.red, width: 1.35, dash: [6, 4],
+      x1: ccBot.center.x,
+      y1: ccBot.center.y,
+      x2: ccTop.center.x,
+      y2: ccTop.center.y - 24,
+      color: P.red,
+      width: 1.35,
+      dash: [6, 4],
     });
     push({
       id: 'cc-sq-top',
-      step: 4, t0: 0.16, t1: 0.44,
+      step: 4,
+      t0: 0.16,
+      t1: 0.44,
       layer: 'viewfinder',
-      type: 'polyline', closed: true, points: ccTop.sqCorners,
-      color: P.blue, width: 1.45, alpha: 0.72,
+      type: 'polyline',
+      closed: true,
+      points: ccTop.sqCorners,
+      color: P.blue,
+      width: 1.45,
+      alpha: 0.72,
     });
     push({
       id: 'cc-oct-top',
-      step: 4, t0: 0.32, t1: 0.56,
+      step: 4,
+      t0: 0.32,
+      t1: 0.56,
       layer: 'cutcircle',
-      type: 'polyline', closed: true, points: ccTop.octCorners,
-      color: P.red, width: 1.25, alpha: 0.65,
+      type: 'polyline',
+      closed: true,
+      points: ccTop.octCorners,
+      color: P.red,
+      width: 1.25,
+      alpha: 0.65,
     });
     push({
       id: 'cc-ell-top',
-      step: 4, t0: 0.48, t1: 0.82,
+      step: 4,
+      t0: 0.48,
+      t1: 0.82,
       layer: 'final',
-      type: 'polyline', closed: true, points: ccTop.circle,
-      color: P.graphite, width: 2.6, roughness: 0.35,
+      type: 'polyline',
+      closed: cam.eyeY > 1.35,
+      points: cam.eyeY > 1.35 ? ccTop.circle : [ccTop.leftTangent, ccTop.rightTangent],
+      color: P.graphite,
+      width: 2.6,
+      roughness: 0.35,
     });
     // Vertical tangent sides showing instant cylinder formation
     push({
       id: 'cc-side-l',
-      step: 4, t0: 0.7, t1: 0.94,
+      step: 4,
+      t0: 0.7,
+      t1: 0.94,
       layer: 'final',
       type: 'line',
-      x1: ccTop.leftTangent.x, y1: ccTop.leftTangent.y,
-      x2: ccBot.leftTangent.x, y2: ccBot.leftTangent.y,
-      color: P.graphite, width: 2.2,
+      x1: ccTop.leftTangent.x,
+      y1: ccTop.leftTangent.y,
+      x2: ccBot.leftTangent.x,
+      y2: ccBot.leftTangent.y,
+      color: P.graphite,
+      width: 2.2,
     });
     push({
       id: 'cc-side-r',
-      step: 4, t0: 0.74, t1: 0.98,
+      step: 4,
+      t0: 0.74,
+      t1: 0.98,
       layer: 'final',
       type: 'line',
-      x1: ccTop.rightTangent.x, y1: ccTop.rightTangent.y,
-      x2: ccBot.rightTangent.x, y2: ccBot.rightTangent.y,
-      color: P.graphite, width: 2.2,
+      x1: ccTop.rightTangent.x,
+      y1: ccTop.rightTangent.y,
+      x2: ccBot.rightTangent.x,
+      y2: ccBot.rightTangent.y,
+      color: P.graphite,
+      width: 2.2,
     });
     push({
       id: 'cc-lbl-4',
-      step: 4, t0: 0.72, t1: 1.0,
+      step: 4,
+      t0: 0.72,
+      t1: 1.0,
       layer: 'final',
       type: 'label',
-      x: Math.min(930, ccTop.rightTangent.x + 28), y: Math.max(82, ccTop.rightTangent.y),
-      color: P.teal, text: '⑤ 近 HL → 更扁',
+      x: Math.min(930, ccTop.rightTangent.x + 28),
+      y: Math.max(82, ccTop.rightTangent.y),
+      color: P.teal,
+      text: '⑤ 近 HL → 更扁',
     });
 
-    return ops;
+    return layoutLabels(ops);
   }
 
   global.GeoLessons = {
@@ -1236,7 +1401,7 @@
         {
           title: '取景框与视平线',
           short: '定 HL 与左右灭点 VP1 / VP2',
-          tip: '动笔前先用取景框确立画面范围，并标出与眼睛等高的视平线 HL。两点透视下所有水平边分别收向左右两个灭点 VP1 与 VP2，所有竖边严格垂直。',
+          tip: '动笔前先用取景框确立画面范围，并标出与眼睛等高的视平线 HL。两点透视下这两组水平边分别收向左右两个灭点 VP1 与 VP2，所有竖边严格垂直。',
         },
         {
           title: '控制位置与比例',
@@ -1246,12 +1411,12 @@
         {
           title: '割圆法画圆与椭圆',
           short: '方框 → 对角线 → 切角 → 椭圆',
-          tip: '圆柱顶底面都在透视正方形里完成：连对角线定透视中心，过中心作透视中线标出 4 个切点，切掉四角得到八边形，再顺滑连接为椭圆（注意底面离视平线更远，更圆）。',
+          tip: '圆柱顶底面都在透视正方形里完成：连对角线定透视中心，过中心作透视中线标出 4 个切点，切角后让椭圆与八条边相切。顶面低于视平线时可见，平视时缩成线，仰视时后缘被遮挡。',
         },
         {
           title: '穿插体与两点透视',
           short: '射线收敛 + 内部线 + 相贯交线',
-          tip: '所有棱边严格沿 VP1 / VP2 射线延伸。用虚线交代被遮挡的背面与柱内穿透段，并用红笔标出横梁出入立柱面的“穿插交线”，彻底厘清前后空间关系。',
+          tip: '两组水平棱分别收向 VP1、VP2，竖棱保持竖直。用虚线交代被遮挡的背面与柱内穿透段，并用红笔标出横梁出入立柱面的“穿插交线”，彻底厘清前后空间关系。',
         },
         {
           title: '主次虚实与轻排线',
@@ -1281,13 +1446,13 @@
         },
         {
           title: '对角线与四切点',
-          short: '透视中心天然略偏后',
-          tip: '连接两条对角线得到真实的透视圆心（注意它比前后中线略偏后，所以椭圆前半弧略饱满、后半弧略紧）。过圆心作透视中线得出 4 个切点。',
+          short: '区分圆心投影与椭圆中心',
+          tip: '对角线交点是空间圆心的投影，通常与画面上的椭圆中心不同。过交点向两个灭点连线，与方框相交得到四个切点。',
         },
         {
           title: '切角成八边形',
           short: '红色三角示意“切掉的角”',
-          tip: '在四个角处按透视切去等比小三角（即切线割圆法），形成 8 个精确落在圆上的切点，为下一步画圆弧建立护栏。',
+          tip: '切掉四角得到外切八边形。四个原边中点和四个对角线上的青绿色圆点是切点，八边形顶点都在圆外。',
         },
         {
           title: '连接成顺滑椭圆',
