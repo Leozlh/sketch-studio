@@ -200,6 +200,7 @@
     if (lesson.isPerspective && lesson.defaultCam) {
       ctrlYaw.min = String(lesson.cameraLimits?.minYaw ?? 15);
       ctrlYaw.max = String(lesson.cameraLimits?.yaw ?? 75);
+      ctrlEye.min = String(lesson.cameraLimits?.minEye ?? 1.35);
       ctrlEye.max = String(lesson.cameraLimits?.eye ?? 4.4);
       camParams = Object.assign({}, lesson.defaultCam);
       syncCamReadouts();
@@ -389,7 +390,10 @@
       Number(ctrlYaw.min),
       Math.min(Number(ctrlYaw.max), dragCamStart.yawDeg + dx * 0.14),
     );
-    camParams.eyeY = Math.max(1.35, Math.min(Number(ctrlEye.max), dragCamStart.eyeY - dy * 0.008));
+    camParams.eyeY = Math.max(
+      Number(ctrlEye.min),
+      Math.min(Number(ctrlEye.max), dragCamStart.eyeY - dy * 0.008),
+    );
     cameraFrame ??= requestAnimationFrame(flushCamera);
   });
 

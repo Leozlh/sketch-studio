@@ -14,11 +14,11 @@
   const a = (6 * Math.PI) / 180;
   const along = point(Math.cos(a), 0, Math.sin(a)),
     across = point(-along.z, 0, along.x);
-  const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 0.88, z0: -1.24, z1: 1.24 };
-  const upright = { base: point(0, box.y1, 0), axis: Y, u: X, v: Z, r: 1.08, h: 2.86, tip: 0 };
-  const column = { base: point(3.12, 0, 1.65), axis: Y, u: X, v: Z, r: upright.r, h: 1.94, tip: upright.r };
+  const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 2.4, z0: -1.24, z1: 1.24 };
+  const upright = { base: point(0, box.y1, 0), axis: Y, u: X, v: Z, r: 1.08, h: 3.24, tip: 0 };
+  const column = { base: point(3.12, 0, 1.65), axis: Y, u: X, v: Z, r: upright.r, h: 3.36, tip: upright.r };
   const cross = {
-    base: shift(point(0, 2.22, 0), along, -2.24),
+    base: shift(point(0, box.y1 + upright.h * 0.45, 0), along, -2.24),
     axis: along,
     u: Y,
     v: across,
@@ -133,17 +133,17 @@
     [
       '分出各个体块',
       '比宽窄，标出高低与间距',
-      '用短线分别标出底座、立锥和圆柱的边界。比较锥尖与底座两端的位置，看看圆柱顶落在立锥的哪一段。用几笔轻线连出大形，后面随时修正。',
+      '用短线分别标出底座、立锥和圆柱的边界。比较锥尖与底座两端的位置，看看圆柱顶落在立锥的哪一段。底座先只留边界刻度，右侧圆柱先立左右两条边。',
     ],
     [
-      '先找长方体顶面',
-      '定近角，再找两组退线',
-      '从最靠近你的顶角起笔，向左右两边轻送。两组边分别朝同侧灭点收拢。再从两端反向找交点，封住顶面。',
+      '逐个找出八个角点',
+      '先看左右，再对高低',
+      '从靠近你的顶角开始。在上方标出横向位置，向下引线；再从左侧对应的高度向右引线。两线交点就是一个角。依次找完顶面四点和下方四点，先别连线。',
     ],
     [
-      '落竖棱，封底座',
-      '竖边平行，底边也要收',
-      '先画近角的高度，再向两侧找底边。对照同方向的顶边和底边，延长后应相交在同一个灭点。背面的棱先轻轻带出。',
+      '对照八点连棱',
+      '连顶面、落竖棱、封底面',
+      '先连顶面四点，再把上下对应的点竖直连接，最后连底边。顺着同向棱检查透视收缩，挡住的棱只轻轻带过。',
     ],
     [
       '给锥底套方框',
@@ -166,19 +166,19 @@
       '从空间圆心的投影竖直往上找到锥尖。左右两笔刚好擦住底圆，接触处不能折。背弧擦淡，留下近处的底弧。',
     ],
     [
-      '另定圆柱的位置',
-      '上下两面用同一条轴',
-      '从圆柱脚下的方框开始，找中心，立竖轴。沿四条竖边向上量出高度，画出同样大小的顶面方框。',
+      '先立圆柱的两侧',
+      '用左右轮廓定宽，再量高度',
+      '对照左侧底座，先定圆柱最左和最右的位置，沿两侧各立一条竖线。分别标出顶圆和底圆在两侧相切的位置，检查上下是否对齐。',
     ],
     [
-      '上下两面分别割圆',
-      '比较两圈的开口',
-      '沿用刚才的切角法，先画底圆，再画顶圆。圆面越接近视平线，开口越扁。平视时它缩成一条线。',
+      '用两个长方形画椭圆',
+      '先框住上下极点，再分弧连接',
+      '沿左右竖线定宽，再按每个圆面的最高、最低处画水平线，围成两个长方形。沿上下左右四个切点分段画弧，注意切点可能偏离边的中点。',
     ],
     [
-      '顺切点落两条竖线',
-      '留近弧，检查远弧',
-      '从左右轮廓的切点向下落笔。底面只留近弧。俯视能看见整个顶面，仰视时顶面后缘被挡住。',
+      '顺着两侧收线',
+      '核对开口，擦淡背弧',
+      '检查椭圆与竖线是否相切，底面只留近弧。俯视能看见整个顶面，仰视时顶面后缘被挡住。最后退淡两个长方形。',
     ],
   ];
   const extra = [
@@ -342,6 +342,8 @@
     ];
     frame.forEach((p, i) => pencil([p, frame[(i + 1) % 4]], { ...guide, alpha: 0.36, fadeTo: 0 }, 1.15));
     step = 1;
+    const columnSides = sides(column, eye).sort((a, b) => proj(a[0]).x - proj(b[0]).x);
+    const rails = columnSides.map((pair) => pair.map(proj));
     // Keep each block-in until the corresponding form is developed.
     groups.forEach((group, i) => {
       const pts = group.map(proj),
@@ -351,84 +353,67 @@
         tick(p, j >= 2, 11, i === 1 || i === 3 ? P.teal : P.blue);
         ops[ops.length - 1].fadeAfter = until;
       }
-      const s = [null, upright, column, cross][i];
-      const blockStyle = { ...guide, alpha: 0.38, roughness: 1, fadeAfter: until, fadeTo: 0 };
-      if (s) {
-        const foot = proj(s.base),
-          head = proj(end(s));
-        for (const p of [foot, head]) {
-          dotAt(p);
-          ops[ops.length - 1].fadeAfter = until;
-        }
-        pencil([foot, head], { ...blockStyle, dash: [6, 5] }, 0.75);
-        if (s !== column) {
-          const edges = sides(s, eye);
-          if (edges.length === 2) {
-            const [p, q] = edges.map((e) => proj(e[0]));
-            pencil(
-              s === cross ? [p, proj(edges[0][1]), proj(edges[1][1]), q, p] : [p, head, q, p],
-              blockStyle,
-              1.6,
-            );
-          }
-          return;
-        }
+      if (i === 0) return;
+      if (i === 2) {
+        for (const [foot, head] of rails)
+          pencil([head, foot], { ...guide, alpha: 0.48, fadeAfter: 8, fadeTo: 0 });
+        return;
       }
-      const b = PE.screenBounds(pts);
-      pencil(
-        [
-          { x: b.minX, y: b.minY },
-          { x: b.maxX, y: b.minY },
-          { x: b.maxX, y: b.maxY },
-          { x: b.minX, y: b.maxY },
-          { x: b.minX, y: b.minY },
-        ],
-        blockStyle,
-        1.7,
-      );
+      const s = i === 1 ? upright : cross;
+      const blockStyle = { ...guide, alpha: 0.38, roughness: 1, fadeAfter: until, fadeTo: 0 };
+
+      const foot = proj(s.base),
+        head = proj(end(s));
+      for (const p of [foot, head]) {
+        dotAt(p);
+        ops[ops.length - 1].fadeAfter = until;
+      }
+      pencil([foot, head], { ...blockStyle, dash: [6, 5] }, 0.75);
+
+      const edges = sides(s, eye);
+      if (edges.length === 2) {
+        const [p, q] = edges.map((e) => proj(e[0]));
+        pencil(
+          s === cross ? [p, proj(edges[0][1]), proj(edges[1][1]), q, p] : [p, head, q, p],
+          blockStyle,
+          1.6,
+        );
+      }
     });
 
     step = 2;
-    const corners = base.p,
-      fromRight = cam.yawDeg < 0,
-      near = corners[fromRight ? 6 : 7],
-      adjacent = fromRight ? [5, 7] : [4, 6],
-      opposite = fromRight ? 4 : 5;
-    if (cam.horizonY > 40 && cam.horizonY < 610) {
-      pencil(
-        [
-          { x: 64, y: cam.horizonY },
-          { x: 1056, y: cam.horizonY },
-        ],
-        { layer: 'draft', color: P.teal, dash: [9, 6], alpha: 0.45, fadeTo: 0 },
-      );
-      label(94, cam.horizonY - 15, '视平线');
+    const corners = base.p;
+    const fromRight = cam.yawDeg < 0;
+    const order = fromRight ? [6, 7, 4, 5] : [7, 6, 5, 4];
+    const limitsBox = PE.screenBounds(corners);
+    const topGuide = limitsBox.minY - 23,
+      leftGuide = limitsBox.minX - 28;
+    const alignment = {
+      ...guide,
+      layer: 'marks',
+      dash: [4, 4],
+      roughness: 0.12,
+      alpha: 0.54,
+      fadeAfter: 3,
+      fadeTo: 0,
+    };
+    for (const index of [...order, ...order.map((i) => i - 4)]) {
+      const p = corners[index],
+        xMark = { x: p.x, y: topGuide },
+        yMark = { x: leftGuide, y: p.y };
+      tick(xMark, false, 6);
+      pencil([xMark, p], alignment, 0.8);
+      tick(yMark, true, 6, P.teal);
+      pencil([yMark, p], { ...alignment, color: P.teal }, 0.8);
+      dotAt(p);
+      ops[ops.length - 1].fadeAfter = 3.7;
     }
-    // Extend the projected edges themselves, including the parallel case at zero yaw.
-    for (const i of adjacent) {
-      dotAt(near);
-      const dx = corners[i].x - near.x,
-        dy = corners[i].y - near.y;
-      const t = Math.min(
-        dx ? ((dx < 0 ? 52 : 1068) - near.x) / dx : Infinity,
-        dy ? ((dy < 0 ? 38 : 638) - near.y) / dy : Infinity,
-        2.3,
-      );
-      pencil([near, { x: near.x + t * dx, y: near.y + t * dy }], {
-        ...guide,
-        color: P.teal,
-        dash: [8, 5],
-        fadeTo: 0,
-      });
-      pencil([near, corners[i]], { overshoot: 6, fadeAfter: finishStep, fadeTo: 0.04 }, 1.6);
-    }
-    for (const i of adjacent)
-      pencil([corners[i], corners[opposite]], { overshoot: 4, fadeAfter: finishStep, fadeTo: 0.04 });
     step = 3;
     const foundation = solids.filter((s) => s !== cross);
-    const boxEdges = (
-      fromRight ? [10, 9, 11, 1, 2, 8, 0, 3, 5, 6, 4, 7] : [11, 8, 10, 3, 2, 9, 0, 1, 7, 6, 4, 5]
-    ).map((i) => base.edges[i]);
+    const topEdges = fromRight ? [6, 7, 4, 5] : [6, 5, 4, 7];
+    const boxEdges = [...topEdges, ...order.map((i) => i + 4), ...topEdges.map((i) => i - 4)].map(
+      (i) => base.edges[i],
+    );
     for (const e of boxEdges) {
       const path = [e.a3, e.b3];
       if (!e.visible) draw(path, { ...guide, dash: [6, 5], fadeTo: 0 }, 0.55);
@@ -490,22 +475,60 @@
     const uprightPaths = [...coneSides, ring(upright)];
     for (const path of uprightPaths) ink(path, foundation, pierce ? { fadeAfter: 15.35, fadeTo: 0 } : {});
     step = 8;
-    const bottom = square(column),
-      top = square(column, true);
-    frameCircle(bottom, 10);
-    draw([column.base, end(column)], axis);
-    for (let i = 0; i < 4; i++) pencil([bottom.sqCorners[i], top.sqCorners[i]], guide, 0.5);
-    frameCircle(top, 10);
+    // A horizontal circle projects to a conic. Its paper-space bounding
+    // rectangle is distinct from the perspective square used for the cone.
+    for (const [foot, head] of rails) {
+      tick(head, false, 9);
+      pencil(
+        [
+          { x: head.x, y: head.y - 16 },
+          { x: foot.x, y: foot.y + 16 },
+        ],
+        { ...guide, width: 1.6, fadeAfter: 10, fadeTo: 0 },
+        1.6,
+      );
+      dotAt(head);
+      dotAt(foot);
+    }
     step = 9;
-    for (const cc of [bottom, top]) {
-      cut(cc);
-      sketchCircle(cc, 10.24);
+    for (const top of [true, false]) {
+      // Side contacts come from tangent generators. Vertical extremes have
+      // minimum/maximum camera depth, with the order reversed below eye level.
+      const contacts = columnSides.map(([p]) => Math.atan2(p.z - column.base.z, p.x - column.base.x));
+      contacts.push(Math.PI / 2 + cam.yaw, cam.yaw - Math.PI / 2);
+      const angles = contacts.map((t) => (t + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
+      const at = (t) => proj(rim(column, t, top));
+      const points = angles.map(at);
+      const [, , low, high] = limits(points);
+      const x0 = rails[0][0].x,
+        x1 = rails[1][0].x;
+      const style = { ...guide, fadeAfter: 10.2, fadeTo: 0, roughness: 0.15 };
+      const rect = [
+        { x: x0, y: high.y },
+        { x: x1, y: high.y },
+        { x: x1, y: low.y },
+        { x: x0, y: low.y },
+      ];
+
+      if (low.y - high.y < 0.03) {
+        pencil(rect.slice(0, 2), style);
+        continue;
+      }
+      for (const p of [high, low]) tick(p, true, 8);
+      for (let i = 0; i < 4; i++) pencil([rect[i], rect[(i + 1) % 4]], style, 0.7);
+      for (const p of points) dotAt(p);
+      for (let i = 0; i < 4; i++) {
+        const start = angles[i],
+          stop = angles[i + 1] ?? angles[0] + 2 * Math.PI;
+        const arc = samples((t) => at(start + (stop - start) * t), 36);
+        pencil(arc, { width: 1.5, roughness: 0.28, fadeAfter: 10.25, fadeTo: 0 }, 1.3);
+      }
     }
     step = 10;
     for (const path of sides(column, eye)) ink(path);
     ink(ring(column));
     if (Math.abs(cam.eyeY - column.h) < 1e-7)
-      pencil([top.leftTangent, top.rightTangent], {
+      pencil([rails[0][1], rails[1][1]], {
         layer: 'final',
         color: P.graphite,
         width: 1.8,
@@ -578,14 +601,14 @@
         ? '默认从高处俯视，视平线在画纸上方。第 12 步起画横穿立锥的圆柱，分别找出两侧交线。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
-      defaultCam: pierce ? { yawDeg: -6, eyeY: 5.35, dist: 11.4 } : { yawDeg: 39, eyeY: 3.15, dist: 11.4 },
-      cameraLimits: pierce ? { minYaw: -15, yaw: 84, eye: 6 } : null,
+      defaultCam: pierce ? { yawDeg: -6, eyeY: 8.1, dist: 11.4 } : { yawDeg: 39, eyeY: 7.65, dist: 11.4 },
+      cameraLimits: pierce ? { minYaw: -15, yaw: 84, eye: 9, minEye: 2.5 } : { eye: 9, minEye: 2.5 },
       steps: [...common, ...(pierce ? extra : []), finish].map(([title, short, tip], i) => ({
         title,
         short,
         tip,
         seconds:
-          i === 9 || i === 12
+          i === 2 || i === 9 || i === 12
             ? 10
             : i === 14
               ? 7

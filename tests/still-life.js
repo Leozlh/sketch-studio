@@ -37,16 +37,37 @@ assert.ok(scene(crossing.defaultCam, true).cam.horizonY < 0);
 let views = 0,
   checks = 0;
 for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
-  for (const eyeY of [1.35, 1.94, 2.22, 3.15, 3.74, 4.4, 5.35, 6])
+  for (const eyeY of [2.5, 3.35, column.h, 3.4, cross.base.y, 5.64, 7.65, 8.1, 9])
     for (const dist of [7.2, 11.4, 18]) {
       const params = { yawDeg, eyeY, dist };
       for (const l of Object.values(StudioLessons)) {
         const pierce = l.id === 'cone-cross';
-        if (!pierce && (yawDeg < 15 || yawDeg > 75 || eyeY > 4.4)) continue;
+        if (!pierce && (yawDeg < 15 || yawDeg > 75)) continue;
         const { cam, groups } = scene(params, pierce);
         const b = PerspectiveEngine.screenBounds(groups.flat().map(cam.project));
         assert.ok(b.minY < 700 - b.maxY && b.minY > 60 && b.maxX <= 971 && b.minX >= 149);
         const ops = l.build(params);
+        // Each corner gets its own pair of measuring lines before any edge is inked.
+        const locate = ops.filter((o) => o.step === 2);
+        const dots = locate.filter((o) => o.type === 'dot');
+        assert.equal(dots.length, 8);
+        assert.ok(!locate.some((o) => o.layer === 'final'));
+        for (const p of groups[0].map(cam.project)) {
+          const mark = dots.find((o) => o.x === p.x && o.y === p.y);
+          assert.ok(mark);
+          const i = locate.indexOf(mark);
+          assert.equal(locate[i - 3].points[0].x, p.x);
+          assert.equal(locate[i - 1].points[0].y, p.y);
+        }
+        const rails = ops.filter((o) => o.step === 8 && o.layer === 'draft');
+        assert.equal(rails.length, 2);
+        const contacts = ops.filter((o) => o.step === 9 && o.type === 'dot');
+        assert.equal(contacts.length, eyeY === column.h ? 4 : 8);
+        for (const rail of rails) {
+          const x = rail.points[0].x;
+          assert.equal(x, rail.points[1].x);
+          assert.equal(contacts.filter((o) => Math.abs(o.x - x) < 1e-7).length, contacts.length / 4);
+        }
         assert.deepEqual(
           ops.filter((o) => o.type === 'label' && o.step === 0).map((o) => o.text),
           ['左', '右', '下', '上'],
