@@ -47,6 +47,15 @@
   const btnExportPng = document.getElementById('btn-export-png');
   const btnExportSvg = document.getElementById('btn-export-svg');
 
+  // Only scale the CSS box. Keep the drawing buffer and export coordinates intact.
+  const board = canvas.closest('.board-area');
+  const controls = ['.topbar', '.pencil-legend', '.transport'].map(selector => document.querySelector(selector));
+  const controlObserver = new ResizeObserver(() => {
+    const height = controls.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
+    board.style.setProperty('--controls-height', Math.ceil(height) + 'px');
+  });
+  controls.forEach(el => controlObserver.observe(el, { box: 'border-box' }));
+
   // State
   let currentLesson = ALL_LESSONS.pepper;
   let camParams = { yawDeg: 40, eyeY: 3.15, dist: 11.4 };
@@ -200,7 +209,8 @@
       canvas.width = paper.width;
       canvas.height = paper.height;
     }
-    canvas.closest('.board-area').classList.toggle('portrait', paper.height > paper.width);
+    board.style.setProperty('--paper-ratio', paper.width / paper.height);
+    board.classList.toggle('portrait', paper.height > paper.width);
     document.querySelector('.inspector').scrollTop = 0;
     stopAt = Infinity;
 
