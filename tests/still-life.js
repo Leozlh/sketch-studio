@@ -5,6 +5,7 @@ require('../sketch-engine');
 require('../perspective-engine');
 require('../lessons-organic');
 require('../still-life');
+require('../model-view');
 const { scene, joints, upright, column, cross, obscures, sides } = StillLife;
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -32,7 +33,21 @@ for (let i = 0; i < 360; i++) {
   }
 }
 const crossing = StudioLessons['cone-cross'];
-assert.equal(crossing.defaultCam.yawDeg, StudioLessons['still-life'].defaultCam.yawDeg - 45);
+assert.equal(crossing.defaultCam.yawDeg, -6);
+assert.equal(column.base.y, StillLife.box.y0);
+assert.equal(column.base.z + column.r, StillLife.box.z1);
+for (const pierce of [false, true]) {
+  const view = scene(crossing.defaultCam, pierce);
+  const front = ModelView.ortho(view.groups, 0, 0),
+    plan = ModelView.ortho(view.groups, 0, 90);
+  const foot = view.groups[0][3];
+  const touch = { ...column.base, z: column.base.z + column.r };
+  assert.equal(front(foot).y, front(touch).y);
+  assert.equal(plan(foot).y, plan(touch).y);
+  const mesh = ModelView.mesh(view);
+  assert.ok(mesh.length > 800);
+  assert.equal(Math.min(...mesh.flat().map((p) => p.y)), 0);
+}
 assert.ok(scene(crossing.defaultCam, true).cam.horizonY < 0);
 for (const lesson of Object.values(StudioLessons)) {
   const { cam, groups } = scene(lesson.defaultCam, lesson === crossing);
@@ -43,8 +58,8 @@ for (const lesson of Object.values(StudioLessons)) {
 let views = 0,
   checks = 0;
 for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
-  for (const eyeY of [2.5, 3.35, column.h, 3.4, cross.base.y, 5.64, 7.65, 8.1, 9])
-    for (const dist of [7.2, 11.4, 18]) {
+  for (const eyeY of [2.5, 3.35, column.h, 3.4, cross.base.y, 5.64, 8.2, 8.6, 11])
+    for (const dist of [12, 20, 30]) {
       const params = { yawDeg, eyeY, dist };
       for (const l of Object.values(StudioLessons)) {
         const pierce = l.id === 'cone-cross';
@@ -71,6 +86,17 @@ for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
           const i = locate.indexOf(mark);
           assert.equal(locate[i - 3].points[0].x, p.x);
           assert.equal(locate[i - 1].points[0].y, p.y);
+        }
+        for (const step of [10, 11]) {
+          const level = step === 10 ? 0 : column.h;
+          if (level === eyeY) continue;
+          const cut = ops.filter((o) => o.step === step);
+          assert.equal(cut.filter((o) => o.type === 'dot').length, 9);
+          assert.equal(cut.filter((o) => o.type === 'polyline' && o.points.length > 2).length, 4);
+          assert.equal(
+            cut.filter((o) => o.type === 'polyline' && o.color === SketchEngine.PALETTE.red).length,
+            4,
+          );
         }
         const rails = ops.filter((o) => o.step === 8 && o.layer === 'draft');
         assert.equal(rails.length, 2);

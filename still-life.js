@@ -1,5 +1,5 @@
 // Teaching scene. World Y is up. All construction marks and finished edges
-// use the same projection, including the two loops where the cones meet.
+// use the same projection, including the two loops where the cylinder meets the cone.
 (function (global) {
   'use strict';
   const PE = global.PerspectiveEngine,
@@ -18,7 +18,15 @@
   const thumb = paper.width * 0.08;
   const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 2.4, z0: -1.24, z1: 1.24 };
   const upright = { base: point(0, box.y1, 0), axis: Y, u: X, v: Z, r: 1.08, h: 3.24, tip: 0 };
-  const column = { base: point(3.12, 0, 1.65), axis: Y, u: X, v: Z, r: upright.r, h: 3.36, tip: upright.r };
+  const column = {
+    base: point(3.4, 0, box.z1 - upright.r),
+    axis: Y,
+    u: X,
+    v: Z,
+    r: upright.r,
+    h: 3.36,
+    tip: upright.r,
+  };
   const cross = {
     base: shift(point(0, box.y1 + upright.h * 0.45, 0), along, -2.24),
     axis: along,
@@ -106,7 +114,7 @@
   function scene(params, pierce) {
     const solids = [box, upright, column];
     if (pierce) solids.push(cross);
-    const camera = { ...params, target: { x: 0.7, z: 0.5 }, cx: 0, horizonY: 0, subjectScale: 1 };
+    const camera = { ...params, target: { x: 1.05, z: 0 }, cx: 0, horizonY: 0, subjectScale: 1 };
     const unit = PE.createCamera(camera);
     const groups = [
       PE.buildBox(unit, box).verts,
@@ -137,7 +145,7 @@
     [
       '分出各个体块',
       '比宽窄，标出高低与间距',
-      '用短线分别标出底座、立锥和圆柱的边界。比较锥尖与底座两端的位置，看看圆柱顶落在立锥的哪一段。底座先只留边界刻度，右侧圆柱先立左右两条边。',
+      '用短线分别标出底座、立锥和圆柱的边界。比较锥尖与底座两端的位置，看看圆柱顶落在立锥的哪一段。沿底座前沿延长到圆柱脚下，核对两者在同一桌面上的落点。',
     ],
     [
       '逐个找出八个角点',
@@ -175,9 +183,19 @@
       '对照左侧底座，先定圆柱最左和最右的位置，沿两侧各立一条竖线。分别标出顶圆和底圆在两侧相切的位置，检查上下是否对齐。',
     ],
     [
-      '用两个长方形画椭圆',
-      '先框住上下极点，再分弧连接',
-      '沿左右竖线定宽，再按每个圆面的最高、最低处画水平线，围成两个长方形。沿上下左右四个切点分段画弧，注意切点可能偏离边的中点。',
+      '套长方形，找上下开口',
+      '左右定宽，上下定高',
+      '在两侧竖线之间分别框出顶圆和底圆的高低。长方形只管外形，先不连圆弧。比较两个开口，离视平线越远，开口越大。',
+    ],
+    [
+      '底面割圆',
+      '透视方框 → 对角线 → 切角 → 底圆',
+      '底圆和左侧底座同在桌面上。过圆心作与底座两组边同向的透视中线，找到四个边切点。切四角再补四点，逐段画弧。浅色长方形只用来核对宽高。',
+    ],
+    [
+      '顶面割圆',
+      '竖直移框，再找八个切点',
+      '沿底面方框的四角竖直向上找顶框。重画对角线、中线、切角和圆弧，不能直接复制底圆。平视时圆面缩成线。',
     ],
     [
       '顺着两侧收线',
@@ -371,6 +389,10 @@
       );
     }
     step = 1;
+    // The closest table contacts share z, so this sightline follows a box edge.
+    const contact = proj(point(column.base.x, 0, box.z1));
+    pencil([base.p[3], contact], { ...guide, dash: [6, 6], color: P.teal, fadeAfter: 4, fadeTo: 0.1 });
+    dotAt(contact);
     const columnSides = sides(column, eye).sort((a, b) => proj(a[0]).x - proj(b[0]).x);
     const rails = columnSides.map((pair) => pair.map(proj));
     // Keep each block-in until the corresponding form is developed.
@@ -502,7 +524,7 @@
     const coneSides = sides(upright, eye);
     // A high view can put the horizontal cylinder in front of the base arc too.
     const uprightPaths = [...coneSides, ring(upright)];
-    for (const path of uprightPaths) ink(path, foundation, pierce ? { fadeAfter: 15.35, fadeTo: 0 } : {});
+    for (const path of uprightPaths) ink(path, foundation, pierce ? { fadeAfter: 17.35, fadeTo: 0 } : {});
     step = 8;
     // A horizontal circle projects to a conic. Its paper-space bounding
     // rectangle is distinct from the perspective square used for the cone.
@@ -513,7 +535,7 @@
           { x: head.x, y: head.y - 16 },
           { x: foot.x, y: foot.y + 16 },
         ],
-        { ...guide, width: 1.6, fadeAfter: 10, fadeTo: 0 },
+        { ...guide, width: 1.6, fadeAfter: 12, fadeTo: 0 },
         1.6,
       );
       dotAt(head);
@@ -531,7 +553,7 @@
       const [, , low, high] = limits(points);
       const x0 = rails[0][0].x,
         x1 = rails[1][0].x;
-      const style = { ...guide, fadeAfter: 10.2, fadeTo: 0, roughness: 0.15 };
+      const style = { ...guide, fadeAfter: 10, fadeTo: 0.1, roughness: 0.15 };
       const rect = [
         { x: x0, y: high.y },
         { x: x1, y: high.y },
@@ -546,14 +568,28 @@
       for (const p of [high, low]) tick(p, true, 8);
       for (let i = 0; i < 4; i++) pencil([rect[i], rect[(i + 1) % 4]], style, 0.7);
       for (const p of points) dotAt(p);
-      for (let i = 0; i < 4; i++) {
-        const start = angles[i],
-          stop = angles[i + 1] ?? angles[0] + 2 * Math.PI;
-        const arc = samples((t) => at(start + (stop - start) * t), 36);
-        pencil(arc, { width: 1.5, roughness: 0.28, fadeAfter: 10.25, fadeTo: 0 }, 1.3);
-      }
     }
-    step = 10;
+    const lower = square(column),
+      upper = square(column, true);
+    for (const [i, cc] of [lower, upper].entries()) {
+      step = 10 + i;
+      if (i) {
+        for (let j = 0; j < 4; j++)
+          pencil(
+            [lower.sqCorners[j], upper.sqCorners[j]],
+            { ...guide, dash: [5, 5], alpha: 0.4, fadeTo: 0 },
+            0.55,
+          );
+      }
+      if (i && Math.abs(cam.eyeY - column.h) < 1e-7) {
+        pencil([rails[0][1], rails[1][1]], guide);
+        continue;
+      }
+      frameCircle(cc, step + 1.1);
+      cut(cc);
+      sketchCircle(cc, 12.2);
+    }
+    step = 12;
     for (const path of sides(column, eye)) ink(path);
     ink(ring(column));
     if (Math.abs(cam.eyeY - column.h) < 1e-7)
@@ -566,30 +602,30 @@
     else ink(ring(column, true));
 
     if (pierce) {
-      step = 11;
+      step = 13;
       const side = square(cross),
         other = square(cross, true);
       dotAt(side.center);
       dotAt(proj(end(cross)));
-      draw([cross.base, end(cross)], { ...axis, fadeAfter: 15 });
-      frameCircle(side, 13);
-      frameCircle(other, 13);
-      step = 12;
-      cut(side);
-      sketchCircle(side, 15.35);
-      cut(other);
-      sketchCircle(other, 15.35);
-      step = 13;
-      const generators = sides(cross, eye);
-      for (const path of generators) draw(path, { fadeAfter: 15.35, fadeTo: 0, width: 1.6 });
+      draw([cross.base, end(cross)], { ...axis, fadeAfter: 17 });
+      frameCircle(side, 15);
+      frameCircle(other, 15);
       step = 14;
+      cut(side);
+      sketchCircle(side, 17.35);
+      cut(other);
+      sketchCircle(other, 17.35);
+      step = 15;
+      const generators = sides(cross, eye);
+      for (const path of generators) draw(path, { fadeAfter: 17.35, fadeTo: 0, width: 1.6 });
+      step = 16;
       for (let i = 0; i < 8; i++) {
         const t = (2 * Math.PI * i) / 8;
         draw([rim(cross, t), rim(cross, t, true)], { ...guide, alpha: 0.4, fadeTo: 0 }, 0.68);
         joints(t).forEach((p) => dotAt(proj(p)));
       }
       for (const loop of loops) draw(loop, { ...axis, dash: [4, 3], fadeTo: 0 }, 2);
-      step = 15;
+      step = 17;
       for (const path of [...uprightPaths, ...generators, ring(cross), ring(cross, true)]) ink(path);
       for (const loop of loops) ink(loop, solids, { width: 2.08 });
     }
@@ -627,20 +663,22 @@
       id: pierce ? 'cone-cross' : 'still-life',
       title: pierce ? '柱锥穿插 · 结构素描' : '几何静物 · 从整体到局部',
       desc: pierce
-        ? '默认从高处俯视，视平线在画纸上方。第 12 步起画横穿立锥的圆柱，分别找出两侧交线。'
+        ? '默认从高处俯视，视平线在画纸上方。第 14 步起画横穿立锥的圆柱，分别找出两侧交线。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
       paper,
-      defaultCam: pierce ? { yawDeg: -6, eyeY: 8.1, dist: 11.4 } : { yawDeg: 39, eyeY: 7.65, dist: 11.4 },
-      cameraLimits: pierce ? { minYaw: -15, yaw: 84, eye: 9, minEye: 2.5 } : { eye: 9, minEye: 2.5 },
+      defaultCam: pierce ? { yawDeg: -6, eyeY: 8.6, dist: 20 } : { yawDeg: 23, eyeY: 8.2, dist: 20 },
+      cameraLimits: pierce
+        ? { minYaw: -15, yaw: 84, eye: 11, minEye: 2.5, minDist: 12, dist: 30 }
+        : { eye: 11, minEye: 2.5, minDist: 12, dist: 30 },
       steps: [...common, ...(pierce ? extra : []), finish].map(([title, short, tip], i) => ({
         title,
         short,
         tip,
         seconds:
-          i === 2 || i === 9 || i === 12
+          i === 2 || i === 10 || i === 11 || i === 14
             ? 10
-            : i === 14
+            : i === 16
               ? 7
               : i === 1 || i === 3
                 ? 6.2

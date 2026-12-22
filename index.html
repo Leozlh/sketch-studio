@@ -91,8 +91,10 @@
           <div class="transport-meta">
             <span class="step-readout" id="step-readout">步骤 1 / 6</span>
             <select id="speed-select" aria-label="播放速度">
-              <option value="0.65">0.65×</option>
-              <option value="1" selected>1.0×</option>
+              <option value="0.35">0.35×</option>
+              <option value="0.5">0.5×</option>
+              <option value="0.65" selected>0.65×</option>
+              <option value="1">1.0×</option>
               <option value="1.5">1.5×</option>
               <option value="2">2.0×</option>
             </select>
@@ -103,7 +105,10 @@
       <!-- Side panel -->
       <aside class="inspector" aria-label="步骤说明与参数控制">
         <div class="inspector-section">
-          <h2 class="lesson-heading" id="lesson-title">青椒：基本图形概括</h2>
+          <div class="section-label-row">
+            <h2 class="lesson-heading" id="lesson-title">青椒：基本图形概括</h2>
+            <button id="open-model" class="ghost-btn" hidden>看 3D 模型</button>
+          </div>
           <p class="lesson-lead" id="lesson-desc"></p>
         </div>
 
@@ -153,11 +158,26 @@
     </main>
   </div>
 
+  <dialog id="model-view" aria-labelledby="model-title">
+    <div class="section-label-row">
+      <h2 id="model-title" class="lesson-heading">静物模型</h2>
+      <button class="text-btn" data-close>返回画纸 ×</button>
+    </div>
+    <div class="model-switch">
+      <button data-view="match">画纸视角</button>
+      <button data-view="front">正视</button>
+      <button data-view="top">俯视</button>
+      <button data-view="orbit">自由旋转</button>
+    </div>
+    <canvas width="800" height="1060" aria-label="静物三维模型，可拖动旋转"></canvas>
+    <p aria-live="polite"></p>
+  </dialog>
   <script src="sketch-engine.js"></script>
   <script src="perspective-engine.js"></script>
   <script src="lessons-organic.js"></script>
   <script src="lessons-geo.js"></script>
   <script src="still-life.js"></script>
+  <script src="model-view.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

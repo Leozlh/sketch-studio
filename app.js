@@ -54,10 +54,16 @@
   let visibleLayers = {};
   let stepFloat = 0; // continuous [0..numSteps]
   let playing = false;
-  let speed = 1.0;
+  let speed = Number(speedSelect.value);
   let rafId = null;
   let lastTs = 0;
   let lastActiveStep = -1;
+  const openModel = document.getElementById('open-model');
+  const showModel = window.ModelView.setup();
+  openModel.addEventListener('click', () => {
+    pause();
+    showModel(camParams, currentLesson.id === 'cone-cross');
+  });
   const SECONDS_PER_STEP = 2.65;
 
   function numSteps() {
@@ -188,6 +194,7 @@
     if (!lesson) return;
     if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
+    openModel.hidden = !lesson.paper;
     const paper = lesson.paper || { width: SE.WIDTH, height: SE.HEIGHT };
     if (canvas.width !== paper.width || canvas.height !== paper.height) {
       canvas.width = paper.width;
@@ -206,6 +213,8 @@
     if (lesson.isPerspective && lesson.defaultCam) {
       ctrlYaw.min = String(lesson.cameraLimits?.minYaw ?? 15);
       ctrlYaw.max = String(lesson.cameraLimits?.yaw ?? 75);
+      ctrlDist.min = String(lesson.cameraLimits?.minDist ?? 7.2);
+      ctrlDist.max = String(lesson.cameraLimits?.dist ?? 18);
       ctrlEye.min = String(lesson.cameraLimits?.minEye ?? 1.35);
       ctrlEye.max = String(lesson.cameraLimits?.eye ?? 4.4);
       camParams = Object.assign({}, lesson.defaultCam);
@@ -418,6 +427,7 @@
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
+    if (document.getElementById('model-view').open) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.target.closest('input,select,textarea,[contenteditable]')) return;
     if (e.code === 'Space' && e.target.closest('button')) return;

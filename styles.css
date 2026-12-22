@@ -769,3 +769,19 @@ select:focus-visible {
   .tab-btn { flex: 1; justify-content: center; padding: 8px 4px; }
   .tab-kind { display: none; }
 }
+
+#open-model { color: var(--pencil-teal); border-color: #91b2b0; padding: 5px 8px; flex-shrink: 0; }
+#model-view {
+  width: min(94vw, 640px, max(325px, calc((100dvh - 158px) * 800 / 1060 + 32px)));
+  max-height: 96dvh; margin: auto; padding: 14px; background: var(--paper);
+  border: 1px solid var(--panel-border); border-radius: 12px; color: var(--ink);
+  box-shadow: 0 18px 70px #142b3440;
+}
+#model-view::backdrop { background: #17252e88; }
+#model-view canvas { display:block; width:100%; touch-action:none; cursor:grab; border-radius:5px; }
+#model-view canvas:active { cursor:grabbing; }
+#model-view p { font-size:13px; color:var(--ink-secondary); line-height:1.5; margin:9px 0 0; }
+.model-switch { display:flex; gap:4px; margin:10px 0; }
+.model-switch button { border:none; flex:1; background:#e7ebeb; color:var(--ink-secondary); cursor:pointer;
+  font: 500 13px var(--font-ui); border-radius:5px; padding:7px 1px; }
+.model-switch button[aria-pressed=true] { color:white; background:var(--pencil-teal); }
