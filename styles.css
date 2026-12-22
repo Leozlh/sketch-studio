@@ -779,24 +779,40 @@ select:focus-visible {
 }
 
 /* A 1536 × 1024 seated view, with an undistorted 800 × 1060 sheet. */
-#plaster { display: none; }
+.studio-room { display: none; }
 #classroom-toggle { color: var(--pencil-teal); font-size: 12px; padding: 5px 10px; }
 .pencil-legend { align-items: center; }
 .board-area.classroom .sheet-frame {
   --paper-ratio: 1.5;
   aspect-ratio: 3 / 2;
   max-width: 1538px;
-  background: #39342b url(assets/studio.png) center / cover;
+  background: #39342b;
   container-type: inline-size;
 }
 .classroom .transport { max-width: 1300px; }
-.classroom #plaster { display: block; width: 58.59375%; position: absolute; inset: 0 auto auto 0; }
+/* A single tall room keeps the window, platform and floor in register. */
+.classroom .studio-room {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 2 / 3;
+  background: url(assets/studio.png) center / cover;
+  transform: translateY(-52%);
+  will-change: transform;
+}
+.classroom #plaster {
+  position: absolute;
+  width: 39.55%;
+  left: 30.42%;
+  top: 10%;
+}
 .classroom .easel {
   position: absolute;
-  width: 44.27%;
+  width: 41.8%;
   top: 6%;
-  left: 52%;
-  transform: rotate(-1.2deg);
+  left: 29.1%;
+  transform-origin: center top;
+  will-change: transform;
   box-shadow: 0.15cqw 0.25cqw 0.35cqw #331906a3;
 }
 .classroom .easel::before {

@@ -1,4 +1,4 @@
-// Seated drawing mode for the final lesson. The backdrop is static, while
+// Seated drawing mode for the final lesson. The room and board move independently, while
 // the plaster study and the strokes use exactly the same camera projection.
 window.Classroom = (() => {
   // Test light from several points on the window against the other solids.
@@ -56,13 +56,80 @@ window.Classroom = (() => {
     let enabled = true, gestures = [], lightingTimer;
     const durations = [];
     const active = () => !toggle.hidden && enabled;
+    const room = board.querySelector('.studio-room');
+    const easel = board.querySelector('.easel');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let cues = [], cueIndex = 0, glance = null;
+    let lastView = null;
+
+    // 0 looks down at the lap board, 1 looks up at the still-life platform.
+    function look(up) {
+      if (!active()) {
+        easel.style.transform = '';
+        lastView = null;
+        return;
+      }
+      if (lastView === up) return;
+      lastView = up;
+      room.style.transform = `translateY(${-52 + 49.5 * up}%)`;
+      easel.style.transform = `translateY(${up * 101}%) perspective(120cqw)
+        rotateX(${5 + 33 * up}deg) rotateZ(${-1.1 + 1.8 * up}deg)`;
+    }
+
+    function resetGaze(time = 0) {
+      glance = null;
+      cueIndex = 0;
+      while (cueIndex < cues.length && cues[cueIndex].at < time - 1e-7) cueIndex++;
+      look(0);
+    }
+
+    // Camera time is separate from stroke time. Never add marks during a look.
+    function advance(time, elapsed, duration) {
+      const end = time + elapsed / duration;
+      if (!active() || reduced.matches) {
+        if (glance) resetGaze(time);
+        return end;
+      }
+      if (!glance) {
+        while (cueIndex < cues.length && cues[cueIndex].at < time - 1e-7) cueIndex++;
+        const cue = cues[cueIndex];
+        // Stop at whole steps first so "每步停笔" still shows the finished sheet.
+        if (!cue || cue.at > end) return end;
+        if (cue.at >= Math.floor(time) + 1) return cue.at;
+        cueIndex++;
+        glance = { elapsed: 0, hold: cue.hold, rise: cue.at === 0 ? 0 : .56 };
+        time = cue.at;
+      }
+      glance.elapsed += elapsed;
+      const { elapsed: t, rise, hold } = glance;
+      const u = t < rise ? t / rise : Math.max(0, 1 - Math.max(0, t - rise - hold) / .66);
+      look(u * u * (3 - 2 * u));
+      if (u === 0 && t > rise) glance = null;
+      return time;
+    }
+
+    function planLooks() {
+      // Shape changes merit a longer look. Recheck long constructions at a
+      // real pen lift, after the first set of corners or contacts is placed.
+      cues = [];
+      const steps = [0, 1, 2, 4, 6, 8, 9, 10, 11, 13, 14, 16, 17, 18];
+      for (const step of steps) {
+        cues.push({ at: step, hold: step === 0 ? 2.2 : [4, 8, 13, 16].includes(step) ? 1.25 : .78 });
+        if (![2, 4, 10, 11, 14, 16].includes(step)) continue;
+        const stroke = gestures.find(g => g.end >= step + .45 && g.end < step + .72);
+        if (stroke) cues.push({ at: stroke.end, hold: .72 });
+      }
+    }
+
     function sync() {
       board.classList.toggle('classroom', active());
       toggle.textContent = enabled ? '只看画纸' : '回到教室';
     }
     toggle.onclick = () => {
       enabled = !enabled;
+      glance = null;
       sync();
+      look(0);
       redraw();
     };
 
@@ -72,7 +139,13 @@ window.Classroom = (() => {
       gestures = [];
       durations.length = 0;
       clearTimeout(lightingTimer);
-      if (toggle.hidden) return;
+      if (toggle.hidden) {
+        cues = [];
+        easel.style.transform = '';
+        lastView = null;
+        return;
+      }
+      if (lastView === null) look(0);
       placeModel(model, params, false);
       lightingTimer = setTimeout(() => placeModel(model, params, true), 130);
       for (const op of ops) {
@@ -88,6 +161,7 @@ window.Classroom = (() => {
         gestures.push({ layer: op.layer, sweep: op.type === 'hatch', from: edge[0], to: edge.at(-1),
           start: op.step + op.t0, end: op.step + op.t1 });
       }
+      planLooks();
     }
 
     function seconds(step) {
@@ -95,7 +169,7 @@ window.Classroom = (() => {
     }
 
     function move(playing, time, layers, tip) {
-      hand.hidden = !active() || !playing;
+      hand.hidden = !active() || !playing || !!glance;
       if (hand.hidden) return;
       let previous, next;
       for (const g of gestures) {
@@ -129,7 +203,7 @@ window.Classroom = (() => {
       hand.style.top = point.y / 10.6 + '%';
       hand.style.transform = `translate(calc(-1 * var(--tip-x)), calc(-1 * var(--tip-y))) rotate(${angle}deg)`;
     }
-    return { active, prepare, move, seconds };
+    return { active, prepare, move, seconds, advance, resetGaze };
   }
   return { setup };
 })();

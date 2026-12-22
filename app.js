@@ -206,6 +206,7 @@
     if (!lesson) return;
     if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
+    classroom.resetGaze();
     openModel.hidden = !lesson.paper;
     const paper = lesson.paper || { width: SE.WIDTH, height: SE.HEIGHT };
     if (canvas.width !== paper.width || canvas.height !== paper.height) {
@@ -263,7 +264,8 @@
     const boundary = Math.min(stopAt, stopEach.checked ? Math.floor(stepFloat) + 1 : Infinity);
     const seconds =
       currentLesson.steps[Math.floor(stepFloat)]?.seconds || currentLesson.seconds || SECONDS_PER_STEP;
-    stepFloat += (dt * speed) / Math.max(seconds, classroom.seconds(Math.floor(stepFloat)));
+    const duration = Math.max(seconds, classroom.seconds(Math.floor(stepFloat)));
+    stepFloat = classroom.advance(stepFloat, dt * speed, duration);
     if (stepFloat >= boundary) {
       stepFloat = boundary;
       stopAt = Infinity;
@@ -285,6 +287,7 @@
 
   function play() {
     if (stepFloat >= numSteps()) {
+      classroom.resetGaze();
       stepFloat = 0;
     }
     playing = true;
@@ -310,6 +313,7 @@
   }
 
   function seek(value) {
+    classroom.resetGaze(value);
     stopAt = Infinity;
     pause(false);
     stepFloat = Math.max(0, Math.min(value, numSteps()));
@@ -328,6 +332,7 @@
   }
 
   function replay() {
+    classroom.resetGaze();
     stopAt = Infinity;
     stepFloat = 0;
     lastActiveStep = -1;
@@ -347,6 +352,7 @@
   );
   document.getElementById('repeat-step').addEventListener('click', () => {
     const idx = activeStepIndex();
+    classroom.resetGaze(idx);
     stepFloat = idx + 1e-8;
     stopAt = idx + 1;
     play();

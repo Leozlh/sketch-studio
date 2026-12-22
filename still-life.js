@@ -759,11 +759,11 @@
       id: pierce ? 'cone-cross' : 'still-life',
       title: pierce ? '柱锥穿插 · 结构素描' : '几何静物 · 从整体到局部',
       desc: pierce
-        ? '默认从高处俯视，视平线在画纸上方。第 14 步起画横穿立锥的圆柱，分别找出两侧交线。'
+        ? '抬头看静物，低头凭刚才观察到的比例落笔。第 14 步起观察横柱如何穿过锥面，再找出两侧交线。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
       paper,
-      defaultCam: pierce ? { yawDeg: -6, eyeY: 8.6, dist: 20 } : { yawDeg: 23, eyeY: 8.2, dist: 20 },
+      defaultCam: pierce ? { yawDeg: -6, eyeY: 11, dist: 23 } : { yawDeg: 23, eyeY: 8.2, dist: 20 },
       cameraLimits: pierce
         ? { minYaw: -15, yaw: 84, eye: 11, minEye: 2.5, minDist: 12, dist: 30 }
         : { eye: 11, minEye: 2.5, minDist: 12, dist: 30 },
