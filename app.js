@@ -1,0 +1,416 @@
+/**
+ * Sketch Animation Studio Controller
+ * - Smooth rAF timeline playback with step ticks & speed control
+ * - Direct canvas drag for live 2-point perspective rotation & horizon height
+ * - Layer visibility toggles, keyboard shortcuts, PNG & SVG export
+ */
+(function () {
+  'use strict';
+
+  const SE = window.SketchEngine;
+  const ALL_LESSONS = Object.assign({}, window.OrganicLessons, window.GeoLessons);
+
+  // DOM refs
+  const canvas = document.getElementById('sketch-canvas');
+  const ctx = canvas.getContext('2d');
+  const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+  const dragHint = document.getElementById('drag-hint');
+
+  const btnPlay = document.getElementById('btn-play');
+  const iconPlay = btnPlay.querySelector('.icon-play');
+  const iconPause = btnPlay.querySelector('.icon-pause');
+  const btnPrev = document.getElementById('btn-prev');
+  const btnNext = document.getElementById('btn-next');
+  const btnReplay = document.getElementById('btn-replay');
+  const timeline = document.getElementById('timeline');
+  const timelineTicks = document.getElementById('timeline-ticks');
+  const stepReadout = document.getElementById('step-readout');
+  const speedSelect = document.getElementById('speed-select');
+
+  const lessonTitle = document.getElementById('lesson-title');
+  const lessonDesc = document.getElementById('lesson-desc');
+  const stepList = document.getElementById('step-list');
+  const layerList = document.getElementById('layer-list');
+  const perspPanel = document.getElementById('perspective-panel');
+  const btnResetCam = document.getElementById('btn-reset-cam');
+  const ctrlYaw = document.getElementById('ctrl-yaw');
+  const ctrlEye = document.getElementById('ctrl-eye');
+  const ctrlDist = document.getElementById('ctrl-dist');
+  const valYaw = document.getElementById('val-yaw');
+  const valEye = document.getElementById('val-eye');
+  const valDist = document.getElementById('val-dist');
+  const tipTitle = document.getElementById('tip-title');
+  const tipBody = document.getElementById('tip-body');
+
+  const btnExportPng = document.getElementById('btn-export-png');
+  const btnExportSvg = document.getElementById('btn-export-svg');
+
+  // State
+  let currentLesson = ALL_LESSONS.pepper;
+  let camParams = { yawDeg: 40, eyeY: 3.15, dist: 11.4 };
+  let ops = [];
+  let visibleLayers = {};
+  let stepFloat = 0; // continuous [0..numSteps]
+  let playing = false;
+  let speed = 1.0;
+  let rafId = null;
+  let lastTs = 0;
+  let lastActiveStep = -1;
+  const SECONDS_PER_STEP = 2.65;
+
+  function numSteps() {
+    return currentLesson.steps.length;
+  }
+
+  function rebuildOps() {
+    ops = currentLesson.isPerspective
+      ? currentLesson.build(camParams)
+      : currentLesson.build();
+  }
+
+  function syncPlayButton() {
+    iconPlay.hidden = playing;
+    iconPause.hidden = !playing;
+    btnPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
+  }
+
+  function syncCamReadouts() {
+    ctrlYaw.value = String(Math.round(camParams.yawDeg));
+    ctrlEye.value = camParams.eyeY.toFixed(2);
+    ctrlDist.value = camParams.dist.toFixed(1);
+    valYaw.textContent = `${Math.round(camParams.yawDeg)}°`;
+    valEye.textContent = camParams.eyeY.toFixed(2);
+    valDist.textContent = camParams.dist.toFixed(1);
+  }
+
+  function activeStepIndex() {
+    const n = numSteps();
+    if (stepFloat >= n) return n - 1;
+    return Math.max(0, Math.floor(stepFloat));
+  }
+
+  function updateStepUI(force) {
+    const n = numSteps();
+    const idx = activeStepIndex();
+    timeline.value = String(Math.round((stepFloat / n) * 1000));
+    stepReadout.textContent = `步骤 ${idx + 1} / ${n}`;
+
+    if (force || idx !== lastActiveStep) {
+      lastActiveStep = idx;
+      const items = stepList.querySelectorAll('.step-item');
+      items.forEach((btn, i) => {
+        btn.classList.toggle('is-active', i === idx);
+        btn.classList.toggle('is-done', i < idx || stepFloat >= n - 0.01);
+      });
+      const stepMeta = currentLesson.steps[idx];
+      if (stepMeta) {
+        tipTitle.textContent = `第 ${idx + 1} 步 · ${stepMeta.title}`;
+        tipBody.textContent = stepMeta.tip;
+      }
+    }
+  }
+
+  function drawCurrentFrame() {
+    SE.renderFrame(ctx, ops, stepFloat, visibleLayers, {
+      showPencil: playing && stepFloat < numSteps() - 0.01,
+    });
+    updateStepUI(false);
+  }
+
+  function buildSidebar() {
+    lessonTitle.textContent = currentLesson.title;
+    lessonDesc.textContent = currentLesson.desc;
+
+    // Steps list
+    stepList.innerHTML = '';
+    currentLesson.steps.forEach((st, i) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'step-item';
+      btn.innerHTML = `<span class="step-num">${i + 1}</span><span class="step-text"><span class="step-title"></span><span class="step-sub"></span></span>`;
+      btn.querySelector('.step-title').textContent = st.title;
+      btn.querySelector('.step-sub').textContent = st.short;
+      btn.addEventListener('click', () => jumpToStepEnd(i));
+      li.appendChild(btn);
+      stepList.appendChild(li);
+    });
+
+    // Timeline tick marks
+    timelineTicks.innerHTML = '';
+    const n = numSteps();
+    for (let i = 1; i < n; i++) {
+      const tick = document.createElement('span');
+      tick.className = 'timeline-tick';
+      tick.style.left = `${(i / n) * 100}%`;
+      timelineTicks.appendChild(tick);
+    }
+
+    // Layer toggles
+    layerList.innerHTML = '';
+    currentLesson.layers.forEach((layer) => {
+      const label = document.createElement('label');
+      label.className = 'layer-toggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = visibleLayers[layer.id] !== false;
+      cb.addEventListener('change', () => {
+        visibleLayers[layer.id] = cb.checked;
+        drawCurrentFrame();
+      });
+      const dot = document.createElement('span');
+      dot.className = 'layer-dot';
+      dot.style.background = layer.color;
+      const text = document.createElement('span');
+      text.textContent = layer.label;
+      label.appendChild(cb);
+      label.appendChild(dot);
+      label.appendChild(text);
+      layerList.appendChild(label);
+    });
+
+    // Perspective panel visibility
+    perspPanel.hidden = !currentLesson.isPerspective;
+    dragHint.hidden = !currentLesson.isPerspective;
+    canvas.classList.toggle('is-draggable', !!currentLesson.isPerspective);
+  }
+
+  function loadLesson(id, options) {
+    options = options || {};
+    const lesson = ALL_LESSONS[id];
+    if (!lesson) return;
+    currentLesson = lesson;
+
+    tabBtns.forEach((b) => {
+      const active = b.dataset.lesson === id;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    if (lesson.isPerspective && lesson.defaultCam) {
+      camParams = Object.assign({}, lesson.defaultCam);
+      syncCamReadouts();
+    }
+
+    visibleLayers = {};
+    lesson.layers.forEach((l) => {
+      visibleLayers[l.id] = l.defaultOn !== false;
+    });
+
+    rebuildOps();
+    buildSidebar();
+    lastActiveStep = -1;
+
+    if (options.showComplete) {
+      stepFloat = numSteps();
+      pause();
+    } else {
+      stepFloat = 0;
+      play();
+    }
+    updateStepUI(true);
+    drawCurrentFrame();
+  }
+
+  function loop(ts) {
+    if (!playing) return;
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.08, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    stepFloat += (dt * speed) / SECONDS_PER_STEP;
+    if (stepFloat >= numSteps()) {
+      stepFloat = numSteps();
+      playing = false;
+      syncPlayButton();
+      drawCurrentFrame();
+      rafId = null;
+      return;
+    }
+
+    drawCurrentFrame();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function play() {
+    if (stepFloat >= numSteps() - 0.01) {
+      stepFloat = 0;
+    }
+    playing = true;
+    lastTs = 0;
+    syncPlayButton();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function pause() {
+    playing = false;
+    syncPlayButton();
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    drawCurrentFrame();
+  }
+
+  function togglePlay() {
+    if (playing) pause();
+    else play();
+  }
+
+  function jumpToStepEnd(idx) {
+    pause();
+    stepFloat = Math.min(numSteps(), Math.max(0.01, idx + 1));
+    updateStepUI(true);
+    drawCurrentFrame();
+  }
+
+  function prevStep() {
+    pause();
+    const cur = Math.floor(stepFloat - 0.02);
+    const target = Math.max(1, cur);
+    stepFloat = target;
+    updateStepUI(true);
+    drawCurrentFrame();
+  }
+
+  function nextStep() {
+    pause();
+    const cur = Math.floor(stepFloat + 0.02);
+    const target = Math.min(numSteps(), cur + 1);
+    stepFloat = target;
+    updateStepUI(true);
+    drawCurrentFrame();
+  }
+
+  function replay() {
+    stepFloat = 0;
+    lastActiveStep = -1;
+    play();
+  }
+
+  // Wire controls
+  tabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => loadLesson(btn.dataset.lesson));
+  });
+
+  btnPlay.addEventListener('click', togglePlay);
+  btnPrev.addEventListener('click', prevStep);
+  btnNext.addEventListener('click', nextStep);
+  btnReplay.addEventListener('click', replay);
+
+  timeline.addEventListener('input', () => {
+    if (playing) pause();
+    stepFloat = (Number(timeline.value) / 1000) * numSteps();
+    drawCurrentFrame();
+  });
+
+  speedSelect.addEventListener('change', () => {
+    speed = Number(speedSelect.value) || 1.0;
+  });
+
+  // Perspective sliders
+  function onCamInput() {
+    camParams.yawDeg = Number(ctrlYaw.value);
+    camParams.eyeY = Number(ctrlEye.value);
+    camParams.dist = Number(ctrlDist.value);
+    syncCamReadouts();
+    rebuildOps();
+    drawCurrentFrame();
+  }
+  ctrlYaw.addEventListener('input', onCamInput);
+  ctrlEye.addEventListener('input', onCamInput);
+  ctrlDist.addEventListener('input', onCamInput);
+
+  btnResetCam.addEventListener('click', () => {
+    if (!currentLesson.defaultCam) return;
+    camParams = Object.assign({}, currentLesson.defaultCam);
+    syncCamReadouts();
+    rebuildOps();
+    drawCurrentFrame();
+  });
+
+  // Direct canvas dragging for perspective lessons
+  let dragging = false;
+  let dragStart = null;
+  let dragCamStart = null;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!currentLesson.isPerspective) return;
+    dragging = true;
+    dragStart = { x: e.clientX, y: e.clientY };
+    dragCamStart = Object.assign({}, camParams);
+    canvas.classList.add('is-dragging');
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging || !currentLesson.isPerspective) return;
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    camParams.yawDeg = Math.max(15, Math.min(75, dragCamStart.yawDeg + dx * 0.14));
+    camParams.eyeY = Math.max(1.35, Math.min(4.4, dragCamStart.eyeY - dy * 0.008));
+    syncCamReadouts();
+    rebuildOps();
+    drawCurrentFrame();
+  });
+
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    canvas.classList.remove('is-dragging');
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      prevStep();
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      nextStep();
+    } else if (e.key === 'r' || e.key === 'R') {
+      replay();
+    }
+  });
+
+  // Export PNG / SVG
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  btnExportPng.addEventListener('click', () => {
+    // Render without pencil tip for crisp export
+    SE.renderFrame(ctx, ops, stepFloat, visibleLayers, { showPencil: false });
+    canvas.toBlob((blob) => {
+      if (blob) downloadBlob(blob, `${currentLesson.id}-step${activeStepIndex() + 1}.png`);
+      drawCurrentFrame();
+    }, 'image/png');
+  });
+
+  btnExportSvg.addEventListener('click', () => {
+    const svg = SE.exportSVG(ops, stepFloat, visibleLayers, currentLesson.title);
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    downloadBlob(blob, `${currentLesson.id}-step${activeStepIndex() + 1}.svg`);
+  });
+
+  // Respect prefers-reduced-motion: show completed initial composition unless user clicks play
+  const prefersReduced =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  loadLesson('pepper', { showComplete: prefersReduced });
+})();

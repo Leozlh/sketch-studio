@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>素描结构动画工坊</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-title">素描结构动画工坊</span>
+      </div>
+
+      <nav class="lesson-tabs" role="tablist" aria-label="课程切换">
+        <button class="tab-btn is-active" role="tab" aria-selected="true" data-lesson="pepper">
+          <span class="tab-kind">概括</span>青椒
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="face">
+          <span class="tab-kind">概括</span>人脸
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="geo-combo">
+          <span class="tab-kind">透视</span>几何穿插组合
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="cut-circle">
+          <span class="tab-kind">专题</span>割圆法画椭圆
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="ghost-btn" id="btn-export-png" title="导出当前画面为高清 PNG">导出 PNG</button>
+        <button class="ghost-btn" id="btn-export-svg" title="导出当前画面为矢量 SVG">导出 SVG</button>
+      </div>
+    </header>
+
+    <!-- Main workspace -->
+    <main class="workspace">
+      <!-- Drawing sheet hero -->
+      <section class="board-area" aria-label="画纸演示区">
+        <div class="sheet-frame">
+          <div class="tape tape-tl" aria-hidden="true"></div>
+          <div class="tape tape-tr" aria-hidden="true"></div>
+          <canvas id="sketch-canvas" width="1120" height="700"></canvas>
+          <div class="sheet-overlay-hint" id="drag-hint" hidden>拖拽画布可旋转视角 / 调整视平线</div>
+          <div class="pencil-legend" aria-label="线条色标">
+            <span class="legend-item"><i class="swatch swatch-blue"></i>取景/定位/割圆</span>
+            <span class="legend-item"><i class="swatch swatch-teal"></i>灭点/透视线</span>
+            <span class="legend-item"><i class="swatch swatch-red"></i>穿插/中轴/切点</span>
+            <span class="legend-item"><i class="swatch swatch-graphite"></i>主结构线</span>
+          </div>
+        </div>
+
+        <!-- Transport / Scrubber -->
+        <div class="transport">
+          <div class="transport-buttons">
+            <button class="icon-btn" id="btn-prev" title="上一步 (←)" aria-label="上一步">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 4v12M15 4l-7 6 7 6V4z" />
+              </svg>
+            </button>
+            <button class="play-btn" id="btn-play" title="播放 / 暂停 (空格)" aria-label="播放或暂停">
+              <svg class="icon-play" viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
+                <path d="M6 4l10 6-10 6V4z" />
+              </svg>
+              <svg class="icon-pause" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" hidden>
+                <rect x="5" y="4" width="3.5" height="12" rx="1" />
+                <rect x="11.5" y="4" width="3.5" height="12" rx="1" />
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-next" title="下一步 (→)" aria-label="下一步">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 4v12M5 4l7 6-7 6V4z" />
+              </svg>
+            </button>
+            <button class="icon-btn" id="btn-replay" title="从头重播 (R)" aria-label="从头重播">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 9A5.5 5.5 0 1 1 6 13.8" />
+                <path d="M4.5 5v4h4" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="timeline-wrap">
+            <input type="range" id="timeline" min="0" max="1000" value="0" aria-label="动画进度" />
+            <div class="timeline-ticks" id="timeline-ticks" aria-hidden="true"></div>
+          </div>
+
+          <div class="transport-meta">
+            <span class="step-readout" id="step-readout">步骤 1 / 6</span>
+            <select id="speed-select" aria-label="播放速度">
+              <option value="0.65">0.65×</option>
+              <option value="1" selected>1.0×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2.0×</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side panel -->
+      <aside class="inspector" aria-label="步骤说明与参数控制">
+        <div class="inspector-section">
+          <h2 class="lesson-heading" id="lesson-title">青椒：基本图形概括</h2>
+          <p class="lesson-lead" id="lesson-desc"></p>
+        </div>
+
+        <div class="inspector-section">
+          <div class="section-label">绘画步骤</div>
+          <ol class="step-list" id="step-list"></ol>
+        </div>
+
+        <div class="inspector-section" id="perspective-panel" hidden>
+          <div class="section-label-row">
+            <span class="section-label">两点透视参数</span>
+            <button class="text-btn" id="btn-reset-cam">复位</button>
+          </div>
+
+          <label class="slider-row">
+            <span>水平偏转角 <strong id="val-yaw">34°</strong></span>
+            <input type="range" id="ctrl-yaw" min="15" max="75" step="1" value="34" />
+          </label>
+          <label class="slider-row">
+            <span>视平线高度 <strong id="val-eye">2.95</strong></span>
+            <input type="range" id="ctrl-eye" min="1.35" max="4.4" step="0.05" value="2.95" />
+          </label>
+          <label class="slider-row">
+            <span>视距（灭点宽窄）<strong id="val-dist">11.0</strong></span>
+            <input type="range" id="ctrl-dist" min="7.2" max="18.0" step="0.2" value="11.0" />
+          </label>
+        </div>
+
+        <div class="inspector-section">
+          <div class="section-label">图层显隐</div>
+          <div class="layer-list" id="layer-list"></div>
+        </div>
+
+        <div class="inspector-section tip-card" id="current-tip">
+          <div class="tip-title" id="tip-title">本步要点</div>
+          <p class="tip-body" id="tip-body"></p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="sketch-engine.js"></script>
+  <script src="perspective-engine.js"></script>
+  <script src="lessons-organic.js"></script>
+  <script src="lessons-geo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
