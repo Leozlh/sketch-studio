@@ -10,6 +10,8 @@
   const SE = window.SketchEngine;
   const ALL_LESSONS = Object.assign({}, window.OrganicLessons, window.GeoLessons, window.StudioLessons);
 
+  ALL_LESSONS['cone-cross'] = Sighting.lesson(ALL_LESSONS['cone-cross']);
+
   // DOM refs
   const canvas = document.getElementById('sketch-canvas');
   const ctx = canvas.getContext('2d');
@@ -112,6 +114,8 @@
     timeline.value = String(Math.round((stepFloat / n) * 1000));
     stepReadout.textContent = `步骤 ${idx + 1} / ${n}`;
 
+    const note = ops.notes?.[idx]?.findLast(entry => entry.at <= stepFloat);
+    if (note && tipBody.textContent !== note.text) tipBody.textContent = note.text;
     if (force || idx !== lastActiveStep || stepFloat === n) {
       lastActiveStep = idx;
       const items = stepList.querySelectorAll('.step-item');
@@ -128,7 +132,7 @@
       const stepMeta = currentLesson.steps[idx];
       if (stepMeta) {
         tipTitle.textContent = `第 ${idx + 1} 步 · ${stepMeta.title}`;
-        tipBody.textContent = stepMeta.tip;
+        tipBody.textContent = note?.text || stepMeta.tip;
       }
     }
   }

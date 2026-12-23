@@ -42,7 +42,10 @@
       <section class="board-area" aria-label="画纸演示区">
         <div class="sheet-frame">
           <div class="studio-room">
-            <canvas id="plaster" width="900" height="850" aria-label="窗边静物台上的柱锥穿插石膏模型"></canvas>
+            <div class="model-stage">
+              <canvas id="plaster" width="900" height="850" aria-label="窗边静物台上的柱锥穿插石膏模型"></canvas>
+              <div id="measuring-hand" hidden aria-hidden="true"></div>
+            </div>
           </div>
           <div class="easel">
             <div class="tape tape-tl" aria-hidden="true"></div>
@@ -186,6 +189,7 @@
   <script src="still-life.js"></script>
   <script src="model-view.js"></script>
   <script src="classroom.js"></script>
+  <script src="sighting.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
