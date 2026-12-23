@@ -9,6 +9,46 @@ window.Sighting = (() => {
     x: s.base.x + s.h * s.axis.x, y: s.base.y + s.h * s.axis.y, z: s.base.z + s.h * s.axis.z
   });
 
+  // Coordinates are in the projected model plane. The pencil points up at
+  // zero degrees. Only the first reading changes the tip-to-thumbnail span.
+  function measure(extents, time, t) {
+    if (t <= 0 || t >= 1) return null;
+    const [box, cone, column, tube] = extents;
+    const all = PE.screenBounds(extents.flatMap(b =>
+      [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]));
+    const unit = column.w;
+    const step = Math.floor(time);
+    const target = [all, box, box, cone, time < 4.4 ? column : tube][step];
+    const smooth = x => {
+      x = Math.max(0, Math.min(1, x));
+      return x * x * (3 - 2 * x);
+    };
+    const span = step === 0 ? unit * (.54 + .46 * smooth((t - .09) / .1)) : unit;
+    const lift = smooth(Math.min(t, 1 - t) / (step === 0 ? .09 : .17));
+    const positions = [];
+    function read(x, y, angle) { positions.push({ x, y, angle }); }
+    if (step === 0) read(column.maxX, column.maxY + 10, 90);
+    // Step off whole units. The last placement shows the fractional remainder.
+    const along = (length, place) => {
+      for (let i = 0; i < Math.ceil(length / unit - 1e-6); i++) place(i * unit);
+    };
+    if (step !== 3) {
+      const y = step === 2 && time < 2.4 ? box.minY - 9 : target.maxY + 10;
+      along(target.w, offset => read(target.maxX - offset, y, 90));
+    }
+    if (step !== 2) {
+      const x = target.maxX + 12;
+      along(target.h, offset => read(x, target.minY + offset, 0));
+    }
+    const start = .23;
+    const k = Math.max(0, Math.min(positions.length - 1,
+      (t - start) / (.82 - start) * (positions.length - 1)));
+    const a = positions[Math.floor(k)], b = positions[Math.ceil(k)];
+    const u = smooth((k % 1) / .68);
+    const p = mix(a, b, u);
+    return { x: p.x, y: p.y + (1 - lift) * 1150, span, angle: a.angle + (b.angle - a.angle) * u };
+  }
+
   function locate(params, paper) {
     const { cam, groups } = S.scene(params, true);
     const project = cam.project;
@@ -43,35 +83,61 @@ window.Sighting = (() => {
       const vertical = { x: p.x, y: xRef.y };
       const level = { x: yRef.x, y: p.y };
       tick(vertical, false, 5, .27);
-      sight(vertical, p);
+      line(vertical, p, .17);
       tick(level, true, 5, .27);
-      sight(level, p);
-      tick(p, true, 4);
+      line(level, p, .16);
+      line({ x: p.x - 3, y: p.y + 3 }, { x: p.x + 3, y: p.y - 3 }, .44, 1.6, P.graphiteMid);
     }
     function extremes(ps) {
       return [['x', 1], ['x', -1], ['y', -1], ['y', 1]].map(([key, dir]) =>
         ps.reduce((a, b) => dir * (a[key] - b[key]) < 0 ? a : b));
     }
     const [left, right, bottom, top] = extremes(projected.flat());
-    note = '手臂伸直，闭一只眼，用笔杆量整组最宽处。先在纸的左右各留约一拇指，再把这段宽当作量高的单位。';
+    const unit = PE.screenBounds(projected[2]).w;
+    const units = length => (length / unit).toFixed(2);
+    note = '固定坐姿，伸直手臂，闭一只眼。笔杆平行画面，笔尖对齐立柱右边，拇指边缘卡住左边。保持这段距离从右往左比，整组约宽 ' +
+      units(bounds.w) + ' 个柱宽。左右各留约一拇指。';
+    const tl = { x: left.x, y: top.y }, tr = { x: right.x, y: top.y };
+    const bl = { x: left.x, y: bottom.y }, br = { x: right.x, y: bottom.y };
     for (const [p, x] of [[left, 2], [right, paper.width - 2]]) {
-      line({ x, y: p.y }, p, .16);
-      tick(p, false, 15, .58);
+      line({ x, y: p.y }, p, .15);
+      tick(p, false, 15, .54);
     }
-    note = '先落最低点，再向上量。此视角下，整组高度约为宽度的 ' +
-      (bounds.h / bounds.w).toFixed(2) + ' 倍。检查下方留白是否比上方略多。';
-    for (const p of [bottom, top]) tick(p, true, 16, .58);
+    note = '拇指别松，转腕把笔竖过来。整组约高 ' + units(bounds.h) +
+      ' 个柱宽。先落最低点，再定最高点，下面多留一点。';
+    for (const p of [bottom, top]) tick(p, true, 16, .54);
+    note = '左右拉竖线，下沿和上沿拉水平线，四角接起来。这个外框只管画面占位，里面的底座仍要按透视收缩。';
+    for (const [a, b] of [[bl, tl], [tr, br], [br, bl], [tl, tr]]) {
+      line(a, b, .32, 1.52, P.graphiteMid);
+      result.at(-1).overshoot = 4;
+      result.at(-1).weight = 2.5;
+    }
 
     step = 1;
-    for (const [i, name] of ['底座', '立锥', '右侧立柱', '横柱'].entries()) {
-      const box = PE.screenBounds(projected[i]);
-      note = '量' + name + '。从整组左界看过去，左右界约在总宽的 ' +
-        [box.minX, box.maxX].map(x => Math.round(100 * (x - left.x) / bounds.w) + '%').join(' 和 ') +
-        '。先估间距，再平移笔杆核对下沿与上沿。';
-      for (const [j, p] of extremes(projected[i]).entries()) {
-        if ([left, right, bottom, top].includes(p)) continue;
-        tick(p, j >= 2, 9);
-      }
+    const boxes = projected.map(ps => PE.screenBounds(ps));
+    const [pedestal, coneBox, cylinder] = boxes;
+    function horizontal(b, y) { line({ x: b.minX, y }, { x: b.maxX, y }, .24, 1.36); }
+    function vertical(b, x) { line({ x, y: b.minY }, { x, y: b.maxY }, .24, 1.36); }
+    note = '沿用刚才卡住的柱宽。底座约宽 ' + units(pedestal.w) + '、高 ' +
+      units(pedestal.h) + ' 个柱宽。先找左右边，再比顶面最高处和最下面的落脚点。';
+    for (const x of [pedestal.minX, pedestal.maxX]) vertical(pedestal, x);
+    for (const y of [pedestal.maxY, pedestal.minY]) horizontal(pedestal, y);
+
+    const peak = project(end(S.upright));
+    note = '把锥尖与外框上沿对照，轻带两条斜线，先看尖顶偏向底座哪边。底部只定宽度，稍后再找真实切线。';
+    horizontal(coneBox, coneBox.maxY);
+    for (const x of [coneBox.minX, coneBox.maxX])
+      line(peak, { x, y: (coneBox.maxY + project(S.upright.base).y) / 2 }, .19, 1.38);
+
+    note = '立柱的左右边是两条竖切线。沿两侧向下比高，再用横线定上下界。检查它与底座之间的空隙。';
+    for (const x of [cylinder.minX, cylinder.maxX]) vertical(cylinder, x);
+    for (const y of [cylinder.minY, cylinder.maxY]) horizontal(cylinder, y);
+
+    note = '横柱在空间中水平，纸上会倾斜。先顺两端中心的方向轻拉轴线，再分别定端面的高低。';
+    line(project(S.cross.base), project(end(S.cross)), .26, 1.3, P.red);
+    for (const upper of [false, true]) {
+      const face = PE.screenBounds(S.ring(S.cross, upper).map(project));
+      vertical(face, (face.minX + face.maxX) / 2);
     }
 
     step = 2;
@@ -107,9 +173,11 @@ window.Sighting = (() => {
     line(depth, foot.center, .25);
     tick(foot.center, true);
     note = '沿顶面两组退线，从锥心向四边比半径。近半径和远半径在纸上不等长。检查前切点探出底座多少，再顺着平行于底座的方向找方框角。';
-    for (const p of foot.midpoints) {
+    for (const [index, p] of foot.midpoints.entries()) {
       sight(foot.center, p, .22);
-      tick(p, true, 5);
+      const q = foot.sqCorners[index];
+      const tangent = mix(p, q, .18);
+      line(tangent, mix(p, tangent, -1), .42, 1.46, P.graphiteMid);
     }
     for (const [i, q] of foot.sqCorners.entries()) {
       for (const k of [i, (i + 3) % 4]) line(mix(q, foot.midpoints[k], .19), q, .26);
@@ -130,18 +198,21 @@ window.Sighting = (() => {
       for (const dir of [1, -1]) {
         const p = project({ x: column.base.x - dir * column.r * Math.sin(cam.yaw),
           y: upper ? column.h : 0, z: column.base.z + dir * column.r * Math.cos(cam.yaw) });
-        const ref = rails[dir === 1 ? 0 : 1][+upper];
-        sight({ x: ref.x, y: p.y }, p);
-        tick(p, true);
+        const [a, b] = rails.map(pair => pair[+upper]);
+        line({ x: a.x, y: p.y }, { x: b.x, y: p.y }, .22);
+        tick(p, true, 10, .42);
       }
     }
     for (const [i, center] of [S.cross.base, end(S.cross)].entries()) {
       note = '横柱第' + (i + 1) + '个端面。对着锥尖垂线比横向偏移，再比它离锥尖的高度。端面看不见的部分沿轴向推算，不能照搬另一端的宽度。';
       const face = PE.buildCuttingCircle(cam, center, S.cross.u, S.cross.v, S.cross.r);
       axes(face.center, apex, apex);
-      for (const p of face.midpoints) {
-        line(mix(face.center, p, .65), p, .21);
-        tick(p, true, 4, .33);
+      for (const j of [0, 1]) {
+        line(face.midpoints[j], face.midpoints[j + 2], .26);
+      }
+      for (const [j, p] of face.midpoints.entries()) {
+        const q = mix(p, face.sqCorners[j], .34);
+        line(q, mix(p, q, -1), .34);
       }
     }
     return result;
@@ -203,7 +274,7 @@ window.Sighting = (() => {
     const staged = steps[5].title.includes('底座');
     const start = staged ? 5 : 3;
     const descriptions = [
-      ['定整组的四界', '左、右、下、上，用宽比高'],
+      ['比量宽高，轻画外框', '拇指卡住柱宽，先下后上'],
       ['比较四件物体的占位', '先估间距，再核对高低'],
       ['逐个找底座八角', '顶角比宽高，底角沿竖线找'],
       ['量锥心偏移和探出量', '从锥尖吊垂线，用侧边定深度'],
@@ -247,5 +318,5 @@ window.Sighting = (() => {
       return schedule(ops, steps);
     }};
   }
-  return { lesson };
+  return { lesson, measure };
 })();

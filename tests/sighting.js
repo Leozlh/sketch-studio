@@ -19,6 +19,31 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
       assert.equal(new Set(ops.map(o => o.id)).size, ops.length);
       assert.equal(new Set(ops.map(o => o.step)).size, lesson.steps.length);
       const { cam, groups } = StillLife.scene(params, true);
+      const projections = groups.map(g => g.map(cam.project));
+      const all = PerspectiveEngine.screenBounds(projections.flat());
+      const scale = Math.min(608 / all.w, 570 / all.h);
+      const extents = projections.map(ps => PerspectiveEngine.screenBounds(ps.map(p => ({
+        x: 430 + scale * (p.x - all.minX - all.w / 2),
+        y: 655 + scale * (p.y - all.maxY)
+      }))));
+      const column = extents[2];
+      const first = Sighting.measure(extents, 0, .21);
+      assert.equal(first.angle, 90);
+      assert.equal(first.x, column.maxX);
+      assert(Math.abs(first.x - first.span - column.minX) < 1e-6);
+      assert(Sighting.measure(extents, 0, .1).span < first.span);
+      for (const step of [0, 1, 2, 2.5, 3, 4, 4.5]) {
+        for (let i = 20; i <= 85; i++) {
+          const pose = Sighting.measure(extents, step, i / 100);
+          assert.equal(pose.span, first.span);
+          assert(Number.isFinite(pose.x + pose.y + pose.angle));
+        }
+      }
+      assert.equal(Sighting.measure(extents, 0, .83).angle, 0);
+      const frame = ops.filter(o => o.step === 0).slice(-4);
+      const { minX: l, maxX: r, minY: t, maxY: b } = all;
+      assert.deepEqual(frame.map(o => o.points.flatMap(p => [p.x, p.y])),
+        [[l,b,l,t], [r,t,r,b], [r,b,l,b], [l,t,r,t]]);
       for (const p of groups[0].map(cam.project)) {
         assert(ops.some(o => o.step === 2 && o.points.some(q => q.x === p.x && q.y === p.y)));
       }

@@ -67,25 +67,13 @@ window.Classroom = (() => {
       const { elapsed, rise, hold } = glance;
       const t = (elapsed - rise) / hold;
       // Let the eye settle before raising the pencil, then lower it before drawing.
-      const u = Math.max(0, Math.min(1, t * 4, (1 - t) * 4));
-      if (!u) { measure.hidden = true; return; }
-      const [box, cone, column, tube] = extents;
-      const all = PerspectiveEngine.screenBounds(extents.flatMap(b =>
-        [{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]));
-      const vertical = step === 1 || step === 3 || (step === 4 && time < 4.4);
-      const b = [all, box, box, cone, vertical ? column : tube][step];
-      // Keep the arm extended. Slide one fixed pencil across longer spans.
-      const slide = Math.max(0, Math.min(1, (t - .34) / .32));
-      const shift = slide * slide * (3 - 2 * slide);
-      const x = vertical ? b.maxX + 5 : b.minX + Math.max(0, b.w - 345) * shift;
-      const y = vertical ? b.minY + Math.max(0, b.h - 345) * shift : (step === 2 && time < 2.4 ? b.minY : b.maxY) + 4;
-      const lift = u * u * (3 - 2 * u);
-      // The exposed lead-to-thumb length is 41% of the grip photograph.
-      // Place it in the same local coordinates as the 900 × 850 plaster canvas.
-      measure.style.width = '94%';
-      measure.style.left = x / 9 + '%';
-      measure.style.top = (y + (1 - lift) * 1150) / 8.5 + '%';
-      measure.style.transform = `translate(-3.06%, -20.9%) rotate(${(vertical ? 83 : -7) + 14 * (1 - lift)}deg)`;
+      const pose = Sighting.measure(extents, time, t);
+      if (!pose) { measure.hidden = true; return; }
+      measure.style.left = pose.x / 9 + '%';
+      measure.style.top = pose.y / 8.5 + '%';
+      measure.style.transform = 'rotate(' + pose.angle + 'deg)';
+      // At this scale the hand image is 495 model units high.
+      measure.firstElementChild.style.top = pose.span / 495 * 100 + '%';
     }
     const easel = board.querySelector('.easel');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -194,7 +182,7 @@ window.Classroom = (() => {
       planLooks();
       if (!cues.some(cue => cue.at === 3)) cues.push({ at: 3 });
       cues.sort((a, b) => a.at - b.at);
-      for (const cue of cues) if (cue.at > 0 && cue.at < 5) cue.hold = 1.55;
+      for (const cue of cues) if (cue.at < 5) cue.hold = cue.at === 0 ? 5.6 : 2.65;
     }
 
     function seconds(step) {

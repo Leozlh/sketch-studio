@@ -807,31 +807,60 @@ select:focus-visible {
   top: 10%;
 }
 .model-stage canvas { display: block; width: 100%; }
+/* Origin at the pencil tip. The 900-unit model plane and grip share one scale. */
 #measuring-hand {
   position: absolute;
-  aspect-ratio: 1.5;
-  transform-origin: 3.06% 20.9%;
+  width: 36.666667%;
+  aspect-ratio: 2 / 3;
+  transform-origin: 0 0;
   pointer-events: none;
-  filter: saturate(.74) brightness(.95);
-}
-#measuring-hand::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url(assets/overhand.png) center / contain no-repeat;
-  mask-image: linear-gradient(132deg, black 82%, transparent 97%);
+  filter: saturate(.74) brightness(.96);
 }
 #measuring-hand::before {
   content: "";
   position: absolute;
-  left: 85%;
-  top: 56%;
-  width: 360%;
-  height: 39%;
-  border-radius: 5% 0 0 5% / 46% 0 0 46%;
-  transform-origin: left center;
-  transform: rotate(45deg);
-  background: linear-gradient(#383435, #242327 55%, #171618);
+  left: -2.4%;
+  width: 4.8%;
+  height: 90%;
+  border-radius: 0 0 20% 20%;
+  background: linear-gradient(90deg,#554942,#39332e 28%,#302b28 30% 72%,#211f20 74%);
+  clip-path: polygon(50% 0,100% 7%,100% 100%,0 100%,0 7%);
+}
+#measuring-hand::after {
+  content: "";
+  position: absolute;
+  inset: -2.54% 0 0 -20.6%;
+  width: 100%;
+  height: 100%;
+  background: url(assets/measure.png) center / contain no-repeat;
+  clip-path: inset(0 0 89% 0);
+}
+#measuring-hand span {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  left: -20.6%;
+  transform: translateY(-13.1%);
+}
+#measuring-hand span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(assets/measure.png) center / contain no-repeat;
+  clip-path: polygon(0 13.1%,100% 13.1%,100% 100%,26% 100%,26% 47%,0 47%);
+  mask-image: linear-gradient(157deg, black 65%, transparent 87%);
+}
+#measuring-hand span::before {
+  content: "";
+  position: absolute;
+  left: 22%;
+  top: 58%;
+  width: 44%;
+  height: 300%;
+  transform-origin: center top;
+  transform: rotate(-24deg);
+  border-radius: 30% 30% 0 0 / 5% 5% 0 0;
+  background: linear-gradient(90deg,#373535,#242327 55%,#171618);
 }
 .classroom .easel {
   position: absolute;
