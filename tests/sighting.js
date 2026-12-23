@@ -4,16 +4,36 @@ global.window = global;
 require('../sketch-engine');
 require('../perspective-engine');
 require('../still-life');
+require('../model-view');
+require('../hatching');
 require('../sighting');
 
 const source = StudioLessons['cone-cross'];
 const lesson = Sighting.lesson(source);
+const study = StillLife.classroom;
+assert(study.box.y1 > StillLife.box.y1 && study.column.h > StillLife.column.h);
+assert(study.upright.h > StillLife.upright.h && study.upright.base.y === study.box.y1);
+for (let n = 0; n < 360; n++) {
+  for (const p of study.joints(n * Math.PI / 180)) {
+    const c = study.upright;
+    const radius = c.r * (1 - (p.y - c.base.y) / c.h);
+    assert(Math.abs(Math.hypot(p.x - c.base.x, p.z - c.base.z) - radius) < 1e-7);
+    const s = study.cross;
+    const across = (p.x - s.base.x) * s.v.x + (p.z - s.base.z) * s.v.z;
+    assert(Math.abs(Math.hypot(across, p.y - s.base.y) - s.r) < 1e-7);
+  }
+}
 let views = 0;
 for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
   for (const eyeY of [2.5, StillLife.column.h, 8.6, 11])
     for (const dist of [12, 23, 30]) {
       const params = { yawDeg, eyeY, dist };
       const ops = lesson.build(params);
+      const shade = ops.filter(o => o.layer === 'shade');
+      assert(shade.length > 100 && Number.isFinite(ops.shadeSeconds));
+      assert(shade.every(o => o.type === 'polyline' && o.kind === 'hatching' &&
+        o.points.length === 2 && o.step === lesson.steps.length - 1 &&
+        (o.t1 - o.t0) * ops.shadeSeconds > .075));
       assert.equal(ops.notes[2].length, 8);
       assert.equal(ops.paper, source.paper);
       assert.equal(new Set(ops.map(o => o.id)).size, ops.length);

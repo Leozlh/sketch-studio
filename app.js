@@ -82,9 +82,32 @@
     return currentLesson.steps.length;
   }
 
+  // Allocate slider space by drawing time. Observations pause the drawing clock.
+  let ticks = [];
+  function durationAt(i) {
+    return Math.max(currentLesson.steps[i]?.seconds || currentLesson.seconds || SECONDS_PER_STEP,
+      classroom.seconds(i));
+  }
+
+  function sliderPosition(step) {
+    const i = Math.min(Math.floor(step), numSteps() - 1);
+    return ticks[i] + (ticks[i + 1] - ticks[i]) * (step - i);
+  }
+
   function rebuildOps() {
     ops = currentLesson.isPerspective ? currentLesson.build(camParams) : currentLesson.build();
     classroom.prepare(currentLesson.id, camParams, ops);
+    ticks = [0];
+    currentLesson.steps.forEach((_, i) => ticks.push(ticks[i] + (ops.shadeSeconds ? durationAt(i) : 1)));
+    timeline.max = ops.shadeSeconds ? '100000' : '1000';
+    ticks = ticks.map(t => t / ticks.at(-1) * Number(timeline.max));
+    timelineTicks.innerHTML = '';
+    for (const position of ticks.slice(1, -1)) {
+      const tick = document.createElement('span');
+      tick.className = 'timeline-tick';
+      tick.style.left = position / Number(timeline.max) * 100 + '%';
+      timelineTicks.appendChild(tick);
+    }
   }
 
   function syncPlayButton() {
@@ -111,7 +134,7 @@
   function updateStepUI(force) {
     const n = numSteps();
     const idx = activeStepIndex();
-    timeline.value = String(Math.round((stepFloat / n) * 1000));
+    timeline.value = String(Math.round(sliderPosition(stepFloat)));
     stepReadout.textContent = `步骤 ${idx + 1} / ${n}`;
 
     const note = ops.notes?.[idx]?.findLast(entry => entry.at <= stepFloat);
@@ -164,16 +187,6 @@
       li.appendChild(btn);
       stepList.appendChild(li);
     });
-
-    // Timeline tick marks
-    timelineTicks.innerHTML = '';
-    const n = numSteps();
-    for (let i = 1; i < n; i++) {
-      const tick = document.createElement('span');
-      tick.className = 'timeline-tick';
-      tick.style.left = `${(i / n) * 100}%`;
-      timelineTicks.appendChild(tick);
-    }
 
     // Layer toggles
     layerList.innerHTML = '';
@@ -266,9 +279,7 @@
     lastTs = ts;
 
     const boundary = Math.min(stopAt, stopEach.checked ? Math.floor(stepFloat) + 1 : Infinity);
-    const seconds =
-      currentLesson.steps[Math.floor(stepFloat)]?.seconds || currentLesson.seconds || SECONDS_PER_STEP;
-    const duration = Math.max(seconds, classroom.seconds(Math.floor(stepFloat)));
+    const duration = durationAt(Math.floor(stepFloat));
     stepFloat = classroom.advance(stepFloat, dt * speed, duration);
     if (stepFloat >= boundary) {
       stepFloat = boundary;
@@ -367,9 +378,11 @@
   btnReplay.addEventListener('click', replay);
 
   timeline.addEventListener('input', () => {
-    const value = (Number(timeline.value) * numSteps()) / 1000;
-    // Snap rounded tick positions back to exact chapter boundaries.
-    seek(Math.abs(value - Math.round(value)) <= numSteps() / 2000 ? Math.round(value) : value);
+    const value = Number(timeline.value);
+    const tick = ticks.findIndex(t => Math.round(t) === value);
+    if (tick >= 0) return seek(tick);
+    const i = ticks.findIndex(t => t > value) - 1;
+    seek(i + (value - ticks[i]) / (ticks[i + 1] - ticks[i]));
   });
 
   speedSelect.addEventListener('change', () => {

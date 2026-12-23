@@ -2,7 +2,7 @@
 // the tentative search marks from the later, firmer contour passes.
 window.Sighting = (() => {
   'use strict';
-  const S = StillLife, PE = PerspectiveEngine, P = SketchEngine.PALETTE;
+  const S = StillLife.classroom, PE = PerspectiveEngine, P = SketchEngine.PALETTE;
   const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
   const mix = (a, b, t) => ({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
   const end = s => ({
@@ -325,6 +325,7 @@ window.Sighting = (() => {
     for (let i = 0; i < steps.length; i++) {
       const group = ops.filter(o => o.step === i);
       const notes = ops.notes[i] = [];
+      const shading = group.some(o => o.kind === 'hatching');
       let elapsed = 0, last, current;
       for (const op of group) {
         if (op.note && op.note !== current) {
@@ -333,7 +334,7 @@ window.Sighting = (() => {
         }
         const pts = op.points;
         const travel = last && pts ? distance(last, pts[0]) : 160;
-        elapsed += .12 + Math.min(1.1, travel / 480);
+        elapsed += shading ? .038 + Math.min(.55, travel / 1050) : .12 + Math.min(1.1, travel / 480);
         if (op.rehearsal) {
           op.hoverStart = elapsed;
           elapsed += 1.8 + distance(...op.rehearsal) / 340;
@@ -343,7 +344,10 @@ window.Sighting = (() => {
         op.t1 = elapsed;
         if (pts) last = pts.at(-1);
       }
-      const scale = .96 / elapsed;
+      // The final step can contain hundreds of strokes. Reserve a short,
+      // fixed settling time instead of a multi-second pause at its end.
+      if (shading) ops.shadeSeconds = elapsed + .32;
+      const scale = shading ? 1 / ops.shadeSeconds : .96 / elapsed;
       for (const op of group) {
         if (op.rehearsal) op.hoverStart *= scale;
         op.t0 *= scale;
@@ -381,7 +385,7 @@ window.Sighting = (() => {
       const original = source.build(params);
       const ops = locate(params, source.paper).filter(o => o.step < start);
       for (const op of original) {
-        if (op.step < start) continue;
+        if (op.step < start || op.layer === 'shade') continue;
         if (op.type === 'label') {
           if (op.text.includes('%') && ops.length) ops.at(-1).note = op.text;
           continue;
@@ -389,6 +393,7 @@ window.Sighting = (() => {
         ops.push(graphite(op));
       }
       const strokes = ops.flatMap(gestures);
+      strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1));
       strokes.paper = source.paper;
       return schedule(strokes, steps);
     }};

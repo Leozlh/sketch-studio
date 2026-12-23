@@ -1,6 +1,6 @@
 // Teaching scene. World Y is up. All construction marks and finished edges
 // use the same projection, including the two loops where the cylinder meets the cone.
-(function (global) {
+(function createStudy(global, tall) {
   'use strict';
   const PE = global.PerspectiveEngine,
     P = global.SketchEngine.PALETTE;
@@ -16,15 +16,15 @@
     across = point(-along.z, 0, along.x);
   const paper = Object.freeze({ width: 800, height: 1060 });
   const thumb = paper.width * 0.08;
-  const box = { x0: -1.38, x1: 1.38, y0: 0, y1: 2.4, z0: -1.24, z1: 1.24 };
-  const upright = { base: point(-0.18, box.y1, 0.58), axis: Y, u: X, v: Z, r: 1.08, h: 3.24, tip: 0 };
+  const box = { x0: -1.38, x1: 1.38, y0: 0, y1: tall ? 3.08 : 2.4, z0: -1.24, z1: 1.24 };
+  const upright = { base: point(-0.18, box.y1, 0.58), axis: Y, u: X, v: Z, r: 1.08, h: tall ? 4.67 : 3.24, tip: 0 };
   const column = {
     base: point(3.4, 0, box.z1 - upright.r),
     axis: Y,
     u: X,
     v: Z,
     r: upright.r,
-    h: 3.36,
+    h: tall ? 4.65 : 3.36,
     tip: upright.r,
   };
   const cross = {
@@ -32,9 +32,9 @@
     axis: along,
     u: Y,
     v: across,
-    r: 0.49,
+    r: tall ? 0.53 : 0.49,
     h: 4.04,
-    tip: 0.49,
+    tip: tall ? 0.53 : 0.49,
   };
   const end = (s) => shift(s.base, s.axis, s.h);
   const normal = (s, t) => shift(shift(point(0, 0, 0), s.u, Math.cos(t)), s.v, Math.sin(t));
@@ -792,7 +792,7 @@
       build: (params) => build(params, pierce),
     };
   }
-  global.StillLife = {
+  const study = {
     measuredEllipse,
     scene,
     joints,
@@ -805,5 +805,11 @@
     ring,
     sides,
   };
-  global.StudioLessons = { 'still-life': lesson(false), 'cone-cross': lesson(true) };
+  // Separate closures keep the section curves and visibility tests tied to
+  // each model's own dimensions. The preceding lesson retains its old solids.
+  if (tall) return { ...study, lesson: lesson(true) };
+  const classroom = createStudy(global, true);
+  global.StillLife = { ...study, classroom,
+    scene: (params, pierce) => pierce ? classroom.scene(params, true) : scene(params, false) };
+  global.StudioLessons = { 'still-life': lesson(false), 'cone-cross': classroom.lesson };
 })(window);

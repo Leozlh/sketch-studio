@@ -8,16 +8,30 @@
   const dot = (n) => n.x * sun[0] + n.y * sun[1] + n.z * sun[2];
   const tone = (n) => 0.63 + 0.32 * Math.max(0, dot(n)) + 0.08 * n.y;
 
+  // Test light from several points on the window against the other solids.
+  function windowLight(p, t, solid) {
+    const { upright, cross, obscures } = StillLife.classroom;
+    const light = Math.min(1, t) - .08 * Math.exp(-p.y * 5);
+    if (p.y < upright.base.y - .001 || p.x > 2 || p.y > cross.base.y + cross.r) return light;
+    let shade = 0;
+    for (const z of [.6, 2.6, 4.6]) {
+      const source = { x: p.x - 6, y: p.y + 8, z: p.z + z };
+      if ((solid !== upright && obscures(upright, p, source)) ||
+          (solid !== cross && obscures(cross, p, source))) shade++;
+    }
+    return light * (1 - .116 * shade);
+  }
+
   function mesh(scene) {
     const triangles = [];
-    let solid = S.box;
+    let solid = scene.solids[0];
     const tri = (a, b, c, n, m = n, l = n) =>
       triangles.push([
         { ...a, solid, t: tone(n) },
         { ...b, t: tone(m) },
         { ...c, t: tone(l) },
       ]);
-    const box = PerspectiveEngine.buildBox(scene.cam, S.box);
+    const box = PerspectiveEngine.buildBox(scene.cam, solid);
     for (const { idx, n } of box.faces) {
       const [a, b, c, d] = idx.map((i) => box.verts[i]);
       tri(a, b, c, n);
@@ -61,6 +75,16 @@
     const { width: w, height: h } = ctx.canvas;
     const image = ctx.getImageData(0, 0, w, h),
       data = image.data;
+    rasterize(triangles, project, perspective, w, h, shade, (index, t) => {
+      data[4 * index + 3] = 255;
+      data[4 * index] = 256 * t;
+      data[4 * index + 1] = 247 * t + 6;
+      data[4 * index + 2] = 232 * t + 16;
+    });
+    ctx.putImageData(image, 0, 0);
+  }
+
+  function rasterize(triangles, project, perspective, w, h, shade, write) {
     const z = new Float32Array(w * h).fill(-Infinity);
     for (const vertices of triangles) {
       const [a, b, c] = vertices.map((p) => {
@@ -101,13 +125,9 @@
               z: A.z * i + B.z * j + C.z * k,
             }, t, A.solid);
           }
-          data[4 * index + 3] = 255;
-          data[4 * index] = 256 * t;
-          data[4 * index + 1] = 247 * t + 6;
-          data[4 * index + 2] = 232 * t + 16;
+          write(index, t, vertices[0].solid);
         }
     }
-    ctx.putImageData(image, 0, 0);
   }
 
   function ortho(groups, yaw, pitch) {
@@ -163,20 +183,20 @@
     }
     ctx.strokeStyle = '#1f7876';
     ctx.lineWidth = 2.5;
-    path([floor(-5, S.box.z1), floor(7, S.box.z1)]);
+    path([floor(-5, scene.solids[0].z1), floor(7, scene.solids[0].z1)]);
     raster(ctx, triangles, project, matched);
     if (mode === 'top') {
-      const b = S.box;
+      const [b, cone] = scene.solids;
       const center = project({ x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2 });
-      const axis = project(S.upright.base);
-      const side = project({ x: b.x1, y: b.y1, z: S.upright.base.z });
+      const axis = project(cone.base);
+      const side = project({ x: b.x1, y: b.y1, z: cone.base.z });
       ctx.strokeStyle = '#287973';
       ctx.setLineDash([7, 5]);
       path([floor(b.x0, b.z1), floor(b.x1, b.z1)]);
       path([side, axis]);
       ctx.setLineDash([]);
       ctx.strokeStyle = '#bb4936';
-      path(S.ring(S.upright).map(project));
+      path(S.ring(cone).map(project));
       for (const [p, color] of [
         [center, '#207670'],
         [axis, '#bb4936'],
@@ -252,5 +272,5 @@
       select('match');
     };
   }
-  global.ModelView = { mesh, raster, ortho, render, setup };
+  global.ModelView = { mesh, raster, rasterize, windowLight, ortho, render, setup };
 })(window);

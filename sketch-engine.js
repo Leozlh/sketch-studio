@@ -568,7 +568,7 @@
       alpha: opacity,
     });
 
-    return progress > 0.03 && progress < 0.985 && tip
+    return progress > 0 && progress < 1 && tip
       ? { x: tip.x, y: tip.y, color: op.color || PALETTE.graphite }
       : null;
   }
@@ -621,9 +621,43 @@
     ctx.restore();
   }
 
+  // The classroom sequence is ordered and its finished strokes never fade.
+  // Accumulate only dry marks. Draw the moving tip on a fresh copy each frame.
+  const dryFrames = new WeakMap();
+  function renderStudy(ctx, ops, time, layers, options) {
+    const { width, height } = ctx.canvas;
+    const key = JSON.stringify([!!options.realistic, layers, width, height]);
+    let cache = dryFrames.get(ctx);
+    if (!cache || cache.ops !== ops || cache.key !== key || time < cache.time) {
+      const paper = document.createElement('canvas');
+      paper.width = width;
+      paper.height = height;
+      const dry = paper.getContext('2d');
+      renderFrame(dry, [], 0, {}, {});
+      cache = { ops, key, paper, dry, index: 0 };
+      dryFrames.set(ctx, cache);
+    }
+    cache.time = time;
+    while (cache.index < ops.length) {
+      const op = ops[cache.index];
+      if (op.step + op.t1 > time) break;
+      if (layers?.[op.layer] !== false) renderOpCanvas(cache.dry, op, 1, time, options);
+      cache.index++;
+    }
+    ctx.clearRect(0, 0, width, height);    ctx.drawImage(cache.paper, 0, 0);
+    const op = ops[cache.index];
+    if (!op || layers?.[op.layer] === false || time <= op.step + op.t0) return null;
+    const progress = clamp01((time - op.step - op.t0) / (op.t1 - op.t0));
+    const tip = renderOpCanvas(ctx, op, progress, time, options);
+    if (tip && options.showPencil) drawPencilTip(ctx, tip);
+    return tip;
+  }
+
   // Render an entire frame of ops for a lesson at normalized stepFloat [0..numSteps]
   function renderFrame(ctx, ops, stepFloat, visibleLayers, options) {
     options = options || {};
+    if (ops.shadeSeconds && ctx.canvas.getContext && !options.isSvg)
+      return renderStudy(ctx, ops, stepFloat, visibleLayers, options);
     const { width, height } = ctx.canvas;
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(getPaperCanvas(width, height), 0, 0);

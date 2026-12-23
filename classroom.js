@@ -1,20 +1,6 @@
 // Seated drawing mode for the final lesson. The room and board move independently, while
 // the plaster study and the strokes use exactly the same camera projection.
 window.Classroom = (() => {
-  // Test light from several points on the window against the other solids.
-  function windowLight(p, t, solid) {
-    const { upright, cross, obscures } = StillLife;
-    const light = Math.min(1, t) - .08 * Math.exp(-p.y * 5);
-    if (p.y < upright.base.y - .001 || p.x > 2 || p.y > 4.8) return light;
-    let shade = 0;
-    for (const z of [.6, 2.6, 4.6]) {
-      const source = { x: p.x - 6, y: p.y + 8, z: p.z + z };
-      if ((solid !== upright && obscures(upright, p, source)) ||
-          (solid !== cross && obscures(cross, p, source))) shade++;
-    }
-    return light * (1 - .116 * shade);
-  }
-
   function placeModel(canvas, params, detailed) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const scene = StillLife.scene(params, true);
@@ -46,7 +32,7 @@ window.Classroom = (() => {
       // Warm left window, dim fill from the cloth at the base.
       p.t = Math.min(1, .47 + (p.t - .63) * 1.52 + .04 * Math.min(1, p.y));
     }
-    ModelView.raster(ctx, mesh, project, true, detailed ? windowLight : null);
+    ModelView.raster(ctx, mesh, project, true, detailed ? ModelView.windowLight : null);
     return scene.groups.map(group => PerspectiveEngine.screenBounds(group.map(project)));
   }
 
@@ -171,23 +157,29 @@ window.Classroom = (() => {
       for (const op of ops) {
         const points = op.type === 'dot' ? [op] : op.points;
         if (!points?.length) continue;
-        durations[op.step] = (durations[op.step] || 0) + .36;
-        // A final hatch is one quick sweep along the exposed foot of the form.
-        let edge = points;
-        if (op.type === 'hatch') {
-          const bottom = Math.max(...points.map(p => p.y));
-          edge = points.filter(p => p.y >= bottom - 12).sort((a, b) => a.x - b.x);
-        }
+        if (op.kind === 'hatching') durations[op.step] = ops.shadeSeconds;
+        else durations[op.step] = (durations[op.step] || 0) + .36;
         if (op.rehearsal) {
           const [from, to] = op.rehearsal;
           gestures.push({ layer: op.layer, from, to: from, aim: to,
             start: op.step + op.hoverStart, end: op.step + op.t0 });
           durations[op.step] += .85;
         }
-        gestures.push({ layer: op.layer, sweep: op.type === 'hatch', from: edge[0], to: edge.at(-1),
+        gestures.push({ layer: op.layer, from: points[0], to: points.at(-1),
           start: op.step + op.t0, end: op.step + op.t1 });
       }
       planLooks();
+      // Check the model between tonal passes, never in the middle of a stroke.
+      let phase, lastLook = 0, penUp = 0;
+      for (const op of ops) {
+        if (op.kind !== 'hatching') continue;
+        if (phase && (phase !== op.note || (op.t0 - lastLook) * ops.shadeSeconds > 17)) {
+          cues.push({ at: op.step + penUp, hold: .78 });
+          lastLook = op.t0;
+        }
+        phase = op.note;
+        penUp = op.t1;
+      }
       if (!cues.some(cue => cue.at === 3)) cues.push({ at: 3 });
       cues.sort((a, b) => a.at - b.at);
       for (const cue of cues) if (cue.at < 5) cue.hold = cue.at === 0 ? 5.6 : 2.65;
@@ -216,14 +208,12 @@ window.Classroom = (() => {
           lift = Math.sin(Math.PI * t);
           point = { x: next.from.x + (next.aim.x - next.from.x) * u,
             y: next.from.y + (next.aim.y - next.from.y) * u - 5 * lift };
-        } else point = next.sweep ? {
-          x: next.from.x + (next.to.x - next.from.x) * t,
-          y: next.from.y + (next.to.y - next.from.y) * t + 3 * Math.sin(8 * Math.PI * t)
-        } : t < .5 ? next.from : next.to;
+        } else point = t < .5 ? next.from : next.to;
       } else if (!point && next && previous) {
         const t = (time - previous.end) / (next.start - previous.end);
         const u = t * t * (3 - 2 * t);
-        lift = Math.sin(Math.PI * t);
+        const gap = Math.hypot(next.from.x - previous.to.x, next.from.y - previous.to.y);
+        lift = Math.sin(Math.PI * t) * Math.min(1, gap / 110);
         point = { x: previous.to.x + u * (next.from.x - previous.to.x),
           y: previous.to.y + u * (next.from.y - previous.to.y) - 24 * lift };
       }

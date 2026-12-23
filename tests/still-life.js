@@ -61,12 +61,13 @@ for (const lesson of Object.values(StudioLessons)) {
 let views = 0,
   checks = 0;
 for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
-  for (const eyeY of [2.5, 3.35, column.h, 3.4, cross.base.y, 5.64, 8.2, 8.6, 11])
+  for (const eyeY of [2.5, 3.35, column.h, 3.4, cross.base.y, StillLife.classroom.column.h, StillLife.classroom.cross.base.y, 5.64, 8.2, 8.6, 11])
     for (const dist of [12, 20, 30]) {
       const params = { yawDeg, eyeY, dist };
       for (const l of Object.values(StudioLessons)) {
         const pierce = l.id === 'cone-cross';
         if (!pierce && (yawDeg < 15 || yawDeg > 75)) continue;
+        const { column, upright, cross, joints } = pierce ? StillLife.classroom : StillLife;
         const { cam, groups } = scene(params, pierce);
         const b = PerspectiveEngine.screenBounds(groups.flat().map(cam.project));
         const { width, height } = l.paper;
