@@ -159,15 +159,22 @@ window.Classroom = (() => {
             start: op.step + op.hoverStart, end: op.step + op.t0 });
           durations[op.step] += .85;
         }
-        gestures.push({ layer: op.layer, from: points[0], to: points.at(-1),
+        const from = points[0], to = points.at(-1);
+        const length = Math.hypot(to.x - from.x, to.y - from.y);
+        const tilt = length > 4 ? (Math.abs(to.y - from.y) / length - .5) * 9 : 0;
+        gestures.push({ layer: op.layer, from, to, tilt,
           start: op.step + op.t0, end: op.step + op.t1 });
       }
+      for (const [i, seconds] of ops.motionSeconds.entries())
+        durations[i] = Math.max(durations[i] || 0, seconds);
       planLooks();
       // Check the model between tonal passes, never in the middle of a stroke.
       let phase, lastLook = 0, penUp = 0;
       for (const op of ops) {
         if (op.kind !== 'hatching') continue;
-        if (phase && (phase !== op.note || (op.t0 - lastLook) * ops.shadeSeconds > 17)) {
+        const since = (op.t0 - lastLook) * ops.shadeSeconds;
+        const remaining = (1 - op.t0) * ops.shadeSeconds;
+        if (phase && remaining > 5 && ((phase !== op.note && since > 10) || since > 20)) {
           cues.push({ at: op.step + penUp, hold: .78 });
           lastLook = op.t0;
         }
@@ -185,7 +192,9 @@ window.Classroom = (() => {
 
     function move(playing, time, layers, tip) {
       compare(time);
-      hand.hidden = !active() || !playing || !!glance;
+      // The drawing hand rides the board out of view. At the top of a
+      // glance the same hand is free to measure, never in two places.
+      hand.hidden = !active() || !playing || (glance && lastView > .94);
       if (hand.hidden) return;
       let previous, next;
       for (const g of gestures) {
@@ -193,7 +202,7 @@ window.Classroom = (() => {
         if (g.end > time) { next = g; break; }
         previous = g;
       }
-      let point = tip, lift = 0;
+      let point = tip, lift = 0, strokeTilt = next?.tilt || 0;
       if (!point && next && time >= next.start) {
         const t = (time - next.start) / (next.end - next.start);
         if (next.aim) {
@@ -206,19 +215,25 @@ window.Classroom = (() => {
       } else if (!point && next && previous) {
         const t = (time - previous.end) / (next.start - previous.end);
         const u = t * t * (3 - 2 * t);
+        const before = previous.tilt || 0;
+        strokeTilt = before + (strokeTilt - before) * u;
         const gap = Math.hypot(next.from.x - previous.to.x, next.from.y - previous.to.y);
         lift = Math.sin(Math.PI * t) * Math.min(1, gap / 110);
         point = { x: previous.to.x + u * (next.from.x - previous.to.x),
           y: previous.to.y + u * (next.from.y - previous.to.y) - 24 * lift };
       }
       if (!point && next) point = next.from;
+      if (point && glance) {
+        lift = Math.min(1, lastView * 3);
+        point = { x: point.x + 26 * lift, y: point.y - 16 * lift };
+      }
       if (!point) { hand.hidden = true; return; }
       // Keep the same hold through each group of strokes. Change grip
       // during the lift before the small end faces and intersection details.
       const step = Math.floor(time);
       const detail = step === 14 || step === 16 || step === 17;
       hand.classList.toggle('overhand', !detail);
-      const angle = (detail ? 8 : 12) - point.y * .018 + point.x * .009 + lift * 4;
+      const angle = (detail ? 8 : 12) - point.y * .018 + point.x * .009 + lift * 4 + strokeTilt;
       hand.style.left = point.x / 8 + '%';
       hand.style.top = point.y / 10.6 + '%';
       hand.style.transform = `translate(calc(-1 * var(--tip-x)), calc(-1 * var(--tip-y))) rotate(${angle}deg)`;

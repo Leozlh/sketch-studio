@@ -32,28 +32,41 @@ window.Sighting = (() => {
     const along = (length, place) => {
       for (let i = 0; i < Math.ceil(length / unit - 1e-6); i++) place(i * unit);
     };
-    if (step !== 3) {
-      const y = step === 2 && time < 2.4 ? box.minY - 9 : target.maxY + 10;
-      along(target.w, offset => read(target.minX + offset, y, -90));
+    if (step === 4 && target === column) {
+      // Sight each vertical tangent, then the horizontal limits.
+      read(column.minX, column.minY, 0);
+      read(column.maxX, column.minY, 0);
+      read(column.minX, column.maxY, -90);
+      read(column.minX, column.minY, -90);
+    } else {
+      if (step !== 3) {
+        const y = step === 2 && time < 2.4 ? box.minY - 9 : target.maxY + 10;
+        along(target.w, offset => read(target.minX + offset, y, -90));
+      }
+      if (step !== 2) {
+        const x = step === 3 ? cone.minX - 10 : target.maxX + 12;
+        along(target.h, offset => read(x, target.minY + offset, 0));
+      }
     }
-    if (step !== 2) {
-      const x = target.maxX + 12;
-      along(target.h, offset => read(x, target.minY + offset, 0));
-    }
+    // Give a change of axis more time than one parallel transfer.
+    const turn = positions.findIndex((p, i) => i && p.angle !== positions[i - 1].angle);
     const start = .23;
-    const k = Math.max(0, Math.min(positions.length - 1,
-      (t - start) / (.82 - start) * (positions.length - 1)));
+    const extra = turn > 0 ? 1 : 0;
+    const progress = Math.max(0, Math.min(1, (t - start) / (.82 - start)));
+    let k = progress * (positions.length - 1 + extra);
+    if (extra && k > turn - 1) k -= Math.min(1, (k - turn + 1) / 2);
     const a = positions[Math.floor(k)], b = positions[Math.ceil(k)];
     const u = smooth((k % 1) / .68);
-    // Transfer the locked reading about the thumb, not the point of the pencil.
-    const angle = a.angle + (b.angle - a.angle) * u;
+    // Rotate about the locked thumb first, then transfer the reading.
+    const turning = a.angle !== b.angle;
+    const angle = a.angle + (b.angle - a.angle) * smooth(u / .55);
     const offset = deg => ({ x: -span * Math.sin(deg * Math.PI / 180),
       y: span * Math.cos(deg * Math.PI / 180) });
     function grip(p) {
       const d = offset(p.angle);
       return { x: p.x + d.x, y: p.y + d.y };
     }
-    const thumb = mix(grip(a), grip(b), u);
+    const thumb = mix(grip(a), grip(b), turning ? smooth((u - .42) / .58) : u);
     const d = offset(angle);
     // Wrist flexes within the grip. The forearm always reaches from the right.
     const wrist = (angle + 45) * .49;
@@ -198,15 +211,15 @@ window.Sighting = (() => {
 
     step = 4;
     const column = S.column;
-    note = '把笔杆竖直移到刚碰到立柱轮廓的位置。分别比左右两侧的上、下切点，底部再与底座前沿比高低。';
+    note = '用竖直的笔杆分别贴住柱身两侧，找出上、下切点。再与底座前沿比高低。中轴只作参照，左右宽度分别量。';
     const rails = S.sides(column, cam.camPos).map(pair => pair.map(project));
     for (const [low, high] of rails) {
       sight(high, low, .25);
       for (const p of [high, low]) tick(p, true);
     }
     for (const upper of [false, true]) {
-      note = (upper ? '顶圆要重新量开口。' : '先量底圆开口。') +
-        '横放笔杆，上下平移到刚好擦到圆弧。再看这两个极点各自偏向哪一边，不强行放在正中。';
+      note = (upper ? '单独量顶圆的开口。' : '先量底圆的开口。') +
+        '横放笔杆，上下平移到刚好擦着圆弧。标出最高和最低点，观察它们相对中轴的偏移。';
       if (upper && Math.abs(cam.eyeY - column.h) < 1e-7) continue;
       for (const dir of [1, -1]) {
         const p = project({ x: column.base.x - dir * column.r * Math.sin(cam.yaw),
@@ -217,7 +230,7 @@ window.Sighting = (() => {
       }
     }
     for (const [i, center] of [S.cross.base, end(S.cross)].entries()) {
-      note = '横柱第' + (i + 1) + '个端面。对着锥尖垂线比横向偏移，再比它离锥尖的高度。端面看不见的部分沿轴向推算，不能照搬另一端的宽度。';
+      note = '横柱第' + (i + 1) + '个端面。对着锥尖垂线比出中心的横向偏移和高度。沿端面方框找切点，两端的开口分别量。';
       const face = PE.buildCuttingCircle(cam, center, S.cross.u, S.cross.v, S.cross.r);
       axes(face.center, apex, apex);
       for (const j of [0, 1]) {
@@ -323,6 +336,7 @@ window.Sighting = (() => {
 
   function schedule(ops, steps) {
     ops.notes = [];
+    ops.motionSeconds = [];
     for (let i = 0; i < steps.length; i++) {
       const group = ops.filter(o => o.step === i);
       const notes = ops.notes[i] = [];
@@ -345,8 +359,9 @@ window.Sighting = (() => {
         op.t1 = elapsed;
         if (pts) last = pts.at(-1);
       }
-      // The final step can contain hundreds of strokes. Reserve a short,
-      // fixed settling time instead of a multi-second pause at its end.
+      // Give long moves and rehearsals time to travel, even in steps
+      // made up of only a few gestures.
+      if (!shading) ops.motionSeconds[i] = elapsed * .29 / .96;
       if (shading) ops.shadeSeconds = elapsed + .32;
       const scale = shading ? 1 / ops.shadeSeconds : .96 / elapsed;
       for (const op of group) {
@@ -375,16 +390,17 @@ window.Sighting = (() => {
     if (staged) {
       steps[6].tip = '过四个切点，按底座两组棱的方向轻带方框。对角线要交在锥心。切去四角，再找另外四个切点。';
       steps[7].tip = '分四段走弧，轻轻擦过八个切点。由锥尖向底圆引切线，背弧保留淡稿。';
-      steps[9].short = '由四个极点补出四个斜切点';
-      steps[9].tip = '连对角线找框心。比较侧切点在框高中的位置，沿半对角线取点，过点平行另一条对角线切角。';
+      steps[9].short = '用四个极点定外框，再找斜切点';
+      steps[9].tip = '先用外框对角线找框心。看右切点偏离框高的一半有多少，再沿半对角线取点。用短切线引导弧度，左右两端与柱身相切。';
+      steps[10].tip = '顶圆和底圆分别定位。离视平线越近，开口越窄。平视时看到一条线，视点低于柱顶时看不到顶面。';
       steps[11].short = '检查相切，只加强可见弧';
       steps[16].title = '辨清遮挡，复勾近边';
       steps[16].tip = '轻提底稿。立柱底圆只压实朝前的弧，背弧藏在柱身后。再沿横柱检查交线，转到背面就提笔。';
     }
     Object.assign(steps.at(-1), {
-      title: '分三大面，叠出五大调子',
-      short: '亮面、灰面、明暗交界线、反光和投影',
-      tip: '先眯眼比较亮、灰、暗三大面。立柱的暗带顺轴延伸，圆锥的暗带向锥尖收拢。再比较反光和投影，找出横柱挡住窗光的位置。'
+      title: '轻铺暗面，交代穿插',
+      short: '少量排线点明转折和接触影',
+      tip: '先看各个面的朝向，再看横柱与锥身怎样互相挡光。暗部留出反光，最后压住底脚，保留结构线。'
     });
     return { ...source, steps, build(params) {
       const original = source.build(params);
@@ -399,12 +415,12 @@ window.Sighting = (() => {
       }
       const strokes = ops.flatMap(gestures);
       // Keep the full ellipses for construction. Lift the underdrawing
-      // during the contour pass, before starting the long tonal study.
+      // during the contour pass, before adding the light finish.
       strokes.cleanup = { fadeAfter: steps.length - 2, fadeDur: .96, fadeTo: .09 };
       for (const stroke of strokes) {
         if (stroke.layer === 'draft' || stroke.layer === 'marks') stroke.cleanup = strokes.cleanup;
       }
-      strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1));
+      strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1, true));
       strokes.paper = source.paper;
       return schedule(strokes, steps);
     }};

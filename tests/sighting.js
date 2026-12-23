@@ -65,6 +65,13 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
         }
       }
       assert.equal(Sighting.measure(extents, 0, .83).angle, 0);
+      // Compare the two column tangents before turning to check its height.
+      const left = Sighting.measure(extents, 4, .23);
+      const right = Sighting.measure(extents, 4, .37);
+      assert.equal(left.angle, 0);
+      assert.equal(right.angle, 0);
+      assert(Math.abs(right.x - left.x - column.w) < 1e-6);
+      assert.equal(Sighting.measure(extents, 4, .82).angle, -90);
       const frame = ops.filter(o => o.step === 0 && o.rehearsal);
       assert.equal(frame.length, 4);
       assert(frame.every(o => o.hoverStart < o.t0 && o.kind === 'search'));
@@ -116,6 +123,14 @@ ModelView.rasterize(ModelView.mesh(scene, ModelView.incidence), scene.cam.projec
       pixels[i] = s === solid && cast > .7 && form - value > .22 ? 1 : 0;
   });
 const drawing = lesson.build(source.defaultCam);
+// Drawing time excludes model observations, which run on a separate clock.
+const structureSeconds = lesson.steps.slice(0, -1).reduce((sum, st, i) => {
+  const marks = drawing.filter(o => o.step === i);
+  const duration = marks.reduce((t, o) => t + .36 + (o.rehearsal ? .85 : 0), 0);
+  return sum + Math.max(duration, drawing.motionSeconds[i], st.seconds || lesson.seconds || 2.65);
+}, 0);
+assert(drawing.shadeSeconds < .5 * structureSeconds, 'Shading should take under a third of drawing time');
+console.log('Structure / shading seconds', Math.round(structureSeconds), Math.round(drawing.shadeSeconds));
 for (const [s, pixels] of shadowMap) {
   assert(pixels.reduce((a, b) => a + b) > 250);
   const note = s === study.cross ? '锥身落在横柱' : '横柱挡住';
