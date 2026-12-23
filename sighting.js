@@ -233,9 +233,10 @@ window.Sighting = (() => {
 
   function graphite(op) {
     if (op.layer === 'shade' || op.type === 'fill') return op;
-    // Commit the pressure at touch-down. A construction line stays light even
-    // when a visible edge is reinforced on top of part of it much later.
+    // Keep temporary contours with the construction marks, even when
+    // the source lesson assigned them to the outline layer.
     const o = { ...op, fadeAfter: null, dash: null };
+    if (op.layer === 'final' && op.fadeAfter != null) o.layer = 'draft';
     if (o.type === 'dot') {
       const dx = 2.7, dy = .9;
       return { ...o, type: 'polyline', width: 1.6, alpha: .41, roughness: .76,
@@ -378,7 +379,7 @@ window.Sighting = (() => {
       steps[9].tip = '连对角线找框心。比较侧切点在框高中的位置，沿半对角线取点，过点平行另一条对角线切角。';
       steps[11].short = '检查相切，只加强可见弧';
       steps[16].title = '辨清遮挡，复勾近边';
-      steps[16].tip = '眼睛沿着横柱走一遍。被遮住的母线停在轻稿，交线转到背面就提笔，只压实前面的转折。';
+      steps[16].tip = '轻提底稿。立柱底圆只压实朝前的弧，背弧藏在柱身后。再沿横柱检查交线，转到背面就提笔。';
     }
     Object.assign(steps.at(-1), {
       title: '分三大面，叠出五大调子',
@@ -397,6 +398,12 @@ window.Sighting = (() => {
         ops.push(graphite(op));
       }
       const strokes = ops.flatMap(gestures);
+      // Keep the full ellipses for construction. Lift the underdrawing
+      // during the contour pass, before starting the long tonal study.
+      strokes.cleanup = { fadeAfter: steps.length - 2, fadeDur: .96, fadeTo: .09 };
+      for (const stroke of strokes) {
+        if (stroke.layer === 'draft' || stroke.layer === 'marks') stroke.cleanup = strokes.cleanup;
+      }
       strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1));
       strokes.paper = source.paper;
       return schedule(strokes, steps);

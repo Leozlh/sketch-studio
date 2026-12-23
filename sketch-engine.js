@@ -298,6 +298,7 @@
   // Compute alpha fade factor if element declares fadeFromStep / fadeTo
   function computeOpacity(op, stepFloat) {
     const base = op.alpha == null ? 1 : op.alpha;
+    if (op.cleanup) return base * computeOpacity(op.cleanup, stepFloat);
     if (op.fadeAfter != null && stepFloat > op.fadeAfter) {
       const fadeDur = op.fadeDur == null ? 0.55 : op.fadeDur;
       const t = clamp01((stepFloat - op.fadeAfter) / fadeDur);
@@ -621,8 +622,8 @@
     ctx.restore();
   }
 
-  // The classroom sequence is ordered and its finished strokes never fade.
-  // Accumulate only dry marks. Draw the moving tip on a fresh copy each frame.
+  // Cache construction separately. A single alpha change lifts its marks
+  // without replaying the entire drawing or fading reinforced contours.
   const dryFrames = new WeakMap();
   function renderStudy(ctx, ops, time, layers, options) {
     const { width, height } = ctx.canvas;
@@ -634,17 +635,26 @@
       paper.height = height;
       const dry = paper.getContext('2d');
       renderFrame(dry, [], 0, {}, {});
-      cache = { ops, key, paper, dry, index: 0 };
+      const guides = paper.cloneNode().getContext('2d');
+      cache = { ops, key, paper, dry, guides, index: 0 };
       dryFrames.set(ctx, cache);
     }
     cache.time = time;
     while (cache.index < ops.length) {
       const op = ops[cache.index];
       if (op.step + op.t1 > time) break;
-      if (layers?.[op.layer] !== false) renderOpCanvas(cache.dry, op, 1, time, options);
+      if (layers?.[op.layer] !== false) {
+        if (op.cleanup) renderOpCanvas(cache.guides, op, 1, 0, options);
+        else renderOpCanvas(cache.dry, op, 1, time, options);
+      }
       cache.index++;
     }
-    ctx.clearRect(0, 0, width, height);    ctx.drawImage(cache.paper, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(cache.paper, 0, 0);
+    ctx.save();
+    ctx.globalAlpha = computeOpacity(ops.cleanup, time);
+    ctx.drawImage(cache.guides.canvas, 0, 0);
+    ctx.restore();
     const op = ops[cache.index];
     if (!op || layers?.[op.layer] === false || time <= op.step + op.t0) return null;
     const progress = clamp01((time - op.step - op.t0) / (op.t1 - op.t0));

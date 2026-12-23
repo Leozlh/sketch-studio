@@ -19,7 +19,10 @@ window.Hatching = (() => {
       // Keep the cast shadow separate so it can be drawn after modelling
       // the form. Less extra graphite is needed on an already dark plane.
       cast[i] = Math.min(shadow, (form - t) * 2.4);
-      darkness[i] = Math.min(1, Math.max(0, (1 - form) * 1.34));
+      // Separate the narrow side plane from the broad half-tone. Keep the
+      // contact band on the front from triggering the side-only passes.
+      const contrast = solid === solids[0] ? (form < .5 ? 1.41 : 1.22) : 1.34;
+      darkness[i] = Math.min(1, Math.max(0, (1 - form) * contrast));
     });
     const bounds = groups.map(g => PE.screenBounds(g.map(cam.project)));
     // Project two progressively tighter shadows. Do not cross a visible solid.
@@ -117,7 +120,9 @@ window.Hatching = (() => {
     for (const [id, angle] of planes) {
       pass(id, angle + 29, 3.15, .58, .91, '叠画背光面。反光比交界线亮，仍要比受光面的灰调子暗。');
       if (id === 1) {
-        pass(id, -74, 2.75, .79, .9, '加深背光侧面，保留底座正面的灰调。');
+        const side = '沿竖棱一侧交叉排线，压深背光侧面，保留正面的灰调。';
+        pass(id, -82, 2.65, .79, .86, side);
+        pass(id, -116, 3.45, .79, .61, side);
       } else {
         pass(id, angle - 8, 2.25, .72, .97, '顺着形体加深明暗交界线，向两边放轻，留出暗部的反光。');
         pass(id, angle + 14, 2.25, .81, .88, '加深交界线最暗的一带，避免描成一条硬边。');

@@ -88,13 +88,16 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
         last = op.step + op.t1;
         if (op.type === 'polyline') {
           assert(op.fadeAfter == null && op.alpha > 0, op.id);
+          const construction = op.layer === 'marks' || op.layer === 'draft';
+          assert.equal(op.cleanup, construction ? ops.cleanup : undefined);
+          if (construction) assert(op.step + op.t1 <= ops.cleanup.fadeAfter);
           for (const { x, y } of op.points)
             assert(x >= 0 && x <= ops.paper.width && y >= 0 && y <= ops.paper.height, op.id);
         }
       }
       views++;
     }
-console.log('Sighting and persistent strokes passed for', views, 'views');
+console.log('Sighting and selective draft fading passed for', views, 'views');
 
 // A core shadow is darker than reflected light. Both stay in the dark family.
 for (const solid of [study.column, study.upright, study.cross]) {
@@ -124,3 +127,19 @@ for (const [s, pixels] of shadowMap) {
   assert(hits.length > 10, note);
 }
 console.log('Form contrast and both visible cast shadows passed');
+
+
+// At the standard view the lowest and highest points of the standing
+// cylinder's bottom ellipse are well separated from all the other solids.
+const foot = study.ring(study.column).map(scene.cam.project);
+const near = foot.reduce((a, b) => a.y > b.y ? a : b);
+const far = foot.reduce((a, b) => a.y < b.y ? a : b);
+function touches(point, layer) {
+  return drawing.some(op => op.layer === layer &&
+    op.points.some(p => Math.hypot(p.x - point.x, p.y - point.y) < 5));
+}
+assert(touches(far, 'draft') && !touches(far, 'final'));
+assert(touches(near, 'final'));
+const lift = drawing.cleanup;
+assert(lift.fadeDur > .5 && lift.fadeAfter + lift.fadeDur <= lesson.steps.length - 1);
+assert(lift.fadeTo > 0 && lift.fadeTo <= .1);
