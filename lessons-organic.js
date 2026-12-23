@@ -1580,7 +1580,7 @@
       id: 'face',
       seconds: 3.7,
       title: '人脸：Loomis 几何概括',
-      desc: '用经典 3/4 视角展示“大小圆定位 → 十字中轴与三庭 → 下颌楔形 → 五官体块 → 结构收线”的头像起稿逻辑。',
+      desc: '从四分之三侧面观察头像。先用圆找出颅骨和侧面，再沿中轴分出三庭，确定下颌和五官的位置。',
       isPerspective: false,
       layers: [
         { id: 'ref', label: '淡灰轮廓参照', color: '#9aa3aa', defaultOn: true },

@@ -97,6 +97,7 @@
   function rebuildOps() {
     ops = currentLesson.isPerspective ? currentLesson.build(camParams) : currentLesson.build();
     classroom.prepare(currentLesson.id, camParams, ops);
+    StudyDesk.preview(currentLesson, ops, camParams);
     ticks = [0];
     currentLesson.steps.forEach((_, i) => ticks.push(ticks[i] + (ops.shadeSeconds ? durationAt(i) : 1)));
     timeline.max = ops.shadeSeconds ? '100000' : '1000';
@@ -135,6 +136,7 @@
     const n = numSteps();
     const idx = activeStepIndex();
     timeline.value = String(Math.round(sliderPosition(stepFloat)));
+    timeline.style.setProperty('--played', (100 * timeline.value / timeline.max) + '%');
     stepReadout.textContent = `步骤 ${idx + 1} / ${n}`;
 
     const note = ops.notes?.[idx]?.findLast(entry => entry.at <= stepFloat);
@@ -223,6 +225,7 @@
     if (!lesson) return;
     if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
+    StudyDesk.select(id);
     classroom.resetGaze();
     openModel.hidden = !lesson.paper;
     const paper = lesson.paper || { width: SE.WIDTH, height: SE.HEIGHT };
