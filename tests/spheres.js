@@ -32,21 +32,33 @@ for(const model of Object.values(models)){
     return views;
   }
   let prior;
-  for(let step=1;step<=6;step++){
-    const pair=sample(step);
-    assert.equal(pair.length,2);
-    for(let i=0;i<2;i++){
-      assert(pair[i].count>10000);
-      if(prior) assert(!pair[i].data.equals(prior[i].data),'both sides must develop');
-    }
+  const total=model.steps.length;
+  assert(total>6);
+  for(let step=1;step<=total;step++){
+    const frame=sample(step);
+    assert.equal(frame.length,1,'one model on the sheet');
+    const current=frame[0];
+    assert(current.count>10000);
+    if(prior)assert(!current.data.equals(prior.data),'each step changes the model');
     assert.equal(sample(step).length,0,'hold the cached frame');
-    if(step<6){
-      const next=sample(step+.000001);
-      for(let i=0;i<2;i++)assert(next[i].data.equals(pair[i].data),'step boundary jump');
+    if(step<total){
+      const next=sample(step+.000001)[0];
+      assert(next.data.equals(current.data),'step boundary jump '+step);
     }
-    prior=pair;
+    if(step>=7){
+      const mid=sample(step-.5)[0];
+      assert(!mid.data.equals(prior.data) && !mid.data.equals(current.data),'intermediate sculpt');
+      assert(sample(step)[0].data.equals(current.data),'repeatable after rewind');
+    }
+    prior=current;
   }
   assert.equal(sample(1,{part0:false})[0].count,0);
+  const assembly=sample(6)[0];
+  pose.spread=.5;
+  assert(sample(total)[0].data.equals(assembly.data),'undo shaping before disassembly');
+  pose.spread=0;
+  const final=sample(total)[0];
+  assert(final.data.equals(prior.data),'return to the previous sculpt');
   for(const [yaw,pitch] of [[0,0],[Math.PI/2,0],[Math.PI,0],[-.72,1.45],[2,-1.45]]){
     Object.assign(pose,{yaw,pitch,spread:0});
     if(model.id==='face'){
@@ -54,11 +66,19 @@ for(const model of Object.values(models)){
       assert(Math.abs(ball.width-ball.height)<=1);
       assert(Math.abs(ball.count-Math.PI*(ball.width/2)**2)<ball.count*.02);
     }
-    const [full,target]=sample(6);
+    const full=sample(6)[0];
+    const cut=sample(6.81)[0];
+    // Re-tessellation of the cut exterior must not cause a one-frame pulse.
+    const mid=sample(6.905)[0],end=sample(7)[0];
+    for(let i=3;i<cut.data.length;i+=4){
+      if(cut.data[i]===255 && end.data[i]===255){
+        const a=cut.data[i-2],b=end.data[i-2],v=mid.data[i-2];
+        assert(v>=Math.min(a,b) && v<=Math.max(a,b));
+      }
+    }
+    assert(sample(total)[0].count>10000);
     pose.spread=1;
-    const [split,reference]=sample(6);
-    assert(split.count<full.count);
-    assert(target.data.equals(reference.data));
+    assert(sample(total)[0].count<full.count);
   }
-  console.log(model.id,'six paired stages, continuity, framing and separation passed');
+  console.log(model.id,total,'stages, continuity, framing, rewind and separation passed');
 }

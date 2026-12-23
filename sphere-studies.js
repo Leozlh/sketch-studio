@@ -1,5 +1,5 @@
 // Orthographic construction studies. Y up, Z toward the viewer.
-// Each chapter uses the same clock for its primitives and the corresponding surface.
+// One model, first assembled from solids and then carved in world coordinates.
 window.SphereStudies = (() => {
   'use strict';
   const {sin,cos,abs,PI,max,min,sqrt,exp} = Math;
@@ -12,39 +12,50 @@ window.SphereStudies = (() => {
   const colors=palette.map(rgb);
   function study(id,title,desc,chapters) {
     return {id,title,desc,spheres:true,seconds:4.4,build:()=>[],
-      steps:chapters.map(([title,short,tip,result])=>({title,short,tip,result})),
-      layers:chapters.map(([label],i)=>({id:'part'+i,label,color:palette[i],defaultOn:true}))};
+      steps:chapters.map(([title,short,tip],i)=>({title,short,tip,seconds:i<6?2.65:5.4})),
+      layers:chapters.slice(0,6).map(([label],i)=>({id:'part'+i,label,color:palette[i],defaultOn:true}))};
   }
   const models={
-    pepper:study('pepper','青椒 · 从圆柱到果瓣','先搭果身，再用大小球叠出长果瓣。拖动两边的模型，观察同一部位从不同角度看到的轮廓。',[
-      ['圆柱定果身','先看粗细和朝向','用短圆柱确定上半部的宽度。观察顶面圆的朝向，再沿轴线向下找果底。','定出果肩的宽度'],
-      ['接倒圆台','从中段向果底收窄','把倒圆锥截去尖端，接在圆柱下面。收窄下口，保留能承托果瓣的宽底。','向下收窄，磨圆底边'],
-      ['前后叠球','大球定肩，小球收底','沿前后两条中心线各叠三个正球。上球饱满，下球稍小，球心往轴线靠拢。','合并相邻球，保留纵向起伏'],
-      ['补两侧果瓣','左右高低略有差别','在左右两侧各叠一组球。把接缝收成浅沟，让四瓣在顶部隆起，在底部分开。','压低瓣沟，错开果肩'],
-      ['倒圆锥定果萼','尖端向下嵌入果肩','把小圆锥的尖端插进顶部凹处，摊开宽边，沿果肩贴出萼片。','摊开萼片，围住柄根'],
-      ['短圆柱接柄','分段转向，逐渐变细','用几段短圆柱接出弯曲的果柄。顺着中心线消去接头，保留从粗到细的变化。','顺着弯曲的轴线接成果柄']
+    pepper:study('pepper','青椒 · 从圆柱到果瓣','前六步搭出整颗青椒，再削去硬边、融合果瓣、压出纵沟，最后修整果萼和果柄。',[
+      ['圆柱定果身','先看粗细和朝向','用短圆柱确定上半部的宽度。观察顶面圆的朝向，再沿轴线向下找果底。'],
+      ['接倒圆台','从中段向果底收窄','把倒圆锥截去尖端，接在圆柱下面。收窄下口，保留能承托果瓣的宽底。'],
+      ['前后叠球','大球定肩，小球收底','沿前后两条中心线各叠三个正球。上球饱满，下球稍小，球心往轴线靠拢。'],
+      ['补两侧果瓣','左右高低略有差别','在左右两侧各叠一组球。保留球与球的交界，比较两侧肩部的高度。'],
+      ['倒圆锥定果萼','尖端向下嵌入果肩','把小圆锥的尖端插进顶部凹处，宽边朝上，稍后再把它摊开成萼片。'],
+      ['短圆柱接柄','分段转向，逐渐变细','用几段短圆柱接出弯曲的果柄。转动模型检查所有体块是否相接。'],
+      ['切去底角','削平底端，收拢下缘','先统一果身的颜色，方便看清转折。在底面向上切，削去下排球过低的部分，再斜切圆台的底角。'],
+      ['融合叠球','沿纵向抹平横缝','从果肩向下推，把每组三个球之间的横向凹陷填平。留下四个果瓣的大起伏。'],
+      ['刻出瓣沟','向内压出四条浅沟','沿相邻果瓣的交界向下压。让沟底圆转，保持左右果肩有高低差，果底仍分成几瓣。'],
+      ['摊开果萼','把锥口压成五片萼片','保留锥尖插入果肩的位置，拉开锥口的五处边缘，向下贴住果肩。'],
+      ['修顺果柄','接通两段圆柱的轴线','保持柄根不动，沿转折处弯曲两段圆柱，再收细末端。拖动模型检查侧面的弧线。']
     ]),
-    face:study('face','头像 · 从颅球到五官','从颅球和下颌块搭出头部，再把眉眼、鼻、口安放在脸的曲面上。拖动模型可对照正面和侧面。',[
-      ['球体定颅骨','比较头顶与后脑','用正球概括颅骨。两侧略切平，留出太阳穴的位置，后脑仍保持圆润。','削平两侧，保留后脑'],
-      ['长方体接下颌','收窄下颌，向前留出下巴','在球的前下方嵌入长方体。收进两个下角，把正面和侧面柔和地接到颅骨上。','从颧部逐渐收向下巴'],
-      ['圆柱接颈部','耳廓用上下两球定位','颈柱接在头底偏后，给下巴留出空间。耳朵由两颗大小不同的球上下相叠，约在眉弓与鼻底之间。','接出颈部和耳廓'],
-      ['圆锥定鼻部','从鼻根向鼻尖推出','沿面中线放一枚倾斜的小圆锥。鼻根窄，鼻底宽，转到侧面比较鼻尖与下巴的前后关系。','柔化鼻梁，分出鼻翼'],
-      ['球体定眉眼','眼睑包住眼球','两个等大的球嵌进眉弓下方。跟随球面起伏塑出上下眼睑，用闭眼的弧线观察眼皮怎样包住球体。','顺着眼球弧度合上眼睑'],
-      ['横圆柱定口部','嘴角随面部向后转','用一段横放的小圆柱确定口部宽度。将两端收进脸颊，分出上唇、下唇和下巴的转折。','嘴角向后收，柔化唇颏转折']
+    face:study('face','头像 · 从颅球到五官','先搭完整头像，再削颅侧和下颌角，融合头面，最后顺着面部的曲面收进五官。',[
+      ['球体定颅骨','比较头顶与后脑','用正球概括颅骨。先保留完整球面，比较前额与后脑的位置。'],
+      ['长方体接下颌','收窄下颌，向前留出下巴','在球的前下方嵌入长方体。暂时保留两个下角，观察下巴和颅球的前后关系。'],
+      ['圆柱接颈部','耳廓用上下两球定位','颈柱接在头底偏后，给下巴留出空间。耳朵由两颗大小不同的球上下相叠，约在眉弓与鼻底之间。'],
+      ['圆锥定鼻部','从鼻根向鼻尖推出','沿面中线放一枚倾斜的小圆锥。鼻根窄，鼻底宽，转到侧面比较鼻尖与下巴的前后关系。'],
+      ['球体定眉眼','眼睑包住眼球','两个等大的球嵌进眉弓下方。保留部分球面，给后面的眼睑留出体积。'],
+      ['横圆柱定口部','嘴角随面部向后转','用一段横放的小圆柱确定口部宽度。转到侧面，核对鼻尖、嘴唇和下巴的前后关系。'],
+      ['切出侧面','削平颅侧，斜切下颌','统一颅球和颌块的颜色。先切出两侧太阳穴，再从两边斜削方块的下角，留出下巴。'],
+      ['融合头面','从额角过渡到颧骨和下颌','沿球与方块的交界向下抹平硬边。保留颧骨的宽度，让脸颊逐渐收向下巴。'],
+      ['修整耳颈','合并耳廓，放宽颈根','把耳朵上下两球连成耳廓，压出耳窝。顺势放宽颈柱的下端，保留下颌的转折。'],
+      ['塑造鼻梁','收窄鼻根，柔化鼻翼','从鼻根向下收进圆锥，把锥底的硬边揉成鼻头和两侧鼻翼。侧看鼻尖仍是最突出的地方。'],
+      ['包住眼球','压出眼窝，合拢眼睑','逐渐把球体嵌进眼窝，沿球面塑出眉弓与眼睑，保留闭眼时的弧线。'],
+      ['收出口唇','让嘴角顺着脸颊向后转','先收横圆柱两端，再塑出唇线。比较下唇、唇下凹陷与下巴的起伏。']
     ])
   };
 
   const pose={};
   function reset(model){
-    Object.assign(pose,{yaw:model.id==='pepper'?-.38:-.48,pitch:model.id==='pepper'?.355:.055,spread:0});
+    Object.assign(pose,{yaw:model.id==='pepper'?-.53:-.62,pitch:model.id==='pepper'?.355:.055,spread:0});
   }
   // Shared depth buffer. Shade vertices before interpolation so a change of
   // triangle at a pixel cannot switch the material of an entire patch.
-  const N=520, side=N/2;
+  const N=680, side=N/2;
   const buffer=document.createElement('canvas');
   buffer.width=buffer.height=N;
   const pen=buffer.getContext('2d'),pixels=pen.createImageData(N,N);
-  const depth=new Float32Array(N*N);
+  const depth=new Float64Array(N*N);
   const points=new Float64Array(240*170*6);
   let ca,sa,cb,sb,scale;
   function triangle(a,b,c){
@@ -99,30 +110,16 @@ window.SphereStudies = (() => {
   function section(t){
     return [clamp((t-.1)/.8),min(1,t*10,(1-t)*10)];
   }
-  function primitives(id,g,spread,first,last){
-    const offset=1+spread*.63;
-    function part(group,x,y,z,shape,rx,h,rz=rx,top=rx,roll=0,tilt=0,delay=0){
-      if(group<first || group>last)return;
-      const growth=group===0 && g[0] ? (id==='pepper'?1:.5+.5*g[0]) : smooth((g[group]-delay)/(1-delay));
-      if(!growth)return;
-      const ball=shape==='ball',box=shape==='box';
-      const cr=cos(roll),sr=sin(roll),ct=cos(tilt),st=sin(tilt);
-      surface(ball?56:64,ball?32:20,(a,t)=>{
-        let u,v,w;
-        if(ball){
-          const lat=(t-.5)*PI;
-          u=rx*cos(lat)*sin(a);v=rx*sin(lat);w=rx*cos(lat)*cos(a);
-        } else {
-          const [f,cap]=section(t);
-          const r=cap*mix(rx,top,f)/(box?max(abs(sin(a)),abs(cos(a))):1);
-          u=r*sin(a);v=h*(f-.5);w=r*cos(a)*rz/rx;
-        }
-        const q=v*ct-w*st;
-        return [x*offset+growth*(u*cr-q*sr),y*offset+growth*(u*sr+q*cr),z*offset+growth*(w*ct+v*st)];
-      },colors[group]);
+
+  // Build a single list. Both the assembly and the fused skin use these exact
+  // dimensions. Body solids lie on the world axes. Accessories have local axes.
+  function parts(id){
+    const list=[];
+    function part(group,x,y,z,shape,rx,h=0,rz=rx,top=rx,roll=0,tilt=0,delay=0){
+      list.push({group,x,y,z,shape,rx,h,rz,top,roll,tilt,delay});
     }
     if(id==='pepper'){
-      part(0,0,.85-.49*g[0],0,'cylinder',.76,.98*g[0]);
+      part(0,0,.36,0,'cylinder',.76,.98);
       part(1,0,-.625,0,'frustum',.52,.99,.52,.76);
       for(let i=0;i<4;i++){
         const a=i*PI/2,dy=.07*sin(a);
@@ -146,6 +143,55 @@ window.SphereStudies = (() => {
       part(3,0,-.02,.858,'cone',.166,.56,.166,.001,0,-.41);
       part(5,0,-.47,.753,'cylinder',.089,.51,.089,.089,PI/2);
     }
+
+    return list;
+  }
+  const solids={pepper:parts('pepper'),face:parts('face')};
+  const clay=[235,211,184], green=[121,169,77], calyx=[86,130,58], stalk=[100,144,65];
+  const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
+  const isBody=(id,p)=>p.group<(id==='pepper'?4:2);
+
+  // The far intersection of a ray with one of the construction solids.
+  // Keep the furthest exit of the union, never an interior contact surface.
+  function exit(p,ox,oy,oz,dx,dy,dz){
+    const x=ox-p.x,y=oy-p.y,z=oz-p.z;
+    if(p.shape==='ball'){
+      const a=dx*dx+dy*dy+dz*dz,b=x*dx+y*dy+z*dz;
+      const disc=b*b-a*(x*x+y*y+z*z-p.rx*p.rx);
+      return disc>=0 ? (sqrt(disc)-b)/a : 0;
+    }
+    const half=p.h/2;
+    let lo=0,hi=Infinity;
+    if(abs(dy)<1e-9){
+      if(abs(y)>half)return 0;
+    }else{
+      lo=max(0,(-y-Math.sign(dy)*half)/dy);
+      hi=(-y+Math.sign(dy)*half)/dy;
+    }
+    if(hi<=lo)return 0;
+    if(p.shape==='box'){
+      // The chosen head origin lies inside the jaw block.
+      return min(hi,dx?(Math.sign(dx)*p.rx-x)/dx:Infinity,dz?(Math.sign(dz)*p.rz-z)/dz:Infinity);
+    }
+    // Cylinder and frustum share the axis of the pepper. The ray starts
+    // inside the cylinder. Intersect the conical wall and the two caps.
+    const slope=(p.top-p.rx)/p.h;
+    const rate=sqrt(dx*dx+dz*dz)-dy*slope;
+    if(rate>0)hi=min(hi,(p.rx+(y+half)*slope)/rate);
+    return hi>=lo?hi:0;
+  }
+  function cut(id,x,y,z,t){
+    if(t===0)return [x,y,z];
+    if(id==='face'){
+      const temple=.94-.135*smooth(t*1.8);
+      const jaw=1.09-.69*smooth((t-.27)/.73)+.56*(y+.98);
+      const w=min(temple,jaw);
+      return [max(-w,min(x,w)),y,z];
+    }
+    const floor=-1.19+.198*smooth(t*1.7);
+    const r=sqrt(x*x+z*z);
+    const bevel=-1.77+.51*smooth((t-.25)/.75)+.51*r;
+    return [x,max(y,floor,bevel),z];
   }
   // Interpolate the meridian of each solid, then sweep it around the axis.
   function profile(rows,t){
@@ -156,65 +202,61 @@ window.SphereStudies = (() => {
   const fruit=[[0,-.92],[.39,-1.065],[.59,-1.04],[.72,-.87],[.81,-.43],[.915,.17],
     [.945,.49],[.874,.78],[.68,.946],[.46,.957],[.245,.83],[0,.76]];
   const fruitRings=Array.from({length:71},(_,i)=>profile(fruit,i/70));
-  function pepper(g){
-    const [body,base,front,sides,cap,stem]=g;
-    const round=max(front,sides);
-    surface(120,70,(a,t)=>{
-      const [f,end]=section(t),[radius,y]=fruitRings[Math.round(t*70)];
-      const h=mix(.85-.98*body,-1.12,base);
-      const taper=base*.24*max(0,1-2*f);
-      const s=sin(a),c=cos(a);
-      const ridge=(front*c*c+sides*s*s)*(1-.27*(2*c*s)**4);
-      const r=mix((.76-taper)*end,radius,round)*(1+.214*ridge-.132*round*(2*c*s)**6);
-      const seam=(2*c*s)**8*round;
-      const lift=.064*s*sides+.143*ridge*Math.tanh(y*4)-.058*seam*Math.tanh(y*4);
-      return [r*s,mix(mix(h,.85,f),y,round)+lift,r*c,1-.135*seam];
-    },[121,169,77]);
-    if(cap)surface(90,24,(a,t)=>{
-      const lip=sin(t*PI),r=cap*(.135+.395*lip**2*(.73+.27*cos(5*a)))*min(1,t*8,(1-t)*8);
-      return [r*sin(a),.77+cap*(.39*t+.136*lip+.047*cos(5*a)*lip),r*cos(a)];
-    },[86,130,58]);
-    if(stem)surface(48,32,(a,t)=>{
-      const [f,end]=section(t),u=f*stem,r=(.137-.052*u)*end*stem*(1+.056*cos(6*a));
-      return [.235*u*u+r*sin(a),1.052+.47*u-r*sin(a)*u*.65,r*cos(a)];
-    },[100,144,65]);
-  }
-
   // Height, half-width, front and back extents, in head coordinates.
   const head=[[ -1,0,.52,.52],[-.958,.24,.705,.28],[-.84,.435,.785,.025],
     [-.64,.575,.785,-.285],[-.40,.68,.82,-.6],[-.15,.754,.824,-.865],
     [.10,.795,.823,-.99],[.34,.818,.849,-1.042],[.59,.805,.80,-1.02],
     [.845,.735,.66,-.94],[1.076,.577,.442,-.75],[1.242,.348,.206,-.52],[1.31,0,-.14,-.14]];
-  const clay=[235,211,184];
+
   const headRings=Array.from({length:159},(_,i)=>profile(head,i/158));
-  function face(g){
-    const [skull,jaw,neck,nose,eyes,mouth]=g;
-    if(neck){
-      surface(64,30,(a,t)=>{
-        const [f,end]=section(t),r=(.437+.096*(1-f)**4)*end*neck;
-        return [r*sin(a),-.38-1.13*(1-f)*neck,-.11-.21*(1-f)+r*cos(a)];
-      },clay);
-      for(const sign of [-1,1])surface(48,30,(a,t)=>{
-        const angle=(t-.5)*PI,r=.158*cos(angle)*neck;
-        const inset=bell((t-.53)/.17)*max(0,sign*sin(a));
-        return [sign*.772+r*sin(a)*(1-.47*inset),.012+.242*neck*sin(angle),-.075+r*cos(a)-.06*sin(angle),1-.21*inset];
-      },clay);
+
+  // Correspondence stays in world space, independent of camera and playback.
+  // Sample the cut exterior along each modelling direction once. The same
+  // vertices then travel along the surface as the sculpting front passes.
+  const skins={};
+  function skin(id){
+    if(skins[id])return skins[id];
+    const face=id==='face',cols=face?208:160,rows=face?158:70;
+    const core=solids[id].filter(p=>isBody(id,p));
+    const oy=face?.04:0,oz=face?.17:0;
+    const vertices=[];
+    for(let j=0;j<=rows;j++)for(let k=0;k<cols;k++){
+      const a=k*2*PI/cols,s=sin(a),c=cos(a);
+      let x,y,z;
+      if(face){
+        const [h,width,front,back]=headRings[j];
+        x=width*s;y=h;z=mix(back,front,((c>0?c*(1+.21*s*s):c)+1)/2);
+      }else{
+        const [radius,h]=fruitRings[j];
+        const r=radius*(1+.125*(1-(2*c*s)**4));
+        x=r*s;y=h;z=r*c;
+      }
+      let distance=0;
+      for(const p of core)distance=max(distance,exit(p,0,oy,oz,x,y-oy,z-oz));
+      const start=cut(id,x*distance,oy+(y-oy)*distance,oz+(z-oz)*distance,1);
+      vertices.push({start,x,y,z,s,c});
     }
-    surface(208,158,(a,t)=>{
-      const lat=(t-.5)*PI,s=sin(a),c=cos(a);
-      const [height,width,front,back]=headRings[Math.round(t*158)];
-      const r=.94*cos(lat),cut=.94-.102*skull;
-      // The jaw passes through a squared-off block before rounding.
-      const corner=sin(PI*jaw)*smooth((.36-height)/.58);
-      const edge=1/max(abs(c),abs(s));
-      const x=mix(max(-cut,min(cut,r*s)),width*s,jaw)*(1+.47*corner*(edge-1));
-      const y=mix(.38+.94*sin(lat),height,jaw);
-      const flat=(c>0?c*(1+.21*s*s):c)*(1+.38*corner*(edge-1));
-      let z=mix(r*c-.13,mix(back,front,(flat+1)/2),jaw),tone=1;
-      if(c>0){
+    return skins[id]={cols,rows,vertices};
+  }
+
+  function sculpt(id,time){
+    const {cols,rows,vertices}=skin(id);
+    const grooves=smooth(time-8),nose=smooth(time-9),eyes=smooth(time-10),mouth=smooth(time-11);
+    let index=0;
+    surface(cols,rows,(a,t)=>{
+      const {start,x,y,z,s,c}=vertices[index++];
+      const join=smooth((time-7-.48*(1-t))/.49);
+      let X=x,Y=y,Z=z,tone=1;
+      if(id==='pepper'){
+        const seam=(2*c*s)**6;
+        const r=fruitRings[Math.round(t*rows)][0]*(1+.214*(1-.27*(2*c*s)**4)-.132*seam);
+        X=mix(x,r*s,grooves);Z=mix(z,r*c,grooves);
+        Y+=.064*s+(.09+.053*grooves-.10*grooves*seam)*Math.tanh(y*4);
+        tone-=grooves*.135*seam;
+      }else if(c>0){
         const u=abs(x),eye=(u-.326)/.195;
         const weight=smooth(c*3);
-        let relief=jaw*(.065*bell((u-.435)/.24)*bell((y+.131)/.198)-.044*bell((y+.47)/.21)*bell((u-.526)/.174));
+        let relief=(.065*bell((u-.435)/.24)*bell((y+.131)/.198)-.044*bell((y+.47)/.21)*bell((u-.526)/.174));
         // Bridge, tip, wings. Taper both width and projection toward the brow.
         const w=.103+.046*smooth((.19-y)/.45);
         relief+=nose*(.192*bell(x/w)*bell((y+.074)/.31)+.112*bell(x/.133)*bell((y+.185)/.108)
@@ -230,75 +272,136 @@ window.SphereStudies = (() => {
         relief+=lips*(.058*bell((y-line-.032)/.029)+.065*bell((y-line+.048)/.044)
           -.027*bell((y+.615)/.045)+.034*bell((y+.785)/.097));
         tone-=lips*(.43*bell((y-line)/.014)+.116*bell((y-line-.03)/.041));
-        z+=weight*relief;
+        Z+=weight*relief;
         tone=mix(1,tone,weight);
       }
-      return [x,y,z,tone];
-    },clay);
+      return [mix(start[0],X,join),mix(start[1],Y,join),mix(start[2],Z,join),tone];
+    },id==='pepper'?green:clay);
   }
 
-  // Cache both colour and depth of completed layers. New primitives
-  // still pass the same depth test, even when they grow behind old ones.
-  const baseDepth=new Float32Array(N*N),basePixels=new Uint8ClampedArray(N*N*4);
-  let baseKey='';
-  function view(ctx,model,g,yaw,pitch,spread,target,x,y,size){
-    ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
-    scale=144/(1+.54*spread);
-    pixels.data.fill(0);depth.fill(-Infinity);
-    if(target){
-      if(model.id==='pepper')pepper(g);else face(g);
-    }else if(size===144){
-      primitives(model.id,g,spread,0,5);
-    }else{
-      const active=g.findIndex(value=>value>0 && value<1);
-      const end=active<0?6:active;
-      const key=[model.id,yaw,pitch,spread,end,...g.slice(0,end)].join(',');
-      if(key!==baseKey){
-        primitives(model.id,g,spread,0,end-1);
-        baseDepth.set(depth);basePixels.set(pixels.data);baseKey=key;
-      }else{
-        depth.set(baseDepth);pixels.data.set(basePixels);
+  // Bend the two stem segments about one shared centreline. The cone and
+  // cylinders retain their cap rings; the facial solids recede into the relief.
+  function shapePart(p,id,a,t,x,y,z,f,cap,q){
+    const s=sin(a),c=cos(a);
+    if(id==='pepper'){
+      if(p.group===4){
+        const lip=sin(t*PI),r=(.135+.395*lip**2*(.73+.27*cos(5*a)))*cap;
+        return [mix(x,r*s,q),mix(y,.77+.39*t+.136*lip+.047*cos(5*a)*lip,q),mix(z,r*c,q)];
       }
-      if(active>=0)primitives(model.id,g,spread,active,active);
+      const u=p.roll?.5+.5*f:.5*f;
+      const r=(.137-.052*u)*cap*(1+.056*cos(6*a));
+      return [mix(x,.235*u*u+r*s,q),mix(y,1.052+.47*u-r*s*u*.65,q),mix(z,r*c,q)];
     }
+    if(p.group===2){
+      if(p.shape==='cylinder'){
+        const r=(.437+.096*(1-f)**4)*cap;
+        return [mix(x,r*s,q),mix(y,-1.51+1.13*f,q),mix(z,-.32+.21*f+r*c,q)];
+      }
+      const sign=Math.sign(p.x),v=p.y>0?.5+t*.5:t*.5;
+      const angle=(v-.5)*PI,r=.158*cos(angle);
+      const inset=bell((v-.53)/.17)*max(0,sign*s);
+      return [mix(x,sign*.772+r*s*(1-.47*inset),q),mix(y,.012+.242*sin(angle),q),
+        mix(z,-.075+r*c-.06*sin(angle),q),1-.21*inset*q];
+    }
+    if(p.group===3)return [x*(1-.17*q),y,z-q*(.21+.21*f)];
+    if(p.group===4)return [x,y,z-.276*q];
+    return [x,y,z-q*(.14+.25*(x/.26)**2)];
+  }
+  function renderPart(id,p,amount,spread,time){
+    const {group,shape,rx,h,rz,top,roll,tilt,delay}=p;
+    const growth=group===0 ? amount : smooth((amount-delay)/(1-delay));
+    if(!growth)return;
+    const core=isBody(id,p),ball=shape==='ball';
+    const cr=cos(roll),sr=sin(roll),ct=cos(tilt),st=sin(tilt);
+    const offset=1+spread*.63;
+    const start=core?6:id==='pepper'?group+5:group+6;
+    const q=smooth((time-start-.13)/.87);
+    const material=id==='face'?clay:core?green:group===4?calyx:stalk;
+    const color=blend(colors[group],material,smooth((time-start)*2.4));
+    surface(ball?56:64,ball?32:30,(a,t)=>{
+      const [f,cap]=section(t);
+      const lat=(t-.5)*PI;
+      const r=ball?rx*cos(lat):cap*mix(rx,top,f)/(shape==='box'?max(abs(sin(a)),abs(cos(a))):1);
+      const u=r*sin(a),v=ball?rx*sin(lat):h*(f-.5),w=r*cos(a)*rz/rx;
+      const b=v*ct-w*st;
+      const x=p.x*offset+growth*(u*cr-b*sr),y=p.y*offset+growth*(u*sr+b*cr),z=p.z*offset+growth*(w*ct+v*st);
+      if(core)return cut(id,x,y,z,clamp((time-6)/.81));
+      return q?shapePart(p,id,a,t,x,y,z,f,cap,q):[x,y,z];
+    },color);
+  }
+
+  function raster(id,time,layers,spread){
+    pixels.data.fill(0);depth.fill(-Infinity);
+    if(time>=7)sculpt(id,time);
+    for(const p of solids[id]){
+      if(layers['part'+p.group]===false || (time>=7 && isBody(id,p)))continue;
+      const amount=p.group===0 ? .76+.24*smooth(time) : clamp((time-p.group)/.87);
+      if(amount)renderPart(id,p,amount,spread,time);
+    }
+  }
+
+  // At the end of the cut the model is stationary. Resampling the same
+  // surface on a joined grid changes edge coverage and interpolated normals.
+  // Resolve those small differences over the hold before moving any vertices.
+  let hold;
+  function resample(id,yaw,pitch,time){
+    const data=pixels.data;
+    if(!hold || hold.id!==id || hold.yaw!==yaw || hold.pitch!==pitch){
+      raster(id,6.81,{},0);
+      const cutPixels=data.slice();
+      raster(id,7,{},0);
+      hold={id,yaw,pitch,cutPixels,joined:data.slice()};
+    }
+    const w=smooth((time-6.81)/.19);
+    const {cutPixels:a,joined:b}=hold;
+    for(let i=0;i<data.length;i+=4){
+      const opacity=mix(a[i+3],b[i+3],w);
+      data[i+3]=opacity;
+      if(!opacity)continue;
+      const amount=b[i+3]*w/opacity;
+      for(let k=i;k<i+3;k++)data[k]=mix(a[k],b[k],amount);
+    }
+  }
+  function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size){
+    ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
+    scale=193/(1+.56*spread);
+    if(time>6.81 && time<7)resample(model.id,yaw,pitch,time);
+    else raster(model.id,time,layers,spread);
     pen.putImageData(pixels,0,0);
     ctx.drawImage(buffer,x-size/2,y-size/2,size,size);
   }
-  function progress(time,delay){
-    return Array.from({length:6},(_,i)=>i===0?.64+.36*smooth((time-delay)/.68):smooth((time-i-delay)/.68));
-  }
-  // Compose on a separate canvas so the visible page receives a whole
-  // pair together. Reuse held frames while the timeline is still running.
   const sheet=document.createElement('canvas');
   sheet.width=1120;sheet.height=700;
+  const ctx=sheet.getContext('2d');
   let previous='';
   function draw(output,model,time,layers){
-    const step=max(0,Math.ceil(time)-1);
-    const current=model.steps[step];
-    const left=progress(time,0).map((p,i)=>layers['part'+i]===false?0:p);
-    const right=progress(time,.24);
-    const key=[model.id,step,pose.yaw,pose.pitch,pose.spread,...left,...right].join(',');
-    if(previous===key){
-      output.drawImage(sheet,0,0);
-      return;
+    const step=max(0,Math.ceil(time)-1),current=model.steps[step];
+    const hidden=model.layers.some(l=>layers[l.id]===false);
+    // Looking inside a fused form first undoes the shaping, then separates
+    // the actual components. Returning the slider restores the same instant.
+    const inspection=time>6 && (hidden || pose.spread>0);
+    const stamp=hidden?min(6,time):mix(time,min(6,time),smooth(pose.spread*2));
+    const spread=time>6&&!hidden?max(0,pose.spread*2-1):pose.spread;
+    const key=[model.id,time,pose.yaw,pose.pitch,pose.spread,...model.layers.map(l=>layers[l.id]!==false)].join(',');
+    if(key!==previous){
+      SketchEngine.renderFrame(ctx,[],0,{},{});
+      ctx.save();
+      ctx.textAlign='center';
+      ctx.fillStyle=model.id==='pepper'?'#285f4c':'#455d81';
+      ctx.font='600 21px "PingFang SC", sans-serif';
+      const phase=inspection?'查看基本体':step<6?'组合':step===6?'切削':step===7?'融合':'塑形';
+      ctx.fillText(inspection?phase:phase+'   /   '+current.title,560,63);
+      view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,340,620);
+      ctx.font='500 19px "PingFang SC", sans-serif';
+      ctx.fillStyle='#42504d';
+      ctx.fillText(inspection?'合拢并打开全部图层，回到当前塑形进度':current.short,560,649);
+      ctx.restore();
+      previous=key;
     }
-    const ctx=sheet.getContext('2d');
-    SketchEngine.renderFrame(ctx,[],0,{},{});
-    ctx.save();
-    ctx.fillStyle='#c5cec9';ctx.fillRect(559,85,1,515);
-    ctx.font='600 22px "PingFang SC", sans-serif';ctx.textAlign='center';
-    ctx.fillStyle='#30443f';
-    ctx.fillText('基本形体',286,72);ctx.fillText('逐步塑形',834,72);
-    view(ctx,model,left,pose.yaw,pose.pitch,pose.spread,false,286,337,500);
-    view(ctx,model,right,pose.yaw,pose.pitch,0,true,834,337,500);
-    ctx.font='500 18px "PingFang SC", sans-serif';ctx.fillStyle='#42504d';
-    ctx.fillText(current.title,286,629);ctx.fillText(current.result,834,629);
-    ctx.restore();
     output.drawImage(sheet,0,0);
-    previous=key;
   }
   function thumb(ctx,model,i){
-    view(ctx,model,progress(i+1,0),-.48,.18,0,false,72,72,144);
+    view(ctx,model,i+1,{},-.55,model.id==='pepper'?.34:.08,0,72,72,144);
   }
   return {models,pose,reset,draw,thumb};
 })();

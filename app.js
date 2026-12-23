@@ -210,6 +210,7 @@
       cb.type = 'checkbox';
       cb.checked = visibleLayers[layer.id] !== false;
       cb.addEventListener('change', () => {
+        if (currentLesson.spheres) pause(false);
         visibleLayers[layer.id] = cb.checked;
         drawCurrentFrame();
       });
@@ -323,7 +324,20 @@
     rafId = requestAnimationFrame(loop);
   }
 
+  // A hidden component or an exploded view is a paused inspection.
+  // Restore the intact form before advancing the sculpting clock.
+  function resumeSculpture() {
+    if (!currentLesson.spheres) return;
+    studio.pose.spread = 0;
+    split.value = '0';
+    layerList.querySelectorAll('input').forEach((input, i) => {
+      input.checked = true;
+      visibleLayers[currentLesson.layers[i].id] = true;
+    });
+  }
+
   function play() {
+    resumeSculpture();
     if (stepFloat >= numSteps()) {
       classroom.resetGaze();
       stepFloat = 0;
@@ -351,6 +365,7 @@
   }
 
   function seek(value) {
+    resumeSculpture();
     classroom.resetGaze(value);
     stopAt = Infinity;
     pause(false);
