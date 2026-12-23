@@ -1,256 +1,304 @@
-// Both views use the same centres and scalar radii in world space.
-// +Y is up, +Z faces the observer at zero yaw.
+// Orthographic construction studies. Y up, Z toward the viewer.
+// Each chapter uses the same clock for its primitives and the corresponding surface.
 window.SphereStudies = (() => {
   'use strict';
-  const palette = ['#80abc9','#65b8af','#e1aa6c','#c98f93','#a19acf','#89ad73'];
-  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
-  const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
-  const models = {};
-  function model(id, title, desc, groups) {
-    const balls = [];
-    const layers = groups.map(([label, short, tip, spheres], i) => {
-      for (const [x,y,z,r] of spheres) balls.push({x,y,z,r,group:i});
-      return { id:'part'+i, label, color:palette[i], defaultOn:true };
-    });
-    models[id] = {id, title, desc, layers, spheres:true, balls, seconds:5.8,
-      steps:groups.map(([title,short,tip])=>({title,short,tip})), build:()=>[]};
+  const {sin,cos,abs,PI,max,min,sqrt,exp} = Math;
+  const clamp = x=>max(0,min(1,x));
+  const smooth = x=>clamp(x)**2*(3-2*clamp(x));
+  const mix = (a,b,t)=>a+(b-a)*t;
+  const bell = a=>exp(-a*a);
+  const palette=['#80abc9','#65b8af','#e1aa6c','#c98f93','#a19acf','#89ad73'];
+  const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const colors=palette.map(rgb);
+  function study(id,title,desc,chapters) {
+    return {id,title,desc,spheres:true,seconds:4.4,build:()=>[],
+      steps:chapters.map(([title,short,tip,result])=>({title,short,tip,result})),
+      layers:chapters.map(([label],i)=>({id:'part'+i,label,color:palette[i],defaultOn:true}))};
   }
-  function lobe(x,z,r,dy) {
-    return [[x, .47+dy, z, r], [x*.98, -.04+dy, z*.98, r*.96],
-      [x*.9, -.49+dy, z*.93, r*.82], [x*.83, -.86+dy, z*.88, r*.67]];
-  }
-  model('pepper','青椒 · 从圆球到果瓣','看清每个果瓣的肩部、腹部和底端。拖动模型，观察正球怎样沿深度方向互相遮挡。',[
-    ['定位前瓣','一个大球定肩部','用一个正球定前瓣最饱满的位置。转动它，从任何方向看，单个球的轮廓都是圆。',[[0,.5,.55,.61]]],
-    ['接出长果瓣','球心下移，半径递减','在大球下方叠入三个正球。球心略向里收，底端自然变窄。试试拆开，看清各球的大小。',lobe(0,.55,.61,.03).slice(1)],
-    ['添加左瓣','往侧后方错开一组球','左瓣的球心向左后方移动，肩部稍高。观察两组球相交时，外缘在哪里交接。',lobe(-.62,.03,.56,.075)],
-    ['添加右瓣','比较两侧的高低与宽窄','右瓣略低，底端向内收。转到正面，比较左右轮廓，避免把两侧画成镜像。',lobe(.61,.02,.59,-.04)],
-    ['补足背面','转到背面检查厚度','在背后补进一组球。从正面看它被遮住，转到侧面就能看出它给果实增加的厚度。',lobe(.02,-.52,.57,.01)],
-    ['接上果柄','用一串小球带出弯曲','让小球沿弯曲的中心线重叠。合形时弱化相邻球的接缝，保留果瓣之间的凹沟。',[[0,.85,0,.29],[-.03,1.02,0,.19],[0,1.15,0,.151],[.055,1.26,-.02,.14],[.14,1.35,-.04,.13],[.245,1.42,-.07,.12]]]
-  ]);
-  const pair = rows => rows.flatMap(([x,y,z,r])=>[[-x,y,z,r],[x,y,z,r]]);
-  model('face','头像 · 球体与转折','从颅骨大球开始，用不同半径的正球定位面部体块。右侧把这些球接成头像，切出侧面和眼窝。',[
-    ['定颅骨','先看头顶和后脑的体积','先把颅骨看成正球。右侧头像的太阳穴向内切，留下侧面。转到侧面检查后脑的厚度。',[[0,.425,-.17,.94]]],
-    ['接下颌与下巴','从耳下向前下方收','一对球定下颌角，中间的小球定下巴。侧看下巴在面部前方，后脑在颈部上方。',[...pair([[.41,-.36,.13,.35],[.25,-.61,.41,.33]]),[0,-.77,.62,.286]]],
-    ['建立脸部宽度','颧骨向两侧，口部向前','左右两球表示颧骨下方的体积，中央球托住口部。球心有前后之分，转动时近侧会遮住远侧。',[...pair([[.395,-.015,.446,.43]]),[0,-.385,.58,.387]]],
-    ['找眉弓和眼球','眼球藏在眉弓下','成对的小球定位眼睛。右侧在眉弓下切出眼窝，只露出眼球朝前的一小部分。',pair([[.34,.35,.621,.273],[.34,.11,.723,.176]])],
-    ['推出鼻部和嘴唇','沿面中线比较突出程度','从鼻根到鼻尖逐渐向前移球心，鼻翼分在两侧。转到侧面，比较鼻尖、嘴唇和下巴。',[[0,.20,.795,.149],[0,.085,.89,.142],[0,-.052,.985,.14],[0,-.157,1.072,.143],...pair([[.133,-.197,.961,.095],[.07,-.418,.922,.080],[.169,-.445,.86,.065]]),[0,-.531,.923,.097]]],
-    ['补耳与颈部','从侧面复核头颈衔接','耳朵用上大下小的球组合。颈部由球向后下方延伸，注意颈根在下巴之后。', [...pair([[.825,.067,-.09,.163],[.82,-.104,-.067,.135],[.80,-.217,-.052,.10]]),[0,-.59,-.208,.54],[0,-.94,-.28,.538],[0,-1.29,-.36,.554]]]
-  ]);
+  const models={
+    pepper:study('pepper','青椒 · 从圆柱到果瓣','先搭果身，再用大小球叠出长果瓣。拖动两边的模型，观察同一部位从不同角度看到的轮廓。',[
+      ['圆柱定果身','先看粗细和朝向','用短圆柱确定上半部的宽度。观察顶面圆的朝向，再沿轴线向下找果底。','定出果肩的宽度'],
+      ['接倒圆台','从中段向果底收窄','把倒圆锥截去尖端，接在圆柱下面。收窄下口，保留能承托果瓣的宽底。','向下收窄，磨圆底边'],
+      ['前后叠球','大球定肩，小球收底','沿前后两条中心线各叠三个正球。上球饱满，下球稍小，球心往轴线靠拢。','合并相邻球，保留纵向起伏'],
+      ['补两侧果瓣','左右高低略有差别','在左右两侧各叠一组球。把接缝收成浅沟，让四瓣在顶部隆起，在底部分开。','压低瓣沟，错开果肩'],
+      ['倒圆锥定果萼','尖端向下嵌入果肩','把小圆锥的尖端插进顶部凹处，摊开宽边，沿果肩贴出萼片。','摊开萼片，围住柄根'],
+      ['短圆柱接柄','分段转向，逐渐变细','用几段短圆柱接出弯曲的果柄。顺着中心线消去接头，保留从粗到细的变化。','顺着弯曲的轴线接成果柄']
+    ]),
+    face:study('face','头像 · 从颅球到五官','从颅球和下颌块搭出头部，再把眉眼、鼻、口安放在脸的曲面上。拖动模型可对照正面和侧面。',[
+      ['球体定颅骨','比较头顶与后脑','用正球概括颅骨。两侧略切平，留出太阳穴的位置，后脑仍保持圆润。','削平两侧，保留后脑'],
+      ['长方体接下颌','收窄下颌，向前留出下巴','在球的前下方嵌入长方体。收进两个下角，把正面和侧面柔和地接到颅骨上。','从颧部逐渐收向下巴'],
+      ['圆柱接颈部','耳廓用上下两球定位','颈柱接在头底偏后，给下巴留出空间。耳朵由两颗大小不同的球上下相叠，约在眉弓与鼻底之间。','接出颈部和耳廓'],
+      ['圆锥定鼻部','从鼻根向鼻尖推出','沿面中线放一枚倾斜的小圆锥。鼻根窄，鼻底宽，转到侧面比较鼻尖与下巴的前后关系。','柔化鼻梁，分出鼻翼'],
+      ['球体定眉眼','眼睑包住眼球','两个等大的球嵌进眉弓下方。跟随球面起伏塑出上下眼睑，用闭眼的弧线观察眼皮怎样包住球体。','顺着眼球弧度合上眼睑'],
+      ['横圆柱定口部','嘴角随面部向后转','用一段横放的小圆柱确定口部宽度。将两端收进脸颊，分出上唇、下唇和下巴的转折。','嘴角向后收，柔化唇颏转折']
+    ])
+  };
 
-  // Polynomial smooth union of signed distances, in model units.
-  function join(a,b,k) {
-    const h = Math.max(0,k-Math.abs(a-b));
-    return Math.min(a,b) - h*h/(4*k);
+  const pose={};
+  function reset(model){
+    Object.assign(pose,{yaw:model.id==='pepper'?-.38:-.48,pitch:model.id==='pepper'?.355:.055,spread:0});
   }
-  // Surface nets: one vertex in each sign-changing cell, connected around
-  // crossing edges. Build the teaching target once, independent of the camera.
-  function sculpt(model) {
-    const head = model.id === 'face';
-    const n=head?132:112, nn=n*n, size=n*nn, unit=3.84/(n-1), c=(n-1)/2;
-    const field = new Float32Array(size).fill(1);
-    for (const {x,y,z,r,group} of model.balls) {
-      const k = head ? [.01,.21,.23,.18,.108,.14][group] : group===5 ? .074 : .185;
-      const range = (r+k+.08)/unit;
-      const bounds = p=>[Math.max(0,Math.floor(c+p/unit-range)),Math.min(n-1,Math.ceil(c+p/unit+range))];
-      const [x0,x1]=bounds(x),[y0,y1]=bounds(y),[z0,z1]=bounds(z);
-      for(let iz=z0;iz<=z1;iz++) for(let iy=y0;iy<=y1;iy++){
-        const yz=((iz-c)*unit-z)**2+((iy-c)*unit-y)**2;
-        for(let ix=x0,i=iz*nn+iy*n+x0;ix<=x1;ix++,i++){
-          let d=Math.sqrt(((ix-c)*unit-x)**2+yz)-r;
-          // Plane cuts are local to the cranium and jaw, before adding ears and neck.
-          if(head && group===0) d=Math.max(d,Math.abs(ix-c)*unit-.80);
-          if(head && group===1) d=Math.max(d,Math.abs(ix-c)*unit-.74-((iy-c)*unit+.36)*.60);
-          field[i]=join(field[i],d,k);
-        }
-      }
-    }
-    if(head) for(let i=0;i<size;i++){
-      const x=Math.abs(i%n-c)*unit,y=(Math.floor(i/n)%n-c)*unit,z=(Math.floor(i/nn)-c)*unit;
-      let d=field[i];
-      if(d>.14) continue;
-      d=Math.max(d,-1.425-y);
-      if(x>.8) d=Math.max(d,.124-Math.hypot(x-1.04,y-.04,z+.08));
-      if(z>.4 && y>-.3 && y<.52) {
-        const dx=x-.34,dy=y-.11;
-        const socket=Math.hypot(dx,dy,z-1.195)-.34;
-        d=-join(-d,socket,.045);
-        const opening=Math.max(Math.hypot(dx,dy+.23)-.295, Math.hypot(dx,dy-.25)-.295,.78-z);
-        d=Math.min(Math.max(d,-opening),Math.hypot(dx,dy,z-.723)-.176);
-      }
-      if(z>.73 && y<-.25) d=Math.max(d,Math.min(.015-Math.abs(y+.46+.17*x*x),z-.942+x*.27,.245-x));
-      field[i]=d;
-    }
-    const axes=[1,n,nn], offsets=[0,1,n,n+1,nn,nn+1,nn+n,nn+n+1];
-    const ids=new Int32Array(size), vertices=[], indices=[];
-    for(let z=1;z<n-2;z++) for(let y=1;y<n-2;y++) for(let x=1,i=z*nn+y*n+1;x<n-2;x++,i++){
-      if(Math.abs(field[i])>unit*2.3) continue;
-      let count=0, sx=0,sy=0,sz=0;
-      for(let m=0;m<8;m++) for(let axis=0;axis<3;axis++){
-        if(m&(1<<axis))continue;
-        const j=i+offsets[m],a=field[j],b=field[j+axes[axis]];
-        if((a<0)===(b<0))continue;
-        const u=a/(a-b);
-        sx+=(m&1)+(axis===0?u:0);
-        sy+=((m>>1)&1)+(axis===1?u:0);
-        sz+=(m>>2)+(axis===2?u:0);
-        count++;
-      }
-      if(!count) continue;
-      let nx=0,ny=0,nz=0;
-      for(const off of offsets){
-        const j=i+off;
-        nx+=field[j+1]-field[j-1];ny+=field[j+n]-field[j-n];nz+=field[j+nn]-field[j-nn];
-      }
-      const len=Math.hypot(nx,ny,nz)||1;
-      const v=vertices.length/6;
-      vertices.push((x-c+sx/count)*unit,(y-c+sy/count)*unit,(z-c+sz/count)*unit,nx/len,ny/len,nz/len);
-      ids[i]=v;
-      for(let axis=0;axis<3;axis++){
-        if((field[i]<0)===(field[i+axes[axis]]<0)) continue;
-        const a=axes[(axis+1)%3],b=axes[(axis+2)%3];
-        indices.push(v,ids[i-a],ids[i-a-b],v,ids[i-a-b],ids[i-b]);
-      }
-    }
-    // Soft accents follow the mesh as it turns.
-    const tone=new Float32Array(vertices.length/6).fill(1);
-    if(head) for(let i=0;i<vertices.length;i+=6){
-      const x=Math.abs(vertices[i]),y=vertices[i+1],z=vertices[i+2];
-      if(z<.64) continue;
-      const u=(x-.34)/.19;
-      if(Math.abs(u)<1){
-        const lid=.11+.07*(1-u*u);
-        tone[i/6]-=.53*Math.exp(-((y-lid)**2)/.00048);
-        tone[i/6]-=.22*Math.exp(-((y-.304+.05*u*u)**2)/.0018);
-      }
-      if(x<.25) tone[i/6]-=.48*Math.exp(-((y+.46+.17*x*x)**2)/.0005);
-    }
-    return {vertices:new Float32Array(vertices),indices:new Uint32Array(indices),
-      projected:new Float32Array(vertices.length),tone};
-  }
-
-  const colors=palette.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
-  const targets = new Map();
-  const N=520, center=N/2;
+  // Shared depth buffer. Shade vertices before interpolation so a change of
+  // triangle at a pixel cannot switch the material of an entire patch.
+  const N=520, side=N/2;
   const buffer=document.createElement('canvas');
   buffer.width=buffer.height=N;
-  const pen=buffer.getContext('2d'), pixels=pen.createImageData(N,N);
+  const pen=buffer.getContext('2d'),pixels=pen.createImageData(N,N);
   const depth=new Float32Array(N*N);
-  const light=(x,y,z)=>.53+.50*Math.max(0,-.51*x+.76*y+.39*z)+.09*Math.max(0,x-y)+.08*(1-Math.abs(z))**3;
-  function paint(i,rgb,value) {
-    const data=pixels.data,p=i*4;
-    data[p]=rgb[0]*value;data[p+1]=rgb[1]*value;data[p+2]=rgb[2]*value;data[p+3]=255;
-  }
-  function rotation(yaw,pitch){
-    const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
-    return (x,y,z)=>[a*x+b*z,c*y-d*(a*z-b*x),d*y+c*(a*z-b*x)];
-  }
-  function sphere(x,y,z,r,color) {
-    for(let v=Math.max(0,Math.ceil(y-r));v<=Math.min(N-1,y+r);v++){
-      const dy=y-v, q=r*r-dy*dy, span=Math.sqrt(q);
-      for(let u=Math.max(0,Math.ceil(x-span));u<=Math.min(N-1,x+span);u++){
-        const dx=u-x, dz=Math.sqrt(Math.max(0,q-dx*dx)), i=v*N+u;
-        if(z+dz<=depth[i]) continue;
-        depth[i]=z+dz;
-        paint(i,color,light(dx/r,dy/r,dz/r));
-      }
-    }
-  }
-  function raster(model,rotate,scale) {
-    if(!targets.has(model.id)) targets.set(model.id,sculpt(model));
-    const {vertices:v,indices:tri,projected,tone}=targets.get(model.id);
-    for(let i=0;i<v.length;i+=6){
-      const [x,y,z]=rotate(v[i],v[i+1],v[i+2]);
-      const normal=rotate(v[i+3],v[i+4],v[i+5]);
-      projected[i]=center+x*scale;projected[i+1]=center-y*scale;
-      projected[i+2]=z*scale;
-      projected[i+3]=light(...normal)*tone[i/6];
-      projected[i+4]=v[i+1];
-    }
-    const p=projected,clay=[228,218,202],green=[122,164,83],stem=[99,129,64];
-    for(let j=0;j<tri.length;j+=3){
-      const a=tri[j]*6,b=tri[j+1]*6,c=tri[j+2]*6;
-      const ax=p[a],ay=p[a+1],ux=p[b]-ax,uy=p[b+1]-ay,vx=p[c]-ax,vy=p[c+1]-ay;
-      const det=ux*vy-uy*vx;
-      if(Math.abs(det)<1e-6)continue;
-      const x0=Math.max(0,Math.ceil(ax+Math.min(0,ux,vx))),x1=Math.min(N-1,ax+Math.max(0,ux,vx));
-      const y0=Math.max(0,Math.ceil(ay+Math.min(0,uy,vy))),y1=Math.min(N-1,ay+Math.max(0,uy,vy));
-      const rgb=model.id==='face'?clay:(p[a+4]>1.1?stem:green);
-      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-        const u=((x-ax)*vy-(y-ay)*vx)/det,w=((y-ay)*ux-(x-ax)*uy)/det,t=1-u-w;
-        if(Math.min(t,u,w)<-1e-6)continue;
-        const z=t*p[a+2]+u*p[b+2]+w*p[c+2],i=y*N+x;
-        if(z<=depth[i])continue;
-        depth[i]=z;
-        paint(i,rgb,t*p[a+3]+u*p[b+3]+w*p[c+3]);
-      }
-    }
-  }
-  function finish(ctx,cx,cy,size) {
-    // Ambient contact between overlapping parts, computed from visible depths.
+  const points=new Float64Array(240*170*6);
+  let ca,sa,cb,sb,scale;
+  function triangle(a,b,c){
+    const p=points,ax=p[a],ay=p[a+1],ux=p[b]-ax,uy=p[b+1]-ay,vx=p[c]-ax,vy=p[c+1]-ay;
+    const det=ux*vy-uy*vx;
+    // All patches have outward winding. Only front faces can win depth.
+    if(det>=-1e-7)return;
+    const x0=max(0,Math.ceil(ax+min(0,ux,vx))),x1=min(N-1,Math.floor(ax+max(0,ux,vx)));
+    const y0=max(0,Math.ceil(ay+min(0,uy,vy))),y1=min(N-1,Math.floor(ay+max(0,uy,vy)));
     const data=pixels.data;
-    for(let i=N*12;i<depth.length-N*12;i++){
-      const z=depth[i];
-      if(z===-Infinity)continue;
-      const shade=1-.075*(clamp((depth[i-10]-z-5)/20)+clamp((depth[i+10]-z-5)/20)+
-        clamp((depth[i-N*10]-z-5)/20)+clamp((depth[i+N*10]-z-5)/20));
-      for(let k=i*4;k<i*4+3;k++) data[k]*=shade;
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const u=((x-ax)*vy-(y-ay)*vx)/det,w=((y-ay)*ux-(x-ax)*uy)/det,t=1-u-w;
+      if(min(t,u,w)<-1e-6)continue;
+      const z=t*p[a+2]+u*p[b+2]+w*p[c+2],i=y*N+x;
+      if(z<=depth[i])continue;
+      depth[i]=z;
+      for(let k=0;k<3;k++)data[i*4+k]=t*p[a+3+k]+u*p[b+3+k]+w*p[c+3+k];
+      data[i*4+3]=255;
+    }
+  }
+  // Rings run counterclockwise from +Z toward +X, rows from bottom to top.
+  // Use the same grid throughout a morph, including at the longitudinal seam.
+  function surface(cols,rows,at,color){
+    const p=points,stride=cols*6;
+    for(let j=0,i=0;j<=rows;j++)for(let k=0;k<cols;k++,i+=6){
+      const [x,y,z,tint=1]=at(k*2*PI/cols,j/rows);
+      const d=ca*z-sa*x;
+      p[i]=side+(ca*x+sa*z)*scale;
+      p[i+1]=side-(cb*y-sb*d)*scale;
+      p[i+2]=(sb*y+cb*d)*scale;
+      p[i+3]=tint;
+    }
+    for(let j=0,i=0;j<=rows;j++)for(let k=0;k<cols;k++,i+=6){
+      // Borrow the adjacent tangent at a collapsed pole.
+      const ring=i+(j===0?stride:j===rows?-stride:0);
+      const a=k?ring-6:ring+stride-6,b=k===cols-1?ring-stride+6:ring+6;
+      const c=j?i-stride:i,d=j<rows?i+stride:i;
+      const ux=p[b]-p[a],uy=p[a+1]-p[b+1],uz=p[b+2]-p[a+2];
+      const vx=p[d]-p[c],vy=p[c+1]-p[d+1],vz=p[d+2]-p[c+2];
+      const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+      const len=sqrt(x*x+y*y+z*z)||1;
+      const light=p[i+3]*(.59+.46*max(0,(-.48*x+.68*y+.55*z)/len)+.06*max(0,-y/len));
+      for(let n=0;n<3;n++)p[i+3+n]=color[n]*light;
+    }
+    for(let j=0,i=0;j<rows;j++)for(let k=0;k<cols;k++,i+=6){
+      const b=k===cols-1?i-stride+6:i+6;
+      triangle(i,b,i+stride);
+      triangle(b,b+stride,i+stride);
+    }
+  }
+  // Closed circular sections with independent cap rings.
+  function section(t){
+    return [clamp((t-.1)/.8),min(1,t*10,(1-t)*10)];
+  }
+  function primitives(id,g,spread,first,last){
+    const offset=1+spread*.63;
+    function part(group,x,y,z,shape,rx,h,rz=rx,top=rx,roll=0,tilt=0,delay=0){
+      if(group<first || group>last)return;
+      const growth=group===0 && g[0] ? (id==='pepper'?1:.5+.5*g[0]) : smooth((g[group]-delay)/(1-delay));
+      if(!growth)return;
+      const ball=shape==='ball',box=shape==='box';
+      const cr=cos(roll),sr=sin(roll),ct=cos(tilt),st=sin(tilt);
+      surface(ball?56:64,ball?32:20,(a,t)=>{
+        let u,v,w;
+        if(ball){
+          const lat=(t-.5)*PI;
+          u=rx*cos(lat)*sin(a);v=rx*sin(lat);w=rx*cos(lat)*cos(a);
+        } else {
+          const [f,cap]=section(t);
+          const r=cap*mix(rx,top,f)/(box?max(abs(sin(a)),abs(cos(a))):1);
+          u=r*sin(a);v=h*(f-.5);w=r*cos(a)*rz/rx;
+        }
+        const q=v*ct-w*st;
+        return [x*offset+growth*(u*cr-q*sr),y*offset+growth*(u*sr+q*cr),z*offset+growth*(w*ct+v*st)];
+      },colors[group]);
+    }
+    if(id==='pepper'){
+      part(0,0,.85-.49*g[0],0,'cylinder',.76,.98*g[0]);
+      part(1,0,-.625,0,'frustum',.52,.99,.52,.76);
+      for(let i=0;i<4;i++){
+        const a=i*PI/2,dy=.07*sin(a);
+        for(const [j,y,r] of [[0,.46,.57],[1,-.1,.52],[2,-.66,.43]]){
+          const d=.56-.045*j;
+          part(i%2?3:2,d*sin(a),y+dy,d*cos(a),'ball',r,0,r,r,0,0,j*.23);
+        }
+      }
+      part(4,0,.92,0,'cone',.001,.34,.001,.39);
+      part(5,0,1.16,0,'cylinder',.12,.31);
+      part(5,.081,1.38,0,'cylinder',.102,.29,.102,.102,-.74,0,.35);
+    }else{
+      part(0,0,.38,-.13,'ball',.94);
+      part(1,0,-.32,.21,'box',.635,1.33,.551);
+      part(2,0,-.95,-.22,'cylinder',.46,1.12,.46,.46,0,.18);
+      for(const s of [-1,1]){
+        part(2,s*.805,.07,-.055,'ball',.148);
+        part(2,s*.8,-.115,-.04,'ball',.117);
+        part(4,s*.33,.063,.70,'ball',.185);
+      }
+      part(3,0,-.02,.858,'cone',.166,.56,.166,.001,0,-.41);
+      part(5,0,-.47,.753,'cylinder',.089,.51,.089,.089,PI/2);
+    }
+  }
+  // Interpolate the meridian of each solid, then sweep it around the axis.
+  function profile(rows,t){
+    const f=t*(rows.length-1),i=min(rows.length-2,Math.floor(f)),u=f-i;
+    const a=rows[max(0,i-1)],b=rows[i],c=rows[i+1],d=rows[min(rows.length-1,i+2)];
+    return b.map((v,k)=>v+.5*u*((c[k]-a[k])+u*((2*a[k]-5*v+4*c[k]-d[k])+u*(3*(v-c[k])+d[k]-a[k]))));
+  }
+  const fruit=[[0,-.92],[.39,-1.065],[.59,-1.04],[.72,-.87],[.81,-.43],[.915,.17],
+    [.945,.49],[.874,.78],[.68,.946],[.46,.957],[.245,.83],[0,.76]];
+  const fruitRings=Array.from({length:71},(_,i)=>profile(fruit,i/70));
+  function pepper(g){
+    const [body,base,front,sides,cap,stem]=g;
+    const round=max(front,sides);
+    surface(120,70,(a,t)=>{
+      const [f,end]=section(t),[radius,y]=fruitRings[Math.round(t*70)];
+      const h=mix(.85-.98*body,-1.12,base);
+      const taper=base*.24*max(0,1-2*f);
+      const s=sin(a),c=cos(a);
+      const ridge=(front*c*c+sides*s*s)*(1-.27*(2*c*s)**4);
+      const r=mix((.76-taper)*end,radius,round)*(1+.214*ridge-.132*round*(2*c*s)**6);
+      const seam=(2*c*s)**8*round;
+      const lift=.064*s*sides+.143*ridge*Math.tanh(y*4)-.058*seam*Math.tanh(y*4);
+      return [r*s,mix(mix(h,.85,f),y,round)+lift,r*c,1-.135*seam];
+    },[121,169,77]);
+    if(cap)surface(90,24,(a,t)=>{
+      const lip=sin(t*PI),r=cap*(.135+.395*lip**2*(.73+.27*cos(5*a)))*min(1,t*8,(1-t)*8);
+      return [r*sin(a),.77+cap*(.39*t+.136*lip+.047*cos(5*a)*lip),r*cos(a)];
+    },[86,130,58]);
+    if(stem)surface(48,32,(a,t)=>{
+      const [f,end]=section(t),u=f*stem,r=(.137-.052*u)*end*stem*(1+.056*cos(6*a));
+      return [.235*u*u+r*sin(a),1.052+.47*u-r*sin(a)*u*.65,r*cos(a)];
+    },[100,144,65]);
+  }
+
+  // Height, half-width, front and back extents, in head coordinates.
+  const head=[[ -1,0,.52,.52],[-.958,.24,.705,.28],[-.84,.435,.785,.025],
+    [-.64,.575,.785,-.285],[-.40,.68,.82,-.6],[-.15,.754,.824,-.865],
+    [.10,.795,.823,-.99],[.34,.818,.849,-1.042],[.59,.805,.80,-1.02],
+    [.845,.735,.66,-.94],[1.076,.577,.442,-.75],[1.242,.348,.206,-.52],[1.31,0,-.14,-.14]];
+  const clay=[235,211,184];
+  const headRings=Array.from({length:159},(_,i)=>profile(head,i/158));
+  function face(g){
+    const [skull,jaw,neck,nose,eyes,mouth]=g;
+    if(neck){
+      surface(64,30,(a,t)=>{
+        const [f,end]=section(t),r=(.437+.096*(1-f)**4)*end*neck;
+        return [r*sin(a),-.38-1.13*(1-f)*neck,-.11-.21*(1-f)+r*cos(a)];
+      },clay);
+      for(const sign of [-1,1])surface(48,30,(a,t)=>{
+        const angle=(t-.5)*PI,r=.158*cos(angle)*neck;
+        const inset=bell((t-.53)/.17)*max(0,sign*sin(a));
+        return [sign*.772+r*sin(a)*(1-.47*inset),.012+.242*neck*sin(angle),-.075+r*cos(a)-.06*sin(angle),1-.21*inset];
+      },clay);
+    }
+    surface(208,158,(a,t)=>{
+      const lat=(t-.5)*PI,s=sin(a),c=cos(a);
+      const [height,width,front,back]=headRings[Math.round(t*158)];
+      const r=.94*cos(lat),cut=.94-.102*skull;
+      // The jaw passes through a squared-off block before rounding.
+      const corner=sin(PI*jaw)*smooth((.36-height)/.58);
+      const edge=1/max(abs(c),abs(s));
+      const x=mix(max(-cut,min(cut,r*s)),width*s,jaw)*(1+.47*corner*(edge-1));
+      const y=mix(.38+.94*sin(lat),height,jaw);
+      const flat=(c>0?c*(1+.21*s*s):c)*(1+.38*corner*(edge-1));
+      let z=mix(r*c-.13,mix(back,front,(flat+1)/2),jaw),tone=1;
+      if(c>0){
+        const u=abs(x),eye=(u-.326)/.195;
+        const weight=smooth(c*3);
+        let relief=jaw*(.065*bell((u-.435)/.24)*bell((y+.131)/.198)-.044*bell((y+.47)/.21)*bell((u-.526)/.174));
+        // Bridge, tip, wings. Taper both width and projection toward the brow.
+        const w=.103+.046*smooth((.19-y)/.45);
+        relief+=nose*(.192*bell(x/w)*bell((y+.074)/.31)+.112*bell(x/.133)*bell((y+.185)/.108)
+          +.104*bell((u-.133)/.072)*bell((y+.234)/.064));
+        tone-=nose*.29*bell((u-.105)/.045)*bell((y+.262)/.021);
+        // Shallow orbit with a continuous lid. No Boolean holes or floating eyes.
+        const lid=.04+.041*eye*eye+.012*eye,brow=.247-.049*eye*eye+.018*eye;
+        const span=smooth((1.14-abs(eye))/.32);
+        relief+=eyes*bell(eye*.76)*(-.071*bell((y-.096)/.152)+.08*bell((y-.068)/.079)+.052*bell((y-brow)/.091));
+        tone-=eyes*span*(.69*bell((y-lid)/.014)+.36*bell((y-brow)/.026));
+        const line=-.488+.027*(u/.26)**2-.009*bell(x/.045);
+        const lips=mouth*bell((x/.237)**2);
+        relief+=lips*(.058*bell((y-line-.032)/.029)+.065*bell((y-line+.048)/.044)
+          -.027*bell((y+.615)/.045)+.034*bell((y+.785)/.097));
+        tone-=lips*(.43*bell((y-line)/.014)+.116*bell((y-line-.03)/.041));
+        z+=weight*relief;
+        tone=mix(1,tone,weight);
+      }
+      return [x,y,z,tone];
+    },clay);
+  }
+
+  // Cache both colour and depth of completed layers. New primitives
+  // still pass the same depth test, even when they grow behind old ones.
+  const baseDepth=new Float32Array(N*N),basePixels=new Uint8ClampedArray(N*N*4);
+  let baseKey='';
+  function view(ctx,model,g,yaw,pitch,spread,target,x,y,size){
+    ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
+    scale=144/(1+.54*spread);
+    pixels.data.fill(0);depth.fill(-Infinity);
+    if(target){
+      if(model.id==='pepper')pepper(g);else face(g);
+    }else if(size===144){
+      primitives(model.id,g,spread,0,5);
+    }else{
+      const active=g.findIndex(value=>value>0 && value<1);
+      const end=active<0?6:active;
+      const key=[model.id,yaw,pitch,spread,end,...g.slice(0,end)].join(',');
+      if(key!==baseKey){
+        primitives(model.id,g,spread,0,end-1);
+        baseDepth.set(depth);basePixels.set(pixels.data);baseKey=key;
+      }else{
+        depth.set(baseDepth);pixels.data.set(basePixels);
+      }
+      if(active>=0)primitives(model.id,g,spread,active,active);
     }
     pen.putImageData(pixels,0,0);
-    ctx.drawImage(buffer,cx-size/2,cy-size/2,size,size);
+    ctx.drawImage(buffer,x-size/2,y-size/2,size,size);
   }
-  function view(model,ctx,stage,rotate,spread,layers,target,cx,cy,size,fraction=1) {
-    const count=model.balls.filter(b=>b.group===stage).length;
-    let index=0,visible=0;
-    depth.fill(-Infinity);pixels.data.fill(0);
-    const scale=model.id==='face'?130:148;
-    if(target) raster(model,rotate,scale);
-    else for(const {x,y,z,r,group} of model.balls){
-      if(group>stage || layers['part'+group]===false) continue;
-      const progress=group===stage && stage>0 ? smooth(fraction*(count+1)/.8-index++) : 1;
-      if(!progress) continue;
-      visible++;
-      const [u,v,w]=rotate(x,y,z);
-      // Expand around the centre without stretching any ball.
-      const zoom=scale/(1+spread*.69);
-      sphere(center+u*zoom*(1+spread*.85),center-v*zoom*(1+spread*.85),w*zoom*(1+spread*.85),
-        r*progress*zoom,colors[group]);
+  function progress(time,delay){
+    return Array.from({length:6},(_,i)=>i===0?.64+.36*smooth((time-delay)/.68):smooth((time-i-delay)/.68));
+  }
+  // Compose on a separate canvas so the visible page receives a whole
+  // pair together. Reuse held frames while the timeline is still running.
+  const sheet=document.createElement('canvas');
+  sheet.width=1120;sheet.height=700;
+  let previous='';
+  function draw(output,model,time,layers){
+    const step=max(0,Math.ceil(time)-1);
+    const current=model.steps[step];
+    const left=progress(time,0).map((p,i)=>layers['part'+i]===false?0:p);
+    const right=progress(time,.24);
+    const key=[model.id,step,pose.yaw,pose.pitch,pose.spread,...left,...right].join(',');
+    if(previous===key){
+      output.drawImage(sheet,0,0);
+      return;
     }
-    finish(ctx,cx,cy,size);
-    return visible;
-  }
-  const pose={};
-  function reset(model) {
-    Object.assign(pose,{yaw:model.id==='pepper'?-.32:-.57,pitch:.13,spread:0});
-  }
-  function draw(ctx,model,time,layers) {
-    const step=Math.max(0,Math.ceil(time)-1), fraction=clamp(time-step);
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let turn=Math.sin(fraction*Math.PI)**2 * (step%2 ? .4 : -.43);
-    let growth=fraction;
-    // Hold the rear view at the end of step five, including when seeking.
-    if(model.id==='pepper' && step>=4 && !reduced){
-      const progress=smooth(fraction/.36);
-      turn=-2.6*(step===4 ? progress : 1-progress);
-      growth=clamp((fraction-.27)/.73);
-    }
-    const rotate=rotation(pose.yaw+(reduced ? 0 : turn),pose.pitch);
+    const ctx=sheet.getContext('2d');
     SketchEngine.renderFrame(ctx,[],0,{},{});
     ctx.save();
     ctx.fillStyle='#c5cec9';ctx.fillRect(559,85,1,515);
-    ctx.font='600 22px "PingFang SC", sans-serif';
-    ctx.textAlign='center';
+    ctx.font='600 22px "PingFang SC", sans-serif';ctx.textAlign='center';
     ctx.fillStyle='#30443f';
-    ctx.fillText('基础球体',286,72);ctx.fillText('合成形体',834,72);
-    const total=view(model,ctx,step,rotate,pose.spread,layers,false,286,337,500,growth);
-    view(model,ctx,step,rotate,0,layers,true,834,337,500);
-    ctx.font='500 17px "PingFang SC", sans-serif';
-    ctx.fillStyle='#42504d';
-    ctx.fillText(total+' 个正球  ·  '+model.steps[step].title,286,629);
-    ctx.fillText(model.id==='pepper'?'保留果瓣间的凹沟':'切出颅骨侧面和眼窝',834,629);
+    ctx.fillText('基本形体',286,72);ctx.fillText('逐步塑形',834,72);
+    view(ctx,model,left,pose.yaw,pose.pitch,pose.spread,false,286,337,500);
+    view(ctx,model,right,pose.yaw,pose.pitch,0,true,834,337,500);
+    ctx.font='500 18px "PingFang SC", sans-serif';ctx.fillStyle='#42504d';
+    ctx.fillText(current.title,286,629);ctx.fillText(current.result,834,629);
     ctx.restore();
+    output.drawImage(sheet,0,0);
+    previous=key;
   }
-  function thumb(ctx,model,i) {
-    view(model,ctx,i,rotation(model.id==='face'?-.57:(i===4?-2.92:-.32),.13),0,{},false,72,72,144);
+  function thumb(ctx,model,i){
+    view(ctx,model,progress(i+1,0),-.48,.18,0,false,72,72,144);
   }
   return {models,pose,reset,draw,thumb};
 })();
