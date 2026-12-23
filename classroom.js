@@ -36,6 +36,8 @@ window.Classroom = (() => {
     const toggle = document.getElementById('classroom-toggle');
     let enabled = true, gestures = [], lightingTimer;
     const durations = [];
+    let detailSteps = new Set();
+    let finishTime = 0;
     const active = () => !toggle.hidden && enabled;
     const room = board.querySelector('.studio-room');
     const measure = document.getElementById('measuring-hand');
@@ -167,7 +169,14 @@ window.Classroom = (() => {
       }
       for (const [i, seconds] of ops.motionSeconds.entries())
         durations[i] = Math.max(durations[i] || 0, seconds);
+      // The end ellipses, intersection and reinforced contours need the
+      // pencil point. Keep the broad grip for construction and shading.
+      finishTime = ops.at(-1).step + 1;
+      detailSteps = new Set([finishTime - 5, finishTime - 3, finishTime - 2]);
       planLooks();
+      for (const step of [...detailSteps, finishTime - 4, finishTime - 1]) {
+        if (!cues.some(c => c.at === step)) cues.push({ at: step, hold: .78 });
+      }
       // Check the model between tonal passes, never in the middle of a stroke.
       let phase, lastLook = 0, penUp = 0;
       for (const op of ops) {
@@ -213,7 +222,17 @@ window.Classroom = (() => {
             y: next.from.y + (next.aim.y - next.from.y) * u - 5 * lift };
         } else point = t < .5 ? next.from : next.to;
       } else if (!point && next && previous) {
-        const t = (time - previous.end) / (next.start - previous.end);
+        // A fractional step is not a unit of time. In particular the
+        // shading chapter can last many times longer than a drawing step.
+        const boundary = Math.floor(next.start);
+        let t = (time - previous.end) / (next.start - previous.end);
+        if (Math.floor(previous.end) === boundary - 1) {
+          const before = (boundary - previous.end) * seconds(boundary - 1);
+          const after = (next.start - boundary) * seconds(boundary);
+          const elapsed = time < boundary ? (time - previous.end) * seconds(boundary - 1)
+            : before + (time - boundary) * seconds(boundary);
+          if (before + after > 0) t = elapsed / (before + after);
+        }
         const u = t * t * (3 - 2 * t);
         const before = previous.tilt || 0;
         strokeTilt = before + (strokeTilt - before) * u;
@@ -223,15 +242,25 @@ window.Classroom = (() => {
           y: previous.to.y + u * (next.from.y - previous.to.y) - 24 * lift };
       }
       if (!point && next) point = next.from;
+      if (!point && previous && time >= previous.end && previous.end > finishTime - 1) {
+        // Lift off the last mark and withdraw toward the drawing arm.
+        const t = Math.min(1, (time - previous.end) / (finishTime - previous.end));
+        lift = Math.min(1, t * 5);
+        const u = t * t * (3 - 2 * t);
+        point = { x: previous.to.x + (960 - previous.to.x) * u,
+          y: previous.to.y + 180 * u - 28 * lift };
+        strokeTilt = (previous.tilt || 0) * (1 - u);
+      }
       if (point && glance) {
         lift = Math.min(1, lastView * 3);
         point = { x: point.x + 26 * lift, y: point.y - 16 * lift };
       }
       if (!point) { hand.hidden = true; return; }
-      // Keep the same hold through each group of strokes. Change grip
-      // during the lift before the small end faces and intersection details.
-      const step = Math.floor(time);
-      const detail = step === 14 || step === 16 || step === 17;
+      // Keep the outgoing grip until the board is out of sight. During
+      // descent the hand is already holding the pencil for the next task.
+      const rising = Number.isInteger(time) &&
+        (glance ? glance.elapsed < glance.rise : cues[cueIndex]?.at === time);
+      const detail = detailSteps.has(Math.floor(time) - (rising ? 1 : 0));
       hand.classList.toggle('overhand', !detail);
       const angle = (detail ? 8 : 12) - point.y * .018 + point.x * .009 + lift * 4 + strokeTilt;
       hand.style.left = point.x / 8 + '%';

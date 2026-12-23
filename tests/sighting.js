@@ -72,6 +72,17 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
       assert.equal(right.angle, 0);
       assert(Math.abs(right.x - left.x - column.w) < 1e-6);
       assert.equal(Sighting.measure(extents, 4, .82).angle, -90);
+      // A large move across the outer frame needs more time than a
+      // nearby correction. Check the actual normalized playback schedule.
+      const opening = ops.filter(o => o.step === 0);
+      for (let i = 1; i < opening.length; i++) {
+        const prev = opening[i - 1], next = opening[i];
+        const a = prev.points.at(-1), b = next.points[0];
+        const gap = Math.hypot(a.x - b.x, a.y - b.y);
+        const seconds = ((next.hoverStart ?? next.t0) - prev.t1) * ops.motionSeconds[0];
+        assert(seconds >= gap / 1080, next.id);
+      }
+      assert((1 - shade.at(-1).t1) * ops.shadeSeconds > .8);
       const frame = ops.filter(o => o.step === 0 && o.rehearsal);
       assert.equal(frame.length, 4);
       assert(frame.every(o => o.hoverStart < o.t0 && o.kind === 'search'));

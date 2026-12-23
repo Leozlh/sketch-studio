@@ -337,11 +337,15 @@ window.Sighting = (() => {
   function schedule(ops, steps) {
     ops.notes = [];
     ops.motionSeconds = [];
+    // Drawing weights are converted to seconds once. Carry the last point
+    // across chapter boundaries so a change of subject allows for the reach.
+    const secondsPerUnit = .29;
+    let last;
     for (let i = 0; i < steps.length; i++) {
       const group = ops.filter(o => o.step === i);
       const notes = ops.notes[i] = [];
       const shading = group.some(o => o.kind === 'hatching');
-      let elapsed = 0, last, current;
+      let elapsed = 0, current;
       for (const op of group) {
         if (op.note && op.note !== current) {
           current = op.note;
@@ -349,20 +353,23 @@ window.Sighting = (() => {
         }
         const pts = op.points;
         const travel = last && pts ? distance(last, pts[0]) : 160;
-        elapsed += shading ? .038 + Math.min(.55, travel / 1050) : .12 + Math.min(1.1, travel / 480);
+        const liftSeconds = shading ? .038 + travel / 1050 : .05 + travel / 1080;
+        elapsed += shading ? liftSeconds : liftSeconds / secondsPerUnit;
         if (op.rehearsal) {
           op.hoverStart = elapsed;
-          elapsed += 1.8 + distance(...op.rehearsal) / 340;
+          // Rehearse the whole line in both directions before touching down.
+          elapsed += (.36 + 2 * distance(...op.rehearsal) / 1100) / secondsPerUnit;
         }
         op.t0 = elapsed;
-        elapsed += op.weight || 1;
+        const weight = op.weight || 1;
+        elapsed += shading ? weight : Math.max(weight, distance(pts[0], pts.at(-1)) / (900 * secondsPerUnit));
         op.t1 = elapsed;
         if (pts) last = pts.at(-1);
       }
       // Give long moves and rehearsals time to travel, even in steps
       // made up of only a few gestures.
-      if (!shading) ops.motionSeconds[i] = elapsed * .29 / .96;
-      if (shading) ops.shadeSeconds = elapsed + .32;
+      if (!shading) ops.motionSeconds[i] = elapsed * secondsPerUnit / .96;
+      if (shading) ops.shadeSeconds = elapsed + .85;
       const scale = shading ? 1 / ops.shadeSeconds : .96 / elapsed;
       for (const op of group) {
         if (op.rehearsal) op.hoverStart *= scale;
