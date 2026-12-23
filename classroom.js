@@ -13,26 +13,20 @@ window.Classroom = (() => {
     };
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     // The broad penumbra and the short contact shadow both start at y=0.
-    for (const [offset, blur, alpha] of [[.55, 14, .32], [.1, 6, .4], [.012, 2, .63]]) {
+    for (const [offset, blur, alpha] of [[.72, 14, .32], [.13, 6, .4], [.012, 2, .63]]) {
       ctx.save();
       ctx.filter = 'blur(' + blur + 'px)';
       ctx.fillStyle = 'rgba(36,21,17,' + alpha + ')';
       for (const group of [scene.groups[0], scene.groups[2]]) {
-        const hull = PerspectiveEngine.hull(group.map(p => project({
-          x: p.x + offset * p.y, y: 0, z: p.z - .25 * offset * p.y
-        })));
+        const hull = PerspectiveEngine.hull(group.map(p => project(ModelView.floorPoint(p, offset))));
         ctx.beginPath();
         for (const p of hull) ctx.lineTo(p.x, p.y);
         ctx.fill();
       }
       ctx.restore();
     }
-    const mesh = ModelView.mesh(scene);
-    for (const tri of mesh) for (const p of tri) {
-      // Warm left window, dim fill from the cloth at the base.
-      p.t = Math.min(1, .47 + (p.t - .63) * 1.52 + .04 * Math.min(1, p.y));
-    }
-    ModelView.raster(ctx, mesh, project, true, detailed ? ModelView.windowLight : null);
+    const mesh = ModelView.mesh(scene, ModelView.incidence);
+    ModelView.raster(ctx, mesh, project, true, detailed ? ModelView.windowLight : ModelView.formLight);
     return scene.groups.map(group => PerspectiveEngine.screenBounds(group.map(project)));
   }
 

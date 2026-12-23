@@ -95,3 +95,32 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
       views++;
     }
 console.log('Sighting and persistent strokes passed for', views, 'views');
+
+// A core shadow is darker than reflected light. Both stay in the dark family.
+for (const solid of [study.column, study.upright, study.cross]) {
+  const light = c => ModelView.formLight({ y: 4 }, c, solid);
+  assert(light(-.06) + .12 < light(-.48));
+  assert(light(-.48) < light(.26) && light(.26) < light(.58));
+}
+// Check visible pixels after depth testing. Only the cross can block the
+// window on the cone here, and only the cone can shade the cross.
+const scene = study.scene(source.defaultCam, true);
+const shadowMap = new Map([study.upright, study.cross].map(s => [s, new Uint8Array(800 * 1060)]));
+ModelView.rasterize(ModelView.mesh(scene, ModelView.incidence), scene.cam.project, true,
+  800, 1060, ModelView.windowLight, (i, value, solid, cast, form) => {
+    assert(value >= 0 && value <= form && form <= 1);
+    for (const [s, pixels] of shadowMap)
+      pixels[i] = s === solid && cast > .7 && form - value > .22 ? 1 : 0;
+  });
+const drawing = lesson.build(source.defaultCam);
+for (const [s, pixels] of shadowMap) {
+  assert(pixels.reduce((a, b) => a + b) > 250);
+  const note = s === study.cross ? '锥身落在横柱' : '横柱挡住';
+  const hits = drawing.filter(o => {
+    if (!o.note?.includes(note)) return false;
+    const [a, b] = o.points;
+    return pixels[Math.floor((a.y + b.y) / 2) * 800 + Math.floor((a.x + b.x) / 2)];
+  });
+  assert(hits.length > 10, note);
+}
+console.log('Form contrast and both visible cast shadows passed');

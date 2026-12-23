@@ -379,8 +379,12 @@ window.Sighting = (() => {
       steps[11].short = '检查相切，只加强可见弧';
       steps[16].title = '辨清遮挡，复勾近边';
       steps[16].tip = '眼睛沿着横柱走一遍。被遮住的母线停在轻稿，交线转到背面就提笔，只压实前面的转折。';
-      steps[17].tip = '保留起稿笔痕。顺着形体轻排暗面，交界处多叠一层，留出反光，最后压实底部接触点。';
     }
+    Object.assign(steps.at(-1), {
+      title: '分三大面，叠出五大调子',
+      short: '亮面、灰面、明暗交界线、反光和投影',
+      tip: '先眯眼比较亮、灰、暗三大面。立柱的暗带顺轴延伸，圆锥的暗带向锥尖收拢。再比较反光和投影，找出横柱挡住窗光的位置。'
+    });
     return { ...source, steps, build(params) {
       const original = source.build(params);
       const ops = locate(params, source.paper).filter(o => o.step < start);

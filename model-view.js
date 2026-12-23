@@ -8,28 +8,54 @@
   const dot = (n) => n.x * sun[0] + n.y * sun[1] + n.z * sun[2];
   const tone = (n) => 0.63 + 0.32 * Math.max(0, dot(n)) + 0.08 * n.y;
 
-  // Test light from several points on the window against the other solids.
-  function windowLight(p, t, solid) {
-    const { upright, cross, obscures } = StillLife.classroom;
-    const light = Math.min(1, t) - .08 * Math.exp(-p.y * 5);
-    if (p.y < upright.base.y - .001 || p.x > 2 || p.y > cross.base.y + cross.r) return light;
-    let shade = 0;
-    for (const z of [.6, 2.6, 4.6]) {
-      const source = { x: p.x - 6, y: p.y + 8, z: p.z + z };
-      if ((solid !== upright && obscures(upright, p, source)) ||
-          (solid !== cross && obscures(cross, p, source))) shade++;
-    }
-    return light * (1 - .116 * shade);
+  // Preserve the signed incidence through interpolation. Clamping it at
+  // the vertices would turn the entire unlit half into a single flat gray.
+  const windowDirection = { x: -.60, y: .785, z: -.15 };
+  function floorPoint(p, fraction) {
+    const { x, y, z } = windowDirection;
+    return { x: p.x - fraction * p.y * x / y, y: 0, z: p.z - fraction * p.y * z / y };
+  }
+  const incidence = n => n.x * windowDirection.x + n.y * windowDirection.y + n.z * windowDirection.z;
+  const smooth = v => {
+    v = Math.max(0, Math.min(1, v));
+    return v * v * (3 - 2 * v);
+  };
+  function formLight(p, cosine, solid) {
+    const { box, upright, column } = S.classroom;
+    const contact = Math.exp(-Math.max(0, p.y - (solid === upright ? box.y1 : 0)) * 7);
+    if (solid === box) return .36 + .31 * smooth((cosine + .60) / .45) + .32 * smooth(cosine / .78) - .055 * contact;
+    // Broad window on the light side, subdued reflected light beyond the
+    // core. Keep the bounce below the halftones, especially near the base.
+    const lit = .36 + .64 * Math.pow(smooth((cosine + .09) / (solid === column ? .60 : .68)), .52);
+    const bounce = .19 * smooth((-cosine - .045) / (solid === column ? .49 : .38));
+    return lit + bounce - .105 * contact;
   }
 
-  function mesh(scene) {
+  function windowLight(p, cosine, solid, sample) {
+    const { upright, cross, box, obscures } = S.classroom;
+    const light = formLight(p, cosine, solid);
+    if (sample) { sample.cast = 0; sample.form = light; }
+    if (cosine < -.14 || p.y < box.y1 - .001 || p.x > 2 || p.y > cross.base.y + cross.r) return light;
+    const L = windowDirection;
+    let blocked = 0;
+    for (let i = -5; i <= 5; i++) {
+      const source = { x: p.x + L.x * 10, y: p.y + L.y * 10, z: p.z + L.z * 10 + i * .18 };
+      if ((solid !== upright && obscures(upright, p, source)) ||
+          (solid !== cross && obscures(cross, p, source))) blocked++;
+    }
+    const cast = blocked / 11 * smooth((cosine + .14) / .27);
+    if (sample) sample.cast = cast;
+    return light - cast * Math.max(.105, light - .24);
+  }
+
+  function mesh(scene, value = tone) {
     const triangles = [];
     let solid = scene.solids[0];
     const tri = (a, b, c, n, m = n, l = n) =>
       triangles.push([
-        { ...a, solid, t: tone(n) },
-        { ...b, t: tone(m) },
-        { ...c, t: tone(l) },
+        { ...a, solid, t: value(n) },
+        { ...b, t: value(m) },
+        { ...c, t: value(l) },
       ]);
     const box = PerspectiveEngine.buildBox(scene.cam, solid);
     for (const { idx, n } of box.faces) {
@@ -85,6 +111,7 @@
   }
 
   function rasterize(triangles, project, perspective, w, h, shade, write) {
+    const sample = { cast: 0 };
     const z = new Float32Array(w * h).fill(-Infinity);
     for (const vertices of triangles) {
       const [a, b, c] = vertices.map((p) => {
@@ -123,9 +150,9 @@
               x: A.x * i + B.x * j + C.x * k,
               y: A.y * i + B.y * j + C.y * k,
               z: A.z * i + B.z * j + C.z * k,
-            }, t, A.solid);
+            }, t, A.solid, sample);
           }
-          write(index, t, vertices[0].solid);
+          write(index, t, vertices[0].solid, sample.cast, sample.form);
         }
     }
   }
@@ -154,6 +181,7 @@
   function render(ctx, model, mode, yaw, pitch) {
     const { scene, triangles } = model,
       matched = mode === 'match';
+    const classroom = matched && scene.solids[1] === S.classroom.upright;
     const project = matched ? scene.cam.project : ortho(scene.groups, yaw, pitch);
     const path = (ps, fill = false) => {
       ctx.beginPath();
@@ -176,15 +204,16 @@
       }
       for (const g of [scene.groups[0], scene.groups[2]]) {
         ctx.fillStyle = 'rgba(40,61,67,.16)';
-        path(PerspectiveEngine.hull(g.map((p) => floor(p.x + 0.32 * p.y, p.z - 0.18 * p.y))), true);
+        path(PerspectiveEngine.hull(g.map((p) => classroom ? project(floorPoint(p, .72)) : floor(p.x + 0.32 * p.y, p.z - 0.18 * p.y))), true);
         ctx.fillStyle = 'rgba(17,43,46,.25)';
-        path(PerspectiveEngine.hull(g.map((p) => floor(p.x + 0.045 * p.y, p.z - 0.025 * p.y))), true);
+        path(PerspectiveEngine.hull(g.map((p) => classroom ? project(floorPoint(p, .13)) : floor(p.x + 0.045 * p.y, p.z - 0.025 * p.y))), true);
       }
     }
     ctx.strokeStyle = '#1f7876';
     ctx.lineWidth = 2.5;
     path([floor(-5, scene.solids[0].z1), floor(7, scene.solids[0].z1)]);
-    raster(ctx, triangles, project, matched);
+    if (classroom) raster(ctx, mesh(scene, incidence), project, true, windowLight);
+    else raster(ctx, triangles, project, matched);
     if (mode === 'top') {
       const [b, cone] = scene.solids;
       const center = project({ x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2 });
@@ -272,5 +301,5 @@
       select('match');
     };
   }
-  global.ModelView = { mesh, raster, rasterize, windowLight, ortho, render, setup };
+  global.ModelView = { mesh, raster, rasterize, windowLight, formLight, incidence, floorPoint, ortho, render, setup };
 })(window);

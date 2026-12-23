@@ -12,19 +12,19 @@ window.Hatching = (() => {
       const q = cam.project(p);
       return { x: q.x * scale, y: q.y * scale, depth: q.depth };
     };
-    const triangles = ModelView.mesh(scene);
-    for (const tri of triangles) for (const p of tri)
-      p.t = Math.min(1, .47 + (p.t - .63) * 1.52 + .04 * Math.min(1, p.y));
-    ModelView.rasterize(triangles, project, true, w, h, ModelView.windowLight, (i, t, solid) => {
+    const cast = new Float32Array(w * h);
+    const triangles = ModelView.mesh(scene, ModelView.incidence);
+    ModelView.rasterize(triangles, project, true, w, h, ModelView.windowLight, (i, t, solid, shadow, form) => {
       surface[i] = 1 + solids.indexOf(solid);
-      darkness[i] = Math.min(1, Math.max(0, (1 - t) * 1.85));
+      // Keep the cast shadow separate so it can be drawn after modelling
+      // the form. Less extra graphite is needed on an already dark plane.
+      cast[i] = Math.min(shadow, (form - t) * 2.4);
+      darkness[i] = Math.min(1, Math.max(0, (1 - form) * 1.34));
     });
     const bounds = groups.map(g => PE.screenBounds(g.map(cam.project)));
     // Project two progressively tighter shadows. Do not cross a visible solid.
     function shadow(group, reach, tone) {
-      const hull = PE.hull(group.map(p => project({
-        x: p.x + reach * p.y, y: 0, z: p.z - .25 * reach * p.y
-      })));
+      const hull = PE.hull(group.map(p => project(ModelView.floorPoint(p, reach))));
       const b = PE.screenBounds(hull);
       for (let y = Math.max(0, Math.ceil(b.minY)); y <= Math.min(h - 1, b.maxY); y++) {
         const cuts = [];
@@ -36,19 +36,20 @@ window.Hatching = (() => {
         const right = Math.min(w - 8, Math.max(...cuts));
         for (let x = Math.max(8, Math.ceil(Math.min(...cuts))); x <= right; x++) {
           const i = y * w + x;
-          if (!surface[i]) darkness[i] = Math.max(darkness[i], tone);
+          const margin = Math.min(x, w - x, h - y) / (64 * scale);
+          if (!surface[i]) darkness[i] = Math.max(darkness[i], tone * Math.min(1, margin));
         }
       }
     }
     for (const group of [groups[0], groups[2]]) {
-      shadow(group, .42, .48);
-      shadow(group, .075, .98);
+      shadow(group, .72, .48);
+      shadow(group, .13, .98);
     }
 
     let state = 721;
     const random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296);
     const strokes = [];
-    function pass(id, angle, spacing, threshold, pressure, note) {
+    function pass(id, angle, spacing, threshold, pressure, note, mask = darkness) {
       const b = id ? bounds[id - 1] : { minX: 0, minY: 0, w: paper.width, h: paper.height };
       const cx = b.minX + b.w / 2, cy = b.minY + b.h / 2;
       const radius = Math.hypot(b.w, b.h) / 2 + 3;
@@ -58,15 +59,20 @@ window.Hatching = (() => {
         const dx = Math.cos(a), dy = Math.sin(a);
         const point = u => ({ x: cx - d * dy + u * dx, y: cy + d * dx + u * dy });
         let start = null, sum = 0, count = 0;
-        const reach = 100 + random() * 88;
+        const reach = 85 + random() * 78;
         for (let u = -radius; u <= radius + 3; u += 2) {
           const p = point(u);
           const k = Math.floor(p.y * scale) * w + Math.floor(p.x * scale);
           const inside = p.x > 3 && p.x < paper.width - 3 && p.y > 3 && p.y < paper.height - 3 &&
-            surface[k] === id && darkness[k] > threshold;
+            surface[k] === id && mask[k] > threshold;
+          if (inside && count && Math.abs(mask[k] - sum / count) > .21) {
+            if (u - start > 5) runs.push({ a: point(start), b: point(u), tone: sum / count });
+            start = null;
+            sum = count = 0;
+          }
           if (inside) {
             if (start === null) start = u;
-            sum += darkness[k];
+            sum += mask[k];
             count++;
           }
           if (start === null || (inside && u - start < reach && u < radius)) continue;
@@ -96,22 +102,38 @@ window.Hatching = (() => {
         last = points[1];
         strokes.push({ id: 'tone-' + strokes.length, step, layer: 'shade', type: 'polyline',
           points, note, kind: 'hatching', color: SketchEngine.PALETTE.graphite,
-          width: 1.54 + random() * .66, roughness: .57, doublePass: false,
+          width: 2.05 + random() * .78, roughness: .57, doublePass: false,
           alpha: pressure * tone * (.86 + .14 * random()),
           weight: .075 + Math.hypot(b.x - a.x, b.y - a.y) / 730 });
       }
     }
     const planes = [
-      [1, -55, '先顺底座的面斜排，亮面留纸白。'],
-      [2, -67, '沿锥身倾斜排线，碰到横柱就提笔。'],
-      [4, -9, '顺横柱排线，到交线停笔，换到另一侧再起笔。'],
-      [3, -83, '顺立柱排线，从半调子渐渐过渡到暗面。']
+      [1, -55, '分出底座顶面的亮、正面的灰和侧面的暗。'],
+      [2, -78, '顺锥面铺灰，向锥尖收拢，保留受光面。'],
+      [4, 3, '顺横柱轴向轻排，顶面留亮，往下逐渐加深。'],
+      [3, -87, '顺立柱排长线，从亮面过渡到灰面。']
     ];
-    for (const [id, angle, note] of planes) pass(id, angle, 4.1, .14, .68, note);
-    for (const [id, angle] of planes)
-      pass(id, angle + 26, 4.8, .73, .58, '换个方向叠第二层。只加深暗部，把亮面和反光留出来。');
-    pass(0, -7, 4, .2, .63, '横向轻排桌面投影，笔触顺着桌面走。');
-    pass(0, -19, 3.5, .75, .62, '最后压实物体接触桌面的地方，往外逐渐减轻。');
+    for (const [id, angle, note] of planes) pass(id, angle, 3.25, .09, .94, note);
+    for (const [id, angle] of planes) {
+      pass(id, angle + 29, 3.15, .58, .91, '叠画背光面。反光比交界线亮，仍要比受光面的灰调子暗。');
+      if (id === 1) {
+        pass(id, -74, 2.75, .79, .9, '加深背光侧面，保留底座正面的灰调。');
+      } else {
+        pass(id, angle - 8, 2.25, .72, .97, '顺着形体加深明暗交界线，向两边放轻，留出暗部的反光。');
+        pass(id, angle + 14, 2.25, .81, .88, '加深交界线最暗的一带，避免描成一条硬边。');
+      }
+    }
+    for (const [id, angle, note] of [
+      [2, -36, '横柱挡住左上方的窗光，投影贴着锥面转折，靠近穿插处更实。'],
+      [4, 24, '观察锥身落在横柱上的投影，沿柱面转过去。'],
+      [1, -22, '压深锥底落在底座上的投影。']
+    ]) {
+      pass(id, angle, 1.85, .1, 1, note, cast);
+      pass(id, angle + 42, 2.1, .58, .96, note, cast);
+      pass(id, angle - 15, 2.6, .82, .95, note, cast);
+    }
+    pass(0, -7, 3, .2, .88, '横向轻排桌面投影，笔触顺着桌面走。');
+    pass(0, -19, 2.5, .75, .94, '最后压实物体接触桌面的地方，往外逐渐减轻。');
     return strokes;
   }
   return { build };
