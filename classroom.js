@@ -72,7 +72,9 @@ window.Classroom = (() => {
       measure.style.left = pose.x / 9 + '%';
       measure.style.top = pose.y / 8.5 + '%';
       measure.style.transform = 'rotate(' + pose.angle + 'deg)';
-      // At this scale the hand image is 495 model units high.
+      // Each joint cancels its parent's rotation before taking its own bearing.
+      measure.style.setProperty('--grip', (pose.wrist - pose.angle) + 'deg');
+      measure.style.setProperty('--forearm', (pose.sleeve - pose.wrist) + 'deg');
       measure.firstElementChild.style.top = pose.span / 495 * 100 + '%';
     }
     const easel = board.querySelector('.easel');
@@ -176,6 +178,12 @@ window.Classroom = (() => {
           const bottom = Math.max(...points.map(p => p.y));
           edge = points.filter(p => p.y >= bottom - 12).sort((a, b) => a.x - b.x);
         }
+        if (op.rehearsal) {
+          const [from, to] = op.rehearsal;
+          gestures.push({ layer: op.layer, from, to: from, aim: to,
+            start: op.step + op.hoverStart, end: op.step + op.t0 });
+          durations[op.step] += .85;
+        }
         gestures.push({ layer: op.layer, sweep: op.type === 'hatch', from: edge[0], to: edge.at(-1),
           start: op.step + op.t0, end: op.step + op.t1 });
       }
@@ -202,7 +210,13 @@ window.Classroom = (() => {
       let point = tip, lift = 0;
       if (!point && next && time >= next.start) {
         const t = (time - next.start) / (next.end - next.start);
-        point = next.sweep ? {
+        if (next.aim) {
+          // Sweep to the intended endpoint and back without depositing graphite.
+          const u = Math.sin(Math.PI * t) ** 2;
+          lift = Math.sin(Math.PI * t);
+          point = { x: next.from.x + (next.aim.x - next.from.x) * u,
+            y: next.from.y + (next.aim.y - next.from.y) * u - 5 * lift };
+        } else point = next.sweep ? {
           x: next.from.x + (next.to.x - next.from.x) * t,
           y: next.from.y + (next.to.y - next.from.y) * t + 3 * Math.sin(8 * Math.PI * t)
         } : t < .5 ? next.from : next.to;

@@ -835,32 +835,36 @@ select:focus-visible {
   background: url(assets/measure.png) center / contain no-repeat;
   clip-path: inset(0 0 89% 0);
 }
+/* Thumbnail edge is at (25.5%, 18%) of the square hand image. */
 #measuring-hand span {
   position: absolute;
   width: 100%;
-  height: 100%;
-  left: -20.6%;
-  transform: translateY(-13.1%);
+  aspect-ratio: 1;
+  left: -25.5%;
+  transform-origin: 25.5% 18%;
+  transform: translateY(-18%) rotate(var(--grip));
 }
 #measuring-hand span::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: url(assets/measure.png) center / contain no-repeat;
-  clip-path: polygon(0 13.1%,100% 13.1%,100% 100%,26% 100%,26% 47%,0 47%);
-  mask-image: linear-gradient(157deg, black 65%, transparent 87%);
+  background: url(assets/right-hand.png) center / contain no-repeat;
+  clip-path: polygon(0 43.5%, 43.5% 0, 100% 0, 100% 100%, 0 100%);
+  mask-image: linear-gradient(135deg, black 71%, transparent 85%);
 }
 #measuring-hand span::before {
   content: "";
   position: absolute;
-  left: 22%;
-  top: 58%;
-  width: 44%;
-  height: 300%;
-  transform-origin: center top;
-  transform: rotate(-24deg);
-  border-radius: 30% 30% 0 0 / 5% 5% 0 0;
-  background: linear-gradient(90deg,#373535,#242327 55%,#171618);
+  left: 64%;
+  top: 59%;
+  width: 610%;
+  height: 46%;
+  transform-origin: left center;
+  transform: rotate(var(--forearm));
+  border-radius: 4% 0 0 4% / 45% 0 0 45%;
+  background:
+    repeating-linear-gradient(83deg, #ffffff08 0 .08cqw, transparent .1cqw .25cqw),
+    linear-gradient(#393739,#232224 54%,#121215);
 }
 .classroom .easel {
   position: absolute;

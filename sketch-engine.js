@@ -645,7 +645,7 @@
       const t1 = op.t1 == null ? 1 : op.t1;
       const localStep = stepFloat - s;
       if (localStep <= t0) continue;
-      const prog = clamp01((localStep - t0) / Math.max(0.01, t1 - t0));
+      const prog = clamp01((localStep - t0) / Math.max(Number.EPSILON, t1 - t0));
 
       const tip = renderOpCanvas(ctx, op, prog, stepFloat);
       if (tip && op.type !== 'label' && op.type !== 'dot' && op.layer !== 'ref') {

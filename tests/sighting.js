@@ -28,21 +28,36 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
       }))));
       const column = extents[2];
       const first = Sighting.measure(extents, 0, .21);
-      assert.equal(first.angle, 90);
-      assert.equal(first.x, column.maxX);
-      assert(Math.abs(first.x - first.span - column.minX) < 1e-6);
+      assert.equal(first.angle, -90);
+      assert.equal(first.x, column.minX);
+      assert(Math.abs(first.x + first.span - column.maxX) < 1e-6);
       assert(Sighting.measure(extents, 0, .1).span < first.span);
       for (const step of [0, 1, 2, 2.5, 3, 4, 4.5]) {
         for (let i = 20; i <= 85; i++) {
           const pose = Sighting.measure(extents, step, i / 100);
           assert.equal(pose.span, first.span);
           assert(Number.isFinite(pose.x + pose.y + pose.angle));
+          assert(pose.sleeve > 0 && pose.sleeve < 90);
+          assert(Math.abs(pose.wrist) <= 23);
+          const a = pose.angle * Math.PI / 180;
+          const offset = Math.hypot(-pose.span * Math.sin(a), pose.span * Math.cos(a));
+          assert(Math.abs(offset - column.w) < 1e-6);
         }
       }
       assert.equal(Sighting.measure(extents, 0, .83).angle, 0);
-      const frame = ops.filter(o => o.step === 0).slice(-4);
+      const frame = ops.filter(o => o.step === 0 && o.rehearsal);
+      assert.equal(frame.length, 4);
+      assert(frame.every(o => o.hoverStart < o.t0 && o.kind === 'search'));
+      for (const edge of frame) {
+        const prefix = edge.id.slice(0, edge.id.lastIndexOf('-')) + '-';
+        const runs = ops.filter(o => o.id.startsWith(prefix) && o.kind === 'lay');
+        assert.ok(runs.length > 1);
+        assert.deepEqual(runs[0].points[0], edge.rehearsal[0]);
+        assert.deepEqual(runs.at(-1).points.at(-1), edge.rehearsal[1]);
+        assert(ops.some(o => o.id.startsWith(prefix) && o.kind === 'correct'));
+      }
       const { minX: l, maxX: r, minY: t, maxY: b } = all;
-      assert.deepEqual(frame.map(o => o.points.flatMap(p => [p.x, p.y])),
+      assert.deepEqual(frame.map(o => o.rehearsal.flatMap(p => [p.x, p.y])),
         [[l,b,l,t], [r,t,r,b], [r,b,l,b], [l,t,r,t]]);
       for (const p of groups[0].map(cam.project)) {
         assert(ops.some(o => o.step === 2 && o.points.some(q => q.x === p.x && q.y === p.y)));

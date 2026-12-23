@@ -27,14 +27,14 @@ window.Sighting = (() => {
     const lift = smooth(Math.min(t, 1 - t) / (step === 0 ? .09 : .17));
     const positions = [];
     function read(x, y, angle) { positions.push({ x, y, angle }); }
-    if (step === 0) read(column.maxX, column.maxY + 10, 90);
+    if (step === 0) read(column.minX, column.maxY + 10, -90);
     // Step off whole units. The last placement shows the fractional remainder.
     const along = (length, place) => {
       for (let i = 0; i < Math.ceil(length / unit - 1e-6); i++) place(i * unit);
     };
     if (step !== 3) {
       const y = step === 2 && time < 2.4 ? box.minY - 9 : target.maxY + 10;
-      along(target.w, offset => read(target.maxX - offset, y, 90));
+      along(target.w, offset => read(target.minX + offset, y, -90));
     }
     if (step !== 2) {
       const x = target.maxX + 12;
@@ -45,8 +45,21 @@ window.Sighting = (() => {
       (t - start) / (.82 - start) * (positions.length - 1)));
     const a = positions[Math.floor(k)], b = positions[Math.ceil(k)];
     const u = smooth((k % 1) / .68);
-    const p = mix(a, b, u);
-    return { x: p.x, y: p.y + (1 - lift) * 1150, span, angle: a.angle + (b.angle - a.angle) * u };
+    // Transfer the locked reading about the thumb, not the point of the pencil.
+    const angle = a.angle + (b.angle - a.angle) * u;
+    const offset = deg => ({ x: -span * Math.sin(deg * Math.PI / 180),
+      y: span * Math.cos(deg * Math.PI / 180) });
+    function grip(p) {
+      const d = offset(p.angle);
+      return { x: p.x + d.x, y: p.y + d.y };
+    }
+    const thumb = mix(grip(a), grip(b), u);
+    const d = offset(angle);
+    // Wrist flexes within the grip. The forearm always reaches from the right.
+    const wrist = (angle + 45) * .49;
+    const sleeve = Math.atan2(1470 - thumb.y, 1730 - thumb.x) * 180 / Math.PI;
+    return { x: thumb.x - d.x, y: thumb.y - d.y + (1 - lift) * 1150,
+      span, angle, wrist, sleeve };
   }
 
   function locate(params, paper) {
@@ -95,7 +108,7 @@ window.Sighting = (() => {
     const [left, right, bottom, top] = extremes(projected.flat());
     const unit = PE.screenBounds(projected[2]).w;
     const units = length => (length / unit).toFixed(2);
-    note = '固定坐姿，伸直手臂，闭一只眼。笔杆平行画面，笔尖对齐立柱右边，拇指边缘卡住左边。保持这段距离从右往左比，整组约宽 ' +
+    note = '固定坐姿，伸直手臂，闭一只眼。笔杆平行画面，笔尖对齐立柱左边，拇指边缘卡住右边。保持这段距离从左往右比，整组约宽 ' +
       units(bounds.w) + ' 个柱宽。左右各留约一拇指。';
     const tl = { x: left.x, y: top.y }, tr = { x: right.x, y: top.y };
     const bl = { x: left.x, y: bottom.y }, br = { x: right.x, y: bottom.y };
@@ -106,7 +119,7 @@ window.Sighting = (() => {
     note = '拇指别松，转腕把笔竖过来。整组约高 ' + units(bounds.h) +
       ' 个柱宽。先落最低点，再定最高点，下面多留一点。';
     for (const p of [bottom, top]) tick(p, true, 16, .54);
-    note = '左右拉竖线，下沿和上沿拉水平线，四角接起来。这个外框只管画面占位，里面的底座仍要按透视收缩。';
+    note = '先悬笔走一遍，看准终点。用肩带动手臂，轻轻试出方向，长边分几笔接上。只修偏了的那段，保留浅痕。';
     for (const [a, b] of [[bl, tl], [tr, br], [br, bl], [tl, tr]]) {
       line(a, b, .32, 1.52, P.graphiteMid);
       result.at(-1).overshoot = 4;
@@ -239,6 +252,74 @@ window.Sighting = (() => {
     return o;
   }
 
+  // Split by travelled length, so a sampled box edge behaves just like a
+  // two-point line. Keep the original curve samples inside each short run.
+  function gestures(op) {
+    if (op.type !== 'polyline') return [op];
+    const p = op.points, lengths = [0];
+    for (let i = 1; i < p.length; i++) lengths.push(lengths[i - 1] + distance(p[i - 1], p[i]));
+    const length = lengths.at(-1);
+    if (length < 114) return [op];
+    const straight = length - distance(p[0], p.at(-1)) < .18;
+    const final = op.layer === 'final';
+    const frame = op.step === 0 && op.color === P.graphiteMid;
+    const guide = op.layer === 'marks' && !frame;
+    let seed = 7;
+    for (const c of op.id) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) >>> 0;
+    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    function point(d) {
+      if (d <= 0) return p[0];
+      if (d >= length) return p.at(-1);
+      const i = lengths.findIndex(x => x >= d);
+      return mix(p[i - 1], p[i], (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1]));
+    }
+    const pieces = [];
+    function run(start, stop, bend, pressure, kind) {
+      const a = point(start), b = point(stop);
+      const points = [a];
+      if (straight) {
+        const dir = Math.atan2(b.y - a.y, b.x - a.x);
+        for (const u of [.28, .57, .81]) {
+          const q = mix(a, b, u);
+          const drift = bend * Math.sin(Math.PI * u) * (.8 + .4 * rand());
+          points.push({ x: q.x - drift * Math.sin(dir), y: q.y + drift * Math.cos(dir) });
+        }
+      } else {
+        for (let i = 1; i < p.length - 1; i++)
+          if (lengths[i] > start && lengths[i] < stop) points.push(p[i]);
+      }
+      points.push(b);
+      pieces.push({ ...op, id: op.id + '-' + pieces.length, points, kind,
+        weight: .45 + (stop - start) / (155 + rand() * 75),
+        alpha: op.alpha * pressure, roughness: final ? .54 : .83 + .28 * rand(),
+        overshoot: final || !straight ? 0 : 1.5 + rand() * 3 });
+    }
+    // Broad arm-led searches precede selected edges. Most verification lines
+    // stay light and continuous. Do not build every edge from identical dashes.
+    const search = straight && !final && (frame || (!guide && length > 155 && rand() < .65));
+    if (search) {
+      const drift = (rand() < .5 ? -1 : 1) * Math.min(4.6, length * .014);
+      run(0, length * (.58 + .34 * rand()), drift, .58, 'search');
+      if (frame || length > 270) pieces[0].rehearsal = [p[0], p.at(-1)];
+    }
+    const reach = guide ? 330 : straight ? 160 + 85 * rand() : 115 + 80 * rand();
+    const count = Math.max(1, Math.ceil(length / reach));
+    let start = 0;
+    for (let i = 0; i < count; i++) {
+      const stop = i === count - 1 ? length : (i + .81 + .38 * rand()) * length / count;
+      const bend = (rand() - .5) * (final ? 1.2 : 3.4);
+      run(start, stop, bend, .76 + .24 * rand(), 'lay');
+      start = stop - Math.min(22, (stop - start) * (.07 + .11 * rand()));
+    }
+    if (!guide && count > 1 && (frame || rand() < .44)) {
+      // Return only over the uncertain section, within the visible run.
+      const stop = length * (.68 + .3 * rand());
+      run(Math.max(0, stop - 66 - 65 * rand()), stop, .75, final ? .35 : .55, 'correct');
+      pieces.at(-1).points.reverse();
+    }
+    return pieces;
+  }
+
   function schedule(ops, steps) {
     ops.notes = [];
     for (let i = 0; i < steps.length; i++) {
@@ -253,6 +334,10 @@ window.Sighting = (() => {
         const pts = op.points;
         const travel = last && pts ? distance(last, pts[0]) : 160;
         elapsed += .12 + Math.min(1.1, travel / 480);
+        if (op.rehearsal) {
+          op.hoverStart = elapsed;
+          elapsed += 1.8 + distance(...op.rehearsal) / 340;
+        }
         op.t0 = elapsed;
         elapsed += op.weight || 1;
         op.t1 = elapsed;
@@ -260,6 +345,7 @@ window.Sighting = (() => {
       }
       const scale = .96 / elapsed;
       for (const op of group) {
+        if (op.rehearsal) op.hoverStart *= scale;
         op.t0 *= scale;
         op.t1 *= scale;
       }
@@ -294,28 +380,17 @@ window.Sighting = (() => {
     return { ...source, steps, build(params) {
       const original = source.build(params);
       const ops = locate(params, source.paper).filter(o => o.step < start);
-      ops.paper = source.paper;
       for (const op of original) {
         if (op.step < start) continue;
         if (op.type === 'label') {
           if (op.text.includes('%') && ops.length) ops.at(-1).note = op.text;
           continue;
         }
-        const stroke = graphite(op);
-        // A loose first pass on long straight edges, followed by the accurate
-        // return stroke. Never offset a seam or a short contact segment.
-        if (op.layer === 'draft' && op.type === 'polyline' && op.points.length === 2 &&
-            op.color === P.graphiteMid && !op.dash && distance(...op.points) > 115) {
-          const [a, b] = op.points;
-          const m = mix(a, b, .54);
-          const offset = Math.sin(ops.length * 1.3) * 2.6;
-          ops.push({ ...stroke, id: 'trial-' + op.id, alpha: .16, width: 1.34,
-            roughness: 1.05, weight: .73, points: [a, { x: m.x + offset, y: m.y - offset }, b] });
-          stroke.points = [b, a];
-        }
-        ops.push(stroke);
+        ops.push(graphite(op));
       }
-      return schedule(ops, steps);
+      const strokes = ops.flatMap(gestures);
+      strokes.paper = source.paper;
+      return schedule(strokes, steps);
     }};
   }
   return { lesson, measure };
