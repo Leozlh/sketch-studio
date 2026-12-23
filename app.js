@@ -8,6 +8,11 @@
   'use strict';
 
   const SE = window.SketchEngine;
+  const studio = window.SphereStudies;
+  const mode = document.getElementById('switch-mode');
+  const split = document.getElementById('split-balls');
+  const resetView = document.getElementById('reset-view');
+  const tools = document.querySelector('.sphere-tools');
   const ALL_LESSONS = Object.assign({}, window.OrganicLessons, window.GeoLessons, window.StudioLessons);
 
   ALL_LESSONS['cone-cross'] = Sighting.lesson(ALL_LESSONS['cone-cross']);
@@ -163,6 +168,12 @@
   }
 
   function drawCurrentFrame() {
+    if (currentLesson.spheres) {
+      classroom.move(false, 0, {}, null);
+      studio.draw(ctx, currentLesson, stepFloat, visibleLayers);
+      updateStepUI(false);
+      return;
+    }
     const tip = SE.renderFrame(ctx, ops, stepFloat, visibleLayers, {
       showPencil: !classroom.active() && playing && stepFloat < numSteps() - 0.01,
     });
@@ -216,16 +227,25 @@
     // Perspective panel visibility
     perspPanel.hidden = !currentLesson.isPerspective;
     dragHint.hidden = !currentLesson.isPerspective;
-    canvas.classList.toggle('is-draggable', !!currentLesson.isPerspective);
+    canvas.classList.toggle('is-draggable', !!(currentLesson.isPerspective || currentLesson.spheres));
   }
 
   function loadLesson(id, options) {
     options = options || {};
-    const lesson = ALL_LESSONS[id];
+    const lesson = (!options.flat && studio.models[id]) || ALL_LESSONS[id];
     if (!lesson) return;
     if (dragging) endDrag({ pointerId: dragStart.id });
     currentLesson = lesson;
     StudyDesk.select(id);
+    mode.hidden = !studio.models[id];
+    mode.textContent = lesson.spheres ? '二维画法' : '三维拆解';
+    btnExportSvg.title = lesson.spheres ? "导出当前三维视图（SVG 内嵌 PNG）" : "导出 SVG（矢量笔触与文字，内嵌纸纹）";
+    tools.hidden = !lesson.spheres;
+    board.classList.toggle('sphere-view', !!lesson.spheres);
+    if (lesson.spheres) {
+      studio.reset(lesson);
+      split.value = '0';
+    }
     classroom.resetGaze();
     openModel.hidden = !lesson.paper;
     const paper = lesson.paper || { width: SE.WIDTH, height: SE.HEIGHT };
@@ -413,14 +433,28 @@
     drawCurrentFrame();
   });
 
+  mode.onclick = () => loadLesson(currentLesson.id, {flat: !!currentLesson.spheres});
+  split.oninput = () => {
+    pause(false);
+    studio.pose.spread = Number(split.value) / 100;
+    drawCurrentFrame();
+  };
+  resetView.onclick = () => {
+    studio.reset(currentLesson);
+    split.value = '0';
+    drawCurrentFrame();
+  };
+
   // Direct canvas dragging for perspective lessons
   let cameraFrame = null;
   function flushCamera() {
     if (cameraFrame === null) return;
     cancelAnimationFrame(cameraFrame);
     cameraFrame = null;
-    syncCamReadouts();
-    rebuildOps();
+    if (!currentLesson.spheres) {
+      syncCamReadouts();
+      rebuildOps();
+    }
     drawCurrentFrame();
   }
   let dragging = false;
@@ -428,18 +462,25 @@
   let dragCamStart = null;
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (dragging || e.button !== 0 || !currentLesson.isPerspective) return;
+    if (dragging || e.button !== 0 || !(currentLesson.isPerspective || currentLesson.spheres)) return;
     dragging = true;
     dragStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    dragCamStart = Object.assign({}, camParams);
+    if (currentLesson.spheres) pause(false);
+    dragCamStart = Object.assign({}, currentLesson.spheres ? studio.pose : camParams);
     canvas.classList.add('is-dragging');
     canvas.setPointerCapture(e.pointerId);
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging || e.pointerId !== dragStart.id || !currentLesson.isPerspective) return;
+    if (!dragging || e.pointerId !== dragStart.id) return;
     const dx = e.clientX - dragStart.x;
     const dy = e.clientY - dragStart.y;
+    if (currentLesson.spheres) {
+      studio.pose.yaw = dragCamStart.yaw + dx * 6 / canvas.clientWidth;
+      studio.pose.pitch = Math.max(-1.45, Math.min(1.45, dragCamStart.pitch + dy * 4 / canvas.clientWidth));
+      cameraFrame ??= requestAnimationFrame(flushCamera);
+      return;
+    }
     camParams.yawDeg = Math.max(
       Number(ctrlYaw.min),
       Math.min(Number(ctrlYaw.max), dragCamStart.yawDeg + dx * 0.14),
@@ -505,14 +546,17 @@
     const snapshot = document.createElement('canvas');
     snapshot.width = canvas.width;
     snapshot.height = canvas.height;
-    SE.renderFrame(snapshot.getContext('2d'), ops, stepFloat, visibleLayers, { showPencil: false });
+    if (currentLesson.spheres) snapshot.getContext('2d').drawImage(canvas, 0, 0);
+    else SE.renderFrame(snapshot.getContext('2d'), ops, stepFloat, visibleLayers, { showPencil: false });
     snapshot.toBlob((blob) => {
       if (blob) downloadBlob(blob, name);
     }, 'image/png');
   });
 
   btnExportSvg.addEventListener('click', () => {
-    const svg = SE.exportSVG(ops, stepFloat, visibleLayers, currentLesson.title);
+    const svg = currentLesson.spheres
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700"><image width="1120" height="700" href="${canvas.toDataURL()}"/></svg>`
+      : SE.exportSVG(ops, stepFloat, visibleLayers, currentLesson.title);
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     downloadBlob(blob, `${currentLesson.id}-step${activeStepIndex() + 1}.svg`);
   });

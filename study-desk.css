@@ -208,3 +208,15 @@
   .study-desk .swatch { width: 9px; }
   .study-desk .legend-item { gap: 2px; }
 }
+
+.sphere-view .legend-item { display: none; }
+.sphere-tools, .sphere-tools label { display: inline-flex; align-items: center; gap: 10px; }
+.sphere-tools { gap: 20px; }
+.sphere-tools input { accent-color: #c0ddc9; cursor: pointer; }
+.sphere-tools button { background: transparent; font: inherit; color: inherit; border: 0; cursor: pointer; }
+.sphere-tools button:hover { text-decoration: underline; }
+#switch-mode { white-space: nowrap; color: var(--accent); }
+@media(max-width:500px) {
+  .sphere-tools, .sphere-tools label { gap: 5px; }
+  .sphere-tools input { width: 76px; }
+}

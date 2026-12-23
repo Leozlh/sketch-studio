@@ -73,6 +73,10 @@ window.StudyDesk = (() => {
           thumb.setAttribute('aria-hidden', 'true');
           button.querySelector('.step-text').before(thumb);
         }
+        if (lesson.spheres) {
+          SphereStudies.thumb(thumb.getContext('2d'), lesson, index);
+          return;
+        }
         SketchEngine.renderFrame(ctx, lines, index + 1, {}, {});
         const showComparison = !portrait && index === lesson.steps.length - 1;
         const mini = thumb.getContext('2d');
