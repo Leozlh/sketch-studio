@@ -4,7 +4,7 @@ window.Hatching = (() => {
   'use strict';
   const PE = PerspectiveEngine;
   const scale = .4;
-  function build(scene, paper, step, brief = false) {
+  function build(scene, paper, step) {
     const w = Math.ceil(paper.width * scale), h = Math.ceil(paper.height * scale);
     const surface = new Uint8Array(w * h), darkness = new Float32Array(w * h);
     const { groups, cam, solids } = scene;
@@ -52,28 +52,23 @@ window.Hatching = (() => {
     let state = 721;
     const random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296);
     const strokes = [];
-    function pass(id, angle, spacing, threshold, pressure, note, mask = darkness, style = {}) {
+    function pass(id, angle, spacing, threshold, pressure, note, mask = darkness) {
       const b = id ? bounds[id - 1] : { minX: 0, minY: 0, w: paper.width, h: paper.height };
       const cx = b.minX + b.w / 2, cy = b.minY + b.h / 2;
       const radius = Math.hypot(b.w, b.h) / 2 + 3;
-      const apex = angle === null ? cam.project(groups[1].at(-1)) : null;
-      const extent = apex ? b.w * .55 : radius;
       const runs = [];
-      for (let d = -extent; d < extent; d += spacing * (.85 + .3 * random())) {
+      for (let d = -radius; d < radius; d += spacing * (.85 + .3 * random())) {
         const a = (angle + .72 * (random() - .5)) * Math.PI / 180;
         const dx = Math.cos(a), dy = Math.sin(a);
-        // d is a distance along the baseline for the fan, not an angle.
-        const point = apex
-          ? u => ({ x: apex.x + (cx + d - apex.x) * (u + radius) / b.h, y: apex.y + u + radius })
-          : u => ({ x: cx - d * dy + u * dx, y: cy + d * dx + u * dy });
+        const point = u => ({ x: cx - d * dy + u * dx, y: cy + d * dx + u * dy });
         let start = null, sum = 0, count = 0;
-        const reach = style.reach ? style.reach * (.62 + random() * .65) : 85 + random() * 78;
+        const reach = 85 + random() * 78;
         for (let u = -radius; u <= radius + 3; u += 2) {
           const p = point(u);
           const k = Math.floor(p.y * scale) * w + Math.floor(p.x * scale);
           const inside = p.x > 3 && p.x < paper.width - 3 && p.y > 3 && p.y < paper.height - 3 &&
             surface[k] === id && mask[k] > threshold;
-          if (inside && count && Math.abs(mask[k] - sum / count) > (style.toneBreak ?? .21)) {
+          if (inside && count && Math.abs(mask[k] - sum / count) > .21) {
             if (u - start > 5) runs.push({ a: point(start), b: point(u), tone: sum / count });
             start = null;
             sum = count = 0;
@@ -110,38 +105,11 @@ window.Hatching = (() => {
         last = points[1];
         strokes.push({ id: 'tone-' + strokes.length, step, layer: 'shade', type: 'polyline',
           points, note, kind: 'hatching', color: SketchEngine.PALETTE.graphite,
-          width: (style.width ?? 2.05) + random() * .78, roughness: .57, doublePass: false,
+          width: 2.05 + random() * .78, roughness: .57, doublePass: false,
           alpha: pressure * tone * (.86 + .14 * random()),
           weight: .075 + Math.hypot(b.x - a.x, b.y - a.y) / 730 });
       }
     }
-    if (brief) {
-      // A structural study needs a value distinction at each turn, not a
-      // uniform finish. Keep one open pass per form and a few contact marks.
-      const broad = { reach: 248, width: 2.25, toneBreak: .43 };
-      const turn = { reach: 230, width: 2.45 };
-      const contact = { reach: 94, width: 2.75 };
-      pass(1, -78, 3, .57, .95, '对照底座的两条竖棱，暗侧面压深，顶面留白。', darkness, broad);
-      pass(1, -44, 26, .12, .56, '正面轻带几笔，保留棱线和纸白。', darkness, broad);
-      pass(2, null, 14, .32, .84, '顺锥身母线向锥尖收拢，穿插处提笔。', darkness, broad);
-      pass(2, null, 10, .74, .88, '收紧明暗交界线，外侧留一点反光。', darkness, turn);
-      pass(4, 3, 7, .45, .84, '沿横柱轻排背光面，认清两段可见的母线。', darkness, broad);
-      pass(2, -36, 5, .16, .94, '横柱挡住窗光，影子贴着锥面转折。', cast, contact);
-      pass(4, 22, 4.6, .16, .94, '锥身落在横柱上的投影随柱面转弯。', cast, contact);
-      pass(1, -24, 4.5, .25, .95, '压住锥底在顶面上的投影，注意探出的部分。', cast, contact);
-      pass(3, -88, 10, .37, .78, '沿立柱母线轻铺暗部，两侧留出亮面和反光。', darkness, broad);
-      pass(3, -86, 5.5, .76, .92, '交界线顺柱身延伸，向两侧减轻。', darkness, turn);
-      pass(0, -7, 15, .27, .73, '横向带出桌面投影，远端放轻。', darkness, broad);
-      pass(0, -14, 7, .72, .94, '压实两处接触影，最后比较整组的落脚点。', darkness, contact);
-      // Quick sweeps have a minimum touch-down time. Longer strokes
-      // still take longer and retain their own lift before the next one.
-      for (const op of strokes) {
-        const [a, b] = op.points;
-        op.weight = .077 + Math.hypot(b.x - a.x, b.y - a.y) / 1190;
-      }
-      return strokes;
-    }
-
     const planes = [
       [1, -55, '分出底座顶面的亮、正面的灰和侧面的暗。'],
       [2, -78, '顺锥面铺灰，向锥尖收拢，保留受光面。'],

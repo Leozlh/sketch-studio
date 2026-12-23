@@ -334,12 +334,17 @@ window.Sighting = (() => {
     return pieces;
   }
 
+  // Measure the path on paper, including the turn of an ellipse or seam.
+  function arcLengths(points) {
+    const lengths = [0];
+    for (let i = 1; i < points.length; i++)
+      lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
+    return lengths;
+  }
+
   function schedule(ops, steps) {
     ops.notes = [];
     ops.motionSeconds = [];
-    // Drawing weights are converted to seconds once. Carry the last point
-    // across chapter boundaries so a change of subject allows for the reach.
-    const secondsPerUnit = .29;
     let last;
     for (let i = 0; i < steps.length; i++) {
       const group = ops.filter(o => o.step === i);
@@ -347,36 +352,50 @@ window.Sighting = (() => {
       const shading = group.some(o => o.kind === 'hatching');
       let elapsed = 0, current;
       for (const op of group) {
-        if (op.note && op.note !== current) {
+        const pts = op.points;
+        const travel = last ? distance(last, pts[0]) : 160;
+        const newTask = op.note && op.note !== current;
+        if (newTask) {
           current = op.note;
           notes.push({ at: elapsed, text: current });
         }
-        const pts = op.points;
-        const travel = last && pts ? distance(last, pts[0]) : 160;
-        const liftSeconds = shading ? .038 + travel / 1050 : .05 + travel / 1080;
-        elapsed += shading ? liftSeconds : liftSeconds / secondsPerUnit;
-        if (op.rehearsal) {
-          op.hoverStart = elapsed;
-          // Rehearse the whole line in both directions before touching down.
-          elapsed += (.36 + 2 * distance(...op.rehearsal) / 1100) / secondsPerUnit;
+        if (shading) {
+          // Retain the complete tonal study's cadence and individual pressures.
+          elapsed += .038 + travel / 1050;
+          op.t0 = elapsed;
+          elapsed += op.weight;
+        } else {
+          const lengths = arcLengths(pts);
+          const length = lengths.at(-1);
+          const curved = length - distance(pts[0], pts.at(-1)) > 1.5;
+          const precise = curved || op.layer === 'final' || op.kind === 'correct';
+          // Look for the next landmark, move the hand and settle at the start.
+          elapsed += .18 + travel / 490 + (newTask ? .48 : 0);
+          const check = op.step > 0 && op.kind !== 'correct' &&
+            (curved && length > 42 || length > 125 || (newTask && length > 55));
+          if (check && !op.rehearsal) op.rehearsal = pts;
+          if (op.rehearsal) {
+            op.hoverStart = elapsed;
+            op.pathLengths = op.rehearsal === pts ? lengths : arcLengths(op.rehearsal);
+            elapsed += .44 + 2 * op.pathLengths.at(-1) / (curved ? 245 : 410);
+          }
+          op.t0 = elapsed;
+          // Short ticks remain brisk. Allow extra control around tangencies
+          // and where a visible intersection turns behind a surface.
+          elapsed += .2 + length / (precise ? 154 : 254) + .18 * (op.weight || 1);
         }
-        op.t0 = elapsed;
-        const weight = op.weight || 1;
-        elapsed += shading ? weight : Math.max(weight, distance(pts[0], pts.at(-1)) / (900 * secondsPerUnit));
         op.t1 = elapsed;
-        if (pts) last = pts.at(-1);
+        last = pts.at(-1);
       }
-      // Give long moves and rehearsals time to travel, even in steps
-      // made up of only a few gestures.
-      if (!shading) ops.motionSeconds[i] = elapsed * secondsPerUnit / .96;
-      if (shading) ops.shadeSeconds = elapsed + .85;
-      const scale = shading ? 1 / ops.shadeSeconds : .96 / elapsed;
+      const seconds = elapsed + (shading ? .85 : .5);
+      if (shading) ops.shadeSeconds = seconds;
+      else ops.motionSeconds[i] = seconds;
       for (const op of group) {
-        if (op.rehearsal) op.hoverStart *= scale;
-        op.t0 *= scale;
-        op.t1 *= scale;
+        if (op.rehearsal) op.hoverStart /= seconds;
+        op.t0 /= seconds;
+        op.t1 /= seconds;
       }
-      for (const note of notes) note.at = i + note.at * scale;
+      for (const note of notes) note.at = i + note.at / seconds;
     }
     return ops;
   }
@@ -405,9 +424,9 @@ window.Sighting = (() => {
       steps[16].tip = '轻提底稿。立柱底圆只压实朝前的弧，背弧藏在柱身后。再沿横柱检查交线，转到背面就提笔。';
     }
     Object.assign(steps.at(-1), {
-      title: '轻铺暗面，交代穿插',
-      short: '少量排线点明转折和接触影',
-      tip: '先看各个面的朝向，再看横柱与锥身怎样互相挡光。暗部留出反光，最后压住底脚，保留结构线。'
+      title: '分三大面，叠出五大调子',
+      short: '铺暗面、推灰调，再刻画互投影',
+      tip: '先比较亮面和暗面，再顺形体叠出灰面与明暗交界线。保留暗部反光，沿锥面与柱面画出互投影，最后压实底脚。'
     });
     return { ...source, steps, build(params) {
       const original = source.build(params);
@@ -422,12 +441,12 @@ window.Sighting = (() => {
       }
       const strokes = ops.flatMap(gestures);
       // Keep the full ellipses for construction. Lift the underdrawing
-      // during the contour pass, before adding the light finish.
+      // during the contour pass, before the full tonal study.
       strokes.cleanup = { fadeAfter: steps.length - 2, fadeDur: .96, fadeTo: .09 };
       for (const stroke of strokes) {
         if (stroke.layer === 'draft' || stroke.layer === 'marks') stroke.cleanup = strokes.cleanup;
       }
-      strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1, true));
+      strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1));
       strokes.paper = source.paper;
       return schedule(strokes, steps);
     }};

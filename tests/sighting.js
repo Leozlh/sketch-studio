@@ -140,7 +140,23 @@ const structureSeconds = lesson.steps.slice(0, -1).reduce((sum, st, i) => {
   const duration = marks.reduce((t, o) => t + .36 + (o.rehearsal ? .85 : 0), 0);
   return sum + Math.max(duration, drawing.motionSeconds[i], st.seconds || lesson.seconds || 2.65);
 }, 0);
-assert(drawing.shadeSeconds < .5 * structureSeconds, 'Shading should take under a third of drawing time');
+// Keep every generated stroke and its original drawing time. The
+// structure segment must grow independently of the tonal study.
+const full = Hatching.build(scene, source.paper, lesson.steps.length - 1);
+const played = drawing.filter(o => o.kind === 'hatching');
+assert.equal(played.length, full.length);
+for (const [i, op] of played.entries()) {
+  assert.deepEqual(op.points, full[i].points);
+  assert(Math.abs((op.t1 - op.t0) * drawing.shadeSeconds - full[i].weight) < 1e-8);
+}
+assert(structureSeconds > drawing.shadeSeconds);
+assert(drawing.some(op => op.rehearsal?.length > 5 && op.layer === 'final'));
+for (const op of drawing.filter(op => op.rehearsal)) {
+  assert(op.hoverStart >= 0 && op.hoverStart < op.t0);
+  assert.equal(op.pathLengths.length, op.rehearsal.length);
+  assert(op.pathLengths.at(-1) > 0);
+  assert(op.layer !== 'shade');
+}
 console.log('Structure / shading seconds', Math.round(structureSeconds), Math.round(drawing.shadeSeconds));
 for (const [s, pixels] of shadowMap) {
   assert(pixels.reduce((a, b) => a + b) > 250);

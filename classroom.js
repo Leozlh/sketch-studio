@@ -44,7 +44,7 @@ window.Classroom = (() => {
     let extents;
     function compare(time) {
       const step = Math.floor(time);
-      measure.hidden = !glance || !active() || step > 4;
+      measure.hidden = !glance || glance.review || !active() || step > 4;
       if (measure.hidden) return;
       const { elapsed, rise, hold } = glance;
       const t = (elapsed - rise) / hold;
@@ -99,7 +99,7 @@ window.Classroom = (() => {
         if (!cue || cue.at > end) return end;
         if (cue.at >= Math.floor(time) + 1) return cue.at;
         cueIndex++;
-        glance = { elapsed: 0, hold: cue.hold, rise: cue.at === 0 ? 0 : .56 };
+        glance = { elapsed: 0, review: !!cue.review, hold: cue.hold, rise: cue.at === 0 ? 0 : .56 };
         time = cue.at;
       }
       glance.elapsed += elapsed;
@@ -156,8 +156,8 @@ window.Classroom = (() => {
         if (op.kind === 'hatching') durations[op.step] = ops.shadeSeconds;
         else durations[op.step] = (durations[op.step] || 0) + .36;
         if (op.rehearsal) {
-          const [from, to] = op.rehearsal;
-          gestures.push({ layer: op.layer, from, to: from, aim: to,
+          const from = op.rehearsal[0];
+          gestures.push({ layer: op.layer, from, to: from, path: op.rehearsal, lengths: op.pathLengths,
             start: op.step + op.hoverStart, end: op.step + op.t0 });
           durations[op.step] += .85;
         }
@@ -190,9 +190,22 @@ window.Classroom = (() => {
         phase = op.note;
         penUp = op.t1;
       }
+      // Recheck longer construction sequences at a real pen lift. A brief
+      // visual check does not require raising the measuring pencil again.
+      for (const [step, seconds] of ops.motionSeconds.entries()) {
+        let last = 0;
+        for (const op of ops) {
+          if (op.step !== step) continue;
+          if ((op.t1 - last) * seconds < 17 || (1 - op.t1) * seconds < 7) continue;
+          const at = step + op.t1;
+          if (cues.some(c => Math.abs(c.at - at) * seconds < 9)) continue;
+          cues.push({ at, review: true, hold: 1 });
+          last = op.t1;
+        }
+      }
       if (!cues.some(cue => cue.at === 3)) cues.push({ at: 3 });
       cues.sort((a, b) => a.at - b.at);
-      for (const cue of cues) if (cue.at < 5) cue.hold = cue.at === 0 ? 5.6 : 2.65;
+      for (const cue of cues) if (!cue.review && cue.at < 5) cue.hold = cue.at === 0 ? 5.6 : 2.65;
     }
 
     function seconds(step) {
@@ -214,12 +227,15 @@ window.Classroom = (() => {
       let point = tip, lift = 0, strokeTilt = next?.tilt || 0;
       if (!point && next && time >= next.start) {
         const t = (time - next.start) / (next.end - next.start);
-        if (next.aim) {
-          // Sweep to the intended endpoint and back without depositing graphite.
-          const u = Math.sin(Math.PI * t) ** 2;
+        if (next.path) {
+          // Follow the same arc as the eventual mark. A straight chord
+          // across an ellipse would rehearse a different hand movement.
+          const d = next.lengths.at(-1) * Math.sin(Math.PI * t) ** 2;
+          const k = Math.max(1, next.lengths.findIndex(len => len >= d));
+          const a = next.path[k - 1], b = next.path[k];
+          const f = (d - next.lengths[k - 1]) / (next.lengths[k] - next.lengths[k - 1] || 1);
           lift = Math.sin(Math.PI * t);
-          point = { x: next.from.x + (next.aim.x - next.from.x) * u,
-            y: next.from.y + (next.aim.y - next.from.y) * u - 5 * lift };
+          point = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 5 * lift };
         } else point = t < .5 ? next.from : next.to;
       } else if (!point && next && previous) {
         // A fractional step is not a unit of time. In particular the
