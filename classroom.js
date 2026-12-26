@@ -13,10 +13,10 @@ window.Classroom = (() => {
     };
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     // The broad penumbra and the short contact shadow both start at y=0.
-    for (const [offset, blur, alpha] of [[.72, 14, .32], [.13, 6, .4], [.012, 2, .63]]) {
+    for (const [offset, blur, alpha] of [[.76, 15, .28], [.15, 6, .36], [.014, 2, .56]]) {
       ctx.save();
       ctx.filter = 'blur(' + blur + 'px)';
-      ctx.fillStyle = 'rgba(36,21,17,' + alpha + ')';
+      ctx.fillStyle = 'rgba(42,35,28,' + alpha + ')';
       for (const group of [scene.groups[0], scene.groups[2]]) {
         const hull = PerspectiveEngine.hull(group.map(p => project(ModelView.floorPoint(p, offset))));
         ctx.beginPath();
@@ -111,15 +111,15 @@ window.Classroom = (() => {
     }
 
     function planLooks() {
-      // Shape changes merit a longer look. Recheck long constructions at a
-      // real pen lift, after the first set of corners or contacts is placed.
+      // Shape changes merit a longer look. Recheck proportions after ALL points
+      // are located (step 5 boundary), and at each new solid or shadow pass.
       cues = [];
-      const steps = [0, 1, 2, 4, 6, 8, 9, 10, 11, 13, 14, 16, 17, 18];
+      const steps = [0, 1, 2, 4, 5, 6, 8, 9, 12, 13, 15, 16, 17];
       for (const step of steps) {
-        cues.push({ at: step, hold: step === 0 ? 2.2 : [4, 8, 13, 16].includes(step) ? 1.25 : .78 });
-        if (![2, 4, 10, 11, 14, 16].includes(step)) continue;
-        const stroke = gestures.find(g => g.end >= step + .45 && g.end < step + .72);
-        if (stroke) cues.push({ at: stroke.end, hold: .72 });
+        cues.push({ at: step, hold: step === 0 ? 2.1 : [5, 12, 15, 17].includes(step) ? 1.25 : 0.78 });
+        if (![2, 4, 9, 10, 13, 15].includes(step)) continue;
+        const stroke = gestures.find((g) => g.end >= step + 0.45 && g.end < step + 0.72);
+        if (stroke) cues.push({ at: stroke.end, hold: 0.72 });
       }
     }
 
@@ -236,7 +236,12 @@ window.Classroom = (() => {
           const f = (d - next.lengths[k - 1]) / (next.lengths[k] - next.lengths[k - 1] || 1);
           lift = Math.sin(Math.PI * t);
           point = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 5 * lift };
-        } else point = t < .5 ? next.from : next.to;
+        } else {
+          point = {
+            x: next.from.x + (next.to.x - next.from.x) * t,
+            y: next.from.y + (next.to.y - next.from.y) * t,
+          };
+        }
       } else if (!point && next && previous) {
         // A fractional step is not a unit of time. In particular the
         // shading chapter can last many times longer than a drawing step.
@@ -278,9 +283,10 @@ window.Classroom = (() => {
         (glance ? glance.elapsed < glance.rise : cues[cueIndex]?.at === time);
       const detail = detailSteps.has(Math.floor(time) - (rising ? 1 : 0));
       hand.classList.toggle('overhand', !detail);
-      const angle = (detail ? 8 : 12) - point.y * .018 + point.x * .009 + lift * 4 + strokeTilt;
+      const angle = (detail ? 8 : 12) - point.y * 0.018 + point.x * 0.009 + lift * 4 + strokeTilt;
       hand.style.left = point.x / 8 + '%';
       hand.style.top = point.y / 10.6 + '%';
+      hand.style.setProperty('--hand-lift', lift.toFixed(3));
       hand.style.transform = `translate(calc(-1 * var(--tip-x)), calc(-1 * var(--tip-y))) rotate(${angle}deg)`;
     }
     return { active, prepare, move, seconds, advance, resetGaze };

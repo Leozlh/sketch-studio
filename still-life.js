@@ -231,6 +231,27 @@
       '比较柱面和锥面谁更靠近眼睛。只留下能看见的交线，擦掉内部母线和被横柱挡住的立锥轮廓。',
     ],
   ];
+  // Strict atelier "先完成全部点的定位，再分块起稿" steps for the final seated classroom scene.
+  const classroomSteps = [
+    ['四点定构图', '以立柱宽为尺，宁上勿下', '竖着用纸，先以立柱宽度为标准尺比出整组宽高，从左右纸边各留约一拇指。先落最低点留出桌面空间，再定最高点，悬笔试画后轻拉大外框。'],
+    ['分出各体块占位', '比宽窄、高低与负形间距', '在大外框内用淡长线切出底座、立锥、立柱、横柱各自的大占位与空隙（负形），核对锥尖偏左、圆锥底前缘探出底座、横柱轴线微斜的整体关系。'],
+    ['找齐底座八个角点', '先定近角斜度，再推透视', '按两点透视规律先找最近的前顶角，举笔比出左右顶棱斜度（越靠视平线越平缓、越远离视平线越陡）；底面四角由顶角垂直下落核对，先定准八角再连线。'],
+    ['找齐锥心与底圆切点', '锥尖吊垂线，侧棱定前后深度', '圆锥不落在底座正中，而是偏左靠前。先从锥尖垂直吊中轴，再沿底座侧棱量前后位置并顺顶面横棱退线交出锥心，定出外切方框四切点并看清前缘探出量。'],
+    ['找齐立柱与横柱定位点', '先立中轴对称，再量开口与端面', '先立右侧立柱的竖直中轴线保对称，再标出左右竖切线与顶底开口极点（俯视下底圆离视平线远、开口更圆）；最后对照锥尖垂线定出横柱两端圆心与端面中心。'],
+    ['底座：对照八点连棱', '画透明体，检验透视收敛', '对照八个角点先连可见的顶面、前竖棱与底边，再极轻带出被挡住的背面透视棱（画透明体），检查上下角点是否垂直对齐、同组平行棱是否一致向灭点微收。'],
+    ['圆锥：套方框切八边形', '圆藏于透视方框，切角找八点', '过四个切点按底座两组透视方向轻画外切方框，连对角线检验交点是否压在锥心上，再沿透视方向切去四个角，补齐共八个圆周切点。'],
+    ['圆锥：分弧画底，连锥尖', '圆转过八点，两侧光滑相切', '放松手腕分四段轻擦过八个切点画出底圆（左右两端圆润转弯，切忌画尖成枣核），再从锥尖向底圆两侧作光滑切线，接触处自然过渡不折角。'],
+    ['立柱：拉中轴、竖切线与外框', '以中轴对称，对比下圆上扁', '沿立柱竖直中轴线核对左右两条竖切线对称，过上下极点作水平线合成顶、底两个外接框；直观对比：下框更高（离视平线远 → 更圆），上框更扁（离视平线近 → 更扁）。'],
+    ['立柱：底圆就地切角', '十字轴线定对称，近扁远圆', '先连十字轴线与对角线找到圆心，确认水平长轴垂直于立柱中轴。俯视下底圆离视平线更远、开口最圆，前半弧略宽于后半弧；沿半对角线约七成处切角走弧，两端绝不画尖。'],
+    ['立柱：顶圆单独切角', '离视平线更近，开口明显更扁', '顶圆比底圆更靠近视平线，开口要明显更扁（近扁远圆）。同样先画十字轴线与对角线，沿半对角线约七成处切角走弧，检查左右两端与竖边光滑相切。'],
+    ['立柱：收两侧母线与近弧', '检查相切，分清可见与背弧', '核对顶、底椭圆与两侧竖边光滑相切、不留硬拐角。底圆只强化朝前可见的近弧，背弧藏在柱身后轻留作结构参考；俯视保留完整顶圆，平视压成直线。'],
+    ['横柱：连横轴与两端方框', '找准两轴交点，方框垂直横轴', '把横柱两端圆心连成倾斜横中轴（看清它与圆锥竖中轴的穿插高度），在垂直于横轴的两个端面分别套上透视方框——端面长轴随横轴微斜，不是死竖直。'],
+    ['横柱：两端分别割圆', '等大圆因视角夹角开口不同', '在两个端面方框内连对角线与十字中线、切角画弧。两端实际半径相同，因与视线夹角不同，画面上开口宽窄与倾斜感不同，且两端转折保持圆润。'],
+    ['横柱：轻接两条公切母线', '先画穿通，核对平行透视', '沿两端椭圆的上下公切线轻轻画通横柱柱身（先画穿再找交线），确认两条公切母线与横中轴一致收向同一透视灭点。'],
+    ['找穿入与穿出交点', '沿对应母线推出马鞍相贯线', '在横柱两端圆周取 8 对对应点连出辅助母线，每条母线在圆锥斜面穿入、穿出各得一交点；顺点连出两圈马鞍形相贯曲线，注意圆锥上窄下宽带来的曲率变化。'],
+    ['辨清遮挡，复勾结构线', '近实远虚，转折与穿插压实', '轻提辅助底稿完成结构定型：淡去内部母线、立柱底圆背弧与被挡住的锥身；用线遵循“近实远虚、转折卡点、穿插压实”，前棱与底边稳重，远边与高处受光边透气。'],
+    ['分三大面，叠出五大调子', '先二分暗部与投影，再推灰面', '遵循“先二分、后灰面、再深入”：先找明暗交界线与大投影并统一铺暗部（反光绝不亮过灰面），再由暗向亮柔和过渡出灰面，最后刻画互投影与着地接触缝。'],
+  ];
   const finish = [
     '收线，轻带投影',
     '压实近边，略示落地',
@@ -308,7 +329,730 @@
     return { rect, center, cuts, circle };
   }
 
+  // Dedicated seated classroom build: finishes ALL key point locating (steps 0..4)
+  // before drawing ANY closed solid or block-in silhouette (steps 5..14), then
+  // resolves intersections (15..16) and realistic window-lit graphite shading (17).
+  function buildClassroomCross(params) {
+    const { cam, groups, solids } = scene(params, true);
+    const proj = cam.project,
+      eye = cam.camPos,
+      base = PE.buildBox(cam, box);
+    const ops = [];
+    ops.paper = paper;
+    let step = 0;
+
+    function add(type, data, weight = 1) {
+      ops.push({ id: 'cc-' + ops.length, step, type, weight, ...data });
+    }
+    function pencil(points, style = {}, weight = 1) {
+      if (points.length < 2) return;
+      add(
+        'polyline',
+        {
+          points,
+          layer: 'draft',
+          color: P.graphiteMid,
+          width: 1.2,
+          alpha: 0.7,
+          roughness: 0.68,
+          fadeAfter: step + 1.15,
+          fadeTo: 0.08,
+          ...style,
+        },
+        weight,
+      );
+    }
+    const draw = (ps, style, w) => pencil(ps.map(proj), style, w);
+    const dotAt = (p, layer = 'marks', color = P.red, fadeAfter = step + 1.4, r = 2.9) =>
+      add('dot', { x: p.x, y: p.y, r, layer, color, fadeAfter, fadeTo: 0 }, 0.34);
+    const axis = { layer: 'marks', color: P.red, dash: [8, 4], width: 1.05, fadeTo: 0.07 };
+    const guide = { layer: 'draft', color: P.blue, width: 1.22, alpha: 0.72 };
+    const label = (x, y, text, fadeAfter = step + 1.1) =>
+      add(
+        'label',
+        {
+          x,
+          y,
+          text,
+          font: '600 21px "PingFang SC", system-ui, sans-serif',
+          layer: 'marks',
+          align: 'center',
+          color: P.teal,
+          fadeAfter,
+          fadeTo: 0,
+        },
+        0.4,
+      );
+    const tick = (p, h, len = 11, color = P.blue, fadeAfter = step + 2.4) => {
+      const dx = h ? len : 0,
+        dy = h ? 0 : len;
+      pencil(
+        [
+          { x: p.x - dx, y: p.y - dy },
+          { x: p.x + dx, y: p.y + dy },
+        ],
+        { layer: 'marks', color, alpha: 0.9, width: 1.6, overshoot: 2, fadeAfter, fadeTo: 0 },
+        0.48,
+      );
+    };
+    function ink(path, objects = solids, style = {}) {
+      for (const run of visibleRuns(path, objects, eye)) {
+        const pts = run.map(proj);
+        const bounds = PE.screenBounds(pts);
+        if (bounds.w + bounds.h < 0.35) continue;
+        const depth = pts[Math.floor(pts.length / 2)].depth;
+        pencil(
+          pts,
+          {
+            color: P.graphite,
+            width: (2.25 * cam.dist) / depth,
+            layer: 'final',
+            roughness: 0.42,
+            alpha: 0.95,
+            fadeAfter: null,
+            ...style,
+          },
+          Math.max(0.4, Math.min(2, (bounds.w + bounds.h) / 118)),
+        );
+      }
+    }
+    function limits(points) {
+      return ['x', 'x', 'y', 'y'].map((k, i) =>
+        points.reduce((a, b) => ((i === 0 || i === 3 ? b[k] < a[k] : b[k] > a[k]) ? b : a)),
+      );
+    }
+    function square(s, top = false) {
+      return PE.buildCuttingCircle(cam, top ? end(s) : s.base, s.u, s.v, s.r);
+    }
+    function frameCircle(cc, fadeAfter) {
+      const q = cc.sqCorners;
+      for (const i of [3, 0, 1, 2])
+        pencil([q[i], q[(i + 1) % 4]], { ...guide, fadeAfter, overshoot: 3.2 }, 0.8);
+    }
+    function cut(cc, fadeAfter = step + 1.2) {
+      for (const pair of [cc.sqCorners, cc.midpoints]) {
+        for (const i of [0, 1]) pencil([pair[i], pair[i + 2]], { ...guide, alpha: 0.52, fadeAfter }, 0.78);
+        if (pair === cc.sqCorners) dotAt(cc.center, 'marks', P.red, fadeAfter);
+      }
+      cc.midpoints.forEach((p) => dotAt(p, 'marks', P.red, fadeAfter));
+      for (let i = 0; i < 4; i++) {
+        pencil(
+          [cc.octCorners[(2 * i + 7) % 8], cc.octCorners[2 * i]],
+          { ...guide, color: P.red, width: 1.48, fadeAfter },
+          0.72,
+        );
+        dotAt(cc.diagCirclePts[i], 'marks', P.teal, fadeAfter);
+      }
+    }
+    function sketchCircle(cc, fadeAfter) {
+      const ringPts = cc.circle.concat(cc.circle[0]);
+      for (let i = 0; i < 4; i++) {
+        const n = cc.circle.length / 4;
+        pencil(
+          ringPts.slice(i * n, (i + 1) * n + 1),
+          { width: 1.5, roughness: 0.44, fadeAfter, fadeTo: 0 },
+          1.25,
+        );
+      }
+    }
+
+    // Precompute exact 3D points so Steps 0..4 locate EVERYTHING before Steps 5..14 construct!
+    const fromRight = cam.yawDeg < 0;
+    const order = fromRight ? [6, 7, 4, 5] : [7, 6, 5, 4];
+    const foot = square(upright);
+    const apex = proj(end(upright));
+    const sideX = fromRight ? box.x1 : box.x0;
+    const depthMark = proj(point(sideX, box.y1, upright.base.z));
+    const corner = proj(point(sideX, box.y1, box.z1));
+    const front = proj(point(upright.base.x, box.y1, box.z1));
+    const columnSides = sides(column, eye).sort((x, y) => proj(x[0]).x - proj(y[0]).x);
+    const rails = columnSides.map((pair) => pair.map(proj));
+    const measured = [];
+    for (const top of [true, false]) {
+      const contacts = columnSides.map(([p]) => Math.atan2(p.z - column.base.z, p.x - column.base.x));
+      contacts.push(Math.PI / 2 + cam.yaw, cam.yaw - Math.PI / 2);
+      const angles = contacts.map((t) => (t + 2 * Math.PI) % (2 * Math.PI)).sort((u, v) => u - v);
+      const points = angles.map((t) => proj(rim(column, t, top)));
+      const [left, right, low, high] = limits(points);
+      measured.push({ ...measuredEllipse(left, right, high, low), points, high, low, top });
+    }
+    const crossSide = square(cross);
+    const crossOther = square(cross, true);
+    const foundation = solids.filter((s) => s !== cross);
+    const coneSides = sides(upright, eye);
+    const uprightPaths = [...coneSides, ring(upright)];
+
+    // =========================================================================
+    // PHASE 1: 全部关键点定位（第 0–4 步：纯刻线与落点，无任何闭合体块轮廓！）
+    // =========================================================================
+
+    // Step 0: 四点定构图（左、右、下、上）
+    step = 0;
+    const [left, right, bottom, topPoint] = limits(groups.flat().map(proj));
+    const edgeStyle = { ...guide, layer: 'marks', roughness: 0.16, fadeTo: 0 };
+    for (const [p, edge, text] of [
+      [left, 0, '左'],
+      [right, paper.width, '右'],
+    ]) {
+      pencil([{ x: edge, y: p.y }, p], edgeStyle, 1.05);
+      tick(p, false, 18, P.graphite, 1.15);
+      label((edge + p.x) / 2, p.y - 22, text);
+    }
+    for (const [p, dy, text] of [
+      [bottom, 28, '下'],
+      [topPoint, -26, '上'],
+    ]) {
+      tick(p, true, 18, P.graphite, 1.15);
+      label(p.x, p.y + dy, text);
+      pencil(
+        [
+          { x: left.x, y: p.y },
+          { x: right.x, y: p.y },
+        ],
+        { ...edgeStyle, dash: [7, 6], alpha: 0.42 },
+        1.4,
+      );
+    }
+
+    // Step 1: 标出全部四个体块的边界刻线与基准落点（ZERO closed outlines!）
+    step = 1;
+    const contact = proj(point(column.base.x, 0, box.z1));
+    pencil([base.p[3], contact], { ...guide, dash: [6, 6], color: P.teal, fadeAfter: 5.5, fadeTo: 0.08 });
+    dotAt(contact, 'marks', P.red, 5.5);
+    groups.forEach((group, i) => {
+      const pts = group.map(proj);
+      const until = [5.2, 6.2, 8.2, 12.2][i];
+      const marks = limits(pts);
+      for (const [j, p] of marks.entries()) {
+        tick(p, j >= 2, 10, i === 1 || i === 3 ? P.teal : P.blue, until);
+      }
+    });
+    // Mark only the cone apex & horizontal cylinder center points (no outlines!)
+    dotAt(apex, 'marks', P.red, 7.6, 3.3);
+    dotAt(crossSide.center, 'marks', P.red, 12.4, 3.1);
+    dotAt(proj(end(cross)), 'marks', P.red, 12.4, 3.1);
+
+    // Step 2: 逐个找出底座长方体的全部 8 个角点
+    step = 2;
+    const corners = base.p;
+    const limitsBox = PE.screenBounds(corners);
+    const topGuide = limitsBox.minY - 23;
+    const leftGuide = limitsBox.minX - 28;
+    const alignment = {
+      ...guide,
+      layer: 'marks',
+      dash: [4, 4],
+      roughness: 0.14,
+      alpha: 0.52,
+      fadeAfter: 5.1,
+      fadeTo: 0,
+    };
+    for (const index of [...order, ...order.map((i) => i - 4)]) {
+      const p = corners[index];
+      const xMark = { x: p.x, y: topGuide };
+      const yMark = { x: leftGuide, y: p.y };
+      tick(xMark, false, 6, P.blue, 5.1);
+      pencil([xMark, p], alignment, 0.72);
+      tick(yMark, true, 6, P.teal, 5.1);
+      pencil([yMark, p], { ...alignment, color: P.teal }, 0.72);
+      dotAt(p, 'marks', P.red, 5.6, 3.1);
+    }
+
+    // Step 3: 找齐圆锥底心、前后偏移点与底圆外切方框 4 切点 + 4 角点
+    step = 3;
+    const c = foot.center;
+    pencil([apex, { x: c.x, y: c.y + 18 }], { ...axis, fadeAfter: 7.4 });
+    pencil([corner, depthMark], { ...guide, width: 2.3, color: P.teal, fadeAfter: 6.2 });
+    dotAt(depthMark, 'marks', P.teal, 6.2);
+    pencil([depthMark, c], { ...guide, dash: [6, 4], color: P.teal, fadeAfter: 6.2 });
+    dotAt(c, 'marks', P.red, 7.6, 3.3);
+    tick(front, true, 7, P.teal, 6.2);
+    pencil([front, foot.midpoints[2]], { ...axis, dash: null, width: 2.2, fadeAfter: 6.2 });
+    for (const m of foot.midpoints) dotAt(m, 'marks', P.red, 7.0, 2.9);
+    for (const q of foot.sqCorners) dotAt(q, 'marks', P.blue, 6.4, 2.5);
+
+    // Step 4: 找齐立柱 4 个侧切点、上下 4 个极点，以及横柱端面极点（至此所有点定位完成！）
+    step = 4;
+    for (const [fPt, hPt] of rails) {
+      tick(hPt, false, 8, P.blue, 8.6);
+      dotAt(hPt, 'marks', P.red, 9.2, 3.0);
+      dotAt(fPt, 'marks', P.red, 9.2, 3.0);
+    }
+    for (const shape of measured) {
+      if (shape.circle) {
+        for (const p of [shape.high, shape.low]) tick(p, true, 7, P.blue, 10.6);
+        for (const p of shape.points) dotAt(p, 'marks', P.red, 11.2, 2.8);
+      }
+    }
+    for (const cc of [crossSide, crossOther]) {
+      for (const m of cc.midpoints) dotAt(m, 'marks', P.teal, 13.4, 2.6);
+      dotAt(cc.center, 'marks', P.red, 13.8, 3.0);
+    }
+    label(paper.width / 2, 996, '全部关键点定位完成 → 下一步开始分块画', 5.25);
+
+    // =========================================================================
+    // PHASE 2: 分块起稿与割圆成体（第 5–14 步：底座 → 圆锥 → 立柱 → 横柱）
+    // =========================================================================
+
+    // Step 5: 底座长方体：对照八点轻稿连棱（全部先起轻稿，不提前压死成最终黑线！）
+    step = 5;
+    const topEdges = fromRight ? [6, 7, 4, 5] : [6, 5, 4, 7];
+    const boxEdges = [...topEdges, ...order.map((i) => i + 4), ...topEdges.map((i) => i - 4)].map(
+      (i) => base.edges[i],
+    );
+    for (const e of boxEdges) {
+      const path = [e.a3, e.b3];
+      if (!e.visible) draw(path, { ...guide, dash: [6, 5], alpha: 0.48, fadeAfter: 15.8, fadeTo: 0 }, 0.55);
+      else {
+        // Light 2H block-in construction; final crisp darkening happens together in Step 16!
+        draw(path, { color: P.graphiteMid, width: 1.38, alpha: 0.72, fadeAfter: 15.8, fadeTo: 0.16 }, 0.72);
+      }
+    }
+
+    // Step 6: 圆锥：连外切方框，切去四角
+    step = 6;
+    for (const j of [2, 0, 3, 1]) {
+      pencil([c, foot.midpoints[j]], { ...guide, dash: [4, 4], fadeAfter: 7.4 }, 0.62);
+      pencil(
+        [foot.sqCorners[j], foot.sqCorners[(j + 1) % 4]],
+        { ...guide, fadeAfter: 7.6, overshoot: 3.2 },
+        0.88,
+      );
+    }
+    cut(foot, 7.6);
+
+    // Step 7: 圆锥：轻擦底圆，立中轴连锥尖（轻稿起形，留待第 16 步统一压实）
+    step = 7;
+    sketchCircle(foot, 15.8);
+    draw([upright.base, end(upright)], { ...axis, fadeAfter: 15.8 });
+    for (const path of uprightPaths)
+      ink(path, foundation, { layer: 'draft', color: P.graphiteMid, width: 1.45, alpha: 0.78, fadeAfter: 15.8, fadeTo: 0.12 });
+
+    // Step 8: 立柱：立竖中轴、连竖切线与上下外接矩形
+    step = 8;
+    // Vertical centerline of the standing cylinder: essential for left/right symmetry & ellipse alignment
+    draw([end(column), column.base], { ...axis, fadeAfter: 11.4, fadeTo: 0 }, 1.15);
+    for (const [fPt, hPt] of rails) {
+      pencil(
+        [
+          { x: hPt.x, y: hPt.y - 16 },
+          { x: fPt.x, y: fPt.y + 16 },
+        ],
+        { ...guide, width: 1.55, fadeAfter: 11.4, fadeTo: 0 },
+        1.35,
+      );
+    }
+    for (const shape of measured) {
+      const style = { ...guide, fadeAfter: 11.4, fadeTo: 0, roughness: 0.22, alpha: 0.55 };
+      if (!shape.circle) {
+        pencil(shape.rect.slice(0, 2), style);
+        continue;
+      }
+      for (let i = 0; i < 4; i++) pencil([shape.rect[i], shape.rect[(i + 1) % 4]], style, 0.68);
+    }
+
+    // Steps 9 & 10: 立柱底圆就地切角 / 顶圆单独切角（补全十字长短轴 + 透视近扁远圆口诀）
+    for (const [i, shape] of measured.slice().reverse().entries()) {
+      step = 9 + i;
+      const { rect, center, cuts, points } = shape;
+      if (!cuts) {
+        pencil(rect.slice(0, 2), guide);
+        continue;
+      }
+      // Draw horizontal major axis & vertical minor axis (+) first — key structural check for symmetry!
+      pencil(
+        [
+          { x: rect[0].x, y: center.y },
+          { x: rect[1].x, y: center.y },
+        ],
+        { ...guide, dash: [5, 4], alpha: 0.58, fadeAfter: step + 0.95, fadeTo: 0 },
+        0.72,
+      );
+      pencil(
+        [
+          { x: center.x, y: rect[0].y },
+          { x: center.x, y: rect[2].y },
+        ],
+        { ...guide, dash: [5, 4], alpha: 0.58, fadeAfter: step + 0.95, fadeTo: 0 },
+        0.65,
+      );
+      for (let j = 0; j < 2; j++)
+        pencil([rect[j], rect[j + 2]], { ...guide, dash: [6, 4], fadeAfter: step + 0.95, fadeTo: 0 });
+      dotAt(center, 'marks', P.graphiteMid, step + 0.95);
+      const rightPt = points.reduce((x, y) => (x.x > y.x ? x : y));
+      for (const j of [1, 3, 2, 0]) {
+        const { contact: ct, ends, fraction } = cuts[j];
+        if (j === 1 || j === 2) {
+          const cn = j === 1 ? rect[2] : rect[1];
+          pencil(
+            [rightPt, cn],
+            { ...guide, color: P.red, width: 2.1, fadeAfter: step + 0.85, fadeDur: 0.16, fadeTo: 0 },
+            0.55,
+          );
+          const isBottom = i === 0;
+          const pct = (fraction * 100).toFixed(0) + '%';
+          const noteText =
+            j === 1
+              ? isBottom
+                ? '底圆离视平线更远、开口比顶圆更圆。先以十字轴定水平长轴，沿半对角线约七成处（此视角 ' + pct + '）切角，前半弧略宽于后半弧。'
+                : '顶圆比底圆更靠近视平线，开口明显更扁（近扁远圆）。沿半对角线约七成处（此视角 ' + pct + '）切角，确保长轴水平。'
+              : '顺八个切点连贯走弧，左右两端要圆润转弯、与竖边光滑相切，切忌画尖成橄榄核（另一组切角约 ' + pct + '）。';
+          label(paper.width / 2, j === 1 ? 973 : 1004, noteText);
+        }
+        pencil([center, ct], { ...guide, color: P.teal, width: 1.55, fadeAfter: step + 0.95, fadeTo: 0 }, 0.62);
+        dotAt(ct, 'marks', P.teal, step + 0.95);
+        pencil(ends, { ...guide, color: P.red, width: 1.55, fadeAfter: step + 0.95, fadeTo: 0 }, 0.72);
+      }
+      sketchCircle(shape, step + 1.05);
+    }
+
+    // Step 11: 立柱：轻收两侧母线与近弧（仍保持轻稿，留待第 16 步统一压实）
+    step = 11;
+    const draftSolid = { layer: 'draft', color: P.graphiteMid, width: 1.45, alpha: 0.78, fadeAfter: 15.8, fadeTo: 0.14 };
+    for (const path of sides(column, eye)) ink(path, solids, draftSolid);
+    ink(ring(column), solids, draftSolid);
+    if (Math.abs(cam.eyeY - column.h) < 1e-7)
+      pencil([rails[0][1], rails[1][1]], draftSolid);
+    else ink(ring(column, true), solids, draftSolid);
+
+    // Step 12: 横柱：连横轴与两端竖直方框
+    step = 12;
+    draw([cross.base, end(cross)], { ...axis, fadeAfter: 16.4 });
+    frameCircle(crossSide, 14.4);
+    frameCircle(crossOther, 14.4);
+
+    // Step 13: 横柱：两端分别割圆
+    step = 13;
+    cut(crossSide, 16.4);
+    sketchCircle(crossSide, 16.6);
+    cut(crossOther, 16.4);
+    sketchCircle(crossOther, 16.6);
+
+    // Step 14: 横柱：轻接两条公切母线
+    step = 14;
+    const generators = sides(cross, eye);
+    for (const path of generators) draw(path, { fadeAfter: 16.4, fadeTo: 0, width: 1.58 });
+
+    // =========================================================================
+    // PHASE 3: 穿插交线 + 擦淡遮挡 + 真实高窗素描明暗调子与投影
+    // =========================================================================
+
+    // Step 15: 找穿入与穿出交点
+    step = 15;
+    for (let i = 0; i < 8; i++) {
+      const t = (2 * Math.PI * i) / 8;
+      draw([rim(cross, t), rim(cross, t, true)], { ...guide, alpha: 0.36, fadeAfter: 16.6, fadeTo: 0 }, 0.65);
+      joints(t).forEach((p) => dotAt(proj(p), 'marks', P.red, 16.6));
+    }
+    for (const loop of loops) draw(loop, { ...axis, dash: [4, 3], fadeAfter: 16.6, fadeTo: 0 }, 1.9);
+
+    // Step 16: 擦淡遮挡，统一压实全部可见轮廓与交线（近实远虚）
+    step = 16;
+    for (const e of boxEdges) {
+      if (!e.visible) continue;
+      ink([e.a3, e.b3], solids, { width: e.isSilhouette ? 2.25 : 1.78, alpha: e.isSilhouette ? 0.92 : 0.8 });
+    }
+    for (const path of [...uprightPaths, ...generators, ring(cross), ring(cross, true)])
+      ink(path, solids, { width: 1.9, alpha: 0.88 });
+    for (const loop of loops) ink(loop, solids, { width: 2.35, alpha: 0.96 });
+    for (const path of sides(column, eye)) ink(path, solids, { width: 1.95, alpha: 0.9 });
+    ink(ring(column), solids, { width: 2.25, alpha: 0.94 });
+    if (Math.abs(cam.eyeY - column.h) < 1e-7)
+      pencil([rails[0][1], rails[1][1]], { layer: 'final', color: P.graphite, width: 1.85, fadeAfter: null });
+    else ink(ring(column, true), solids, { width: 1.85, alpha: 0.86 });
+
+    // Step 17: 真人素描三大面五大调子（衬底背景 + 蹭灰过渡底调 + 密集随形/交叉排线 + 实虚落地投影）
+    step = 17;
+    const sunDir = { x: -0.58, y: 0.76, z: 0.29 };
+    const masks = groups.map((g) => PE.hull(g.map(proj)));
+    const clampPaper = (p) => ({
+      x: Math.max(0, Math.min(paper.width, p.x)),
+      y: Math.max(0, Math.min(paper.height, p.y)),
+    });
+
+    const crossLeftMask = PE.hull([...ring(cross), ...loops[0]].map(proj));
+    const crossRightMask = PE.hull([...ring(cross, true), ...loops[1]].map(proj));
+    const coneMasks = [crossLeftMask, crossRightMask];
+
+    // 1) Two-layer tabletop cast shadows (deep 4B root occlusion + soft feathered penumbra)
+    for (const group of [groups[0], groups[2]]) {
+      const broad = PE.hull(group.map((p) => clampPaper(proj(point(p.x + p.y * 0.24, 0, p.z + p.y * 0.05)))));
+      const bnd = PE.screenBounds(broad);
+      add(
+        'fill',
+        {
+          points: broad,
+          masks,
+          layer: 'shade',
+          grad: {
+            x0: bnd.minX, y0: bnd.minY, x1: bnd.maxX, y1: bnd.maxY,
+            stops: [
+              [0, 'rgba(30, 29, 27, 0.34)'],
+              [0.5, 'rgba(38, 36, 33, 0.20)'],
+              [1, 'rgba(48, 46, 42, 0.04)'],
+            ],
+          },
+        },
+        0.55,
+      );
+      add(
+        'hatch',
+        { points: broad, masks, layer: 'shade', organic: true, color: P.graphite, alpha: 0.26, angle: -8, spacing: 4.4, width: 1.0 },
+        0.65,
+      );
+      const tight = PE.hull(group.map((p) => clampPaper(proj(point(p.x + p.y * 0.075, 0, p.z + p.y * 0.018)))));
+      add(
+        'hatch',
+        { points: tight, masks, layer: 'shade', organic: true, color: P.graphite, alpha: 0.42, angle: -18, spacing: 3.6, width: 1.15 },
+        0.55,
+      );
+    }
+
+    // 2) Pedestal box faces (soft halftone on mid front face, velvety dark cross-hatch on right shadow plane)
+    for (const f of base.faces) {
+      if (!f.visible || f.key === 'top' || f.key === 'bottom') continue;
+      const lit = dot(f.n, sunDir);
+      const poly = f.idx.map((k) => base.p[k]);
+      const fBnd = PE.screenBounds(poly);
+      if (lit < 0.05) {
+        add(
+          'fill',
+          {
+            points: poly,
+            masks: [masks[1], masks[2], masks[3]].filter(Boolean),
+            layer: 'shade',
+            grad: {
+              x0: fBnd.minX, y0: fBnd.minY, x1: fBnd.maxX, y1: fBnd.maxY,
+              stops: [
+                [0, lit < -0.25 ? 'rgba(34, 33, 30, 0.28)' : 'rgba(38, 36, 33, 0.14)'],
+                [1, lit < -0.25 ? 'rgba(34, 33, 30, 0.18)' : 'rgba(38, 36, 33, 0.08)'],
+              ],
+            },
+          },
+          0.45,
+        );
+        add(
+          'hatch',
+          { points: poly, masks: [masks[1], masks[2], masks[3]].filter(Boolean), layer: 'shade', organic: true, color: P.graphite, alpha: lit < -0.25 ? 0.34 : 0.16, angle: -56, spacing: 4.5, width: 1.05 },
+          0.7,
+        );
+        if (lit < -0.2) {
+          add(
+            'hatch',
+            { points: poly, masks: [masks[1], masks[2], masks[3]].filter(Boolean), layer: 'shade', organic: true, color: P.graphite, alpha: 0.22, angle: -32, spacing: 5.8, width: 0.96 },
+            0.55,
+          );
+        }
+      } else {
+        // Gentle cool-grey halftone on front plane so it reads separate from bright top face
+        add(
+          'fill',
+          {
+            points: poly,
+            masks: [masks[1], masks[2], masks[3]].filter(Boolean),
+            layer: 'shade',
+            grad: {
+              x0: fBnd.minX, y0: fBnd.minY, x1: fBnd.maxX, y1: fBnd.maxY,
+              stops: [
+                [0, 'rgba(46, 44, 40, 0.03)'],
+                [1, 'rgba(46, 44, 40, 0.09)'],
+              ],
+            },
+          },
+          0.35,
+        );
+      }
+    }
+
+    // Helper: pick ONLY the closer front rim of a horizontal projected circle (never the lit back rim!)
+    const frontHalf = (pts) => {
+      const n = pts.length;
+      let minI = 0, maxI = 0;
+      for (let i = 1; i < n; i++) {
+        if (pts[i].x < pts[minI].x) minI = i;
+        if (pts[i].x > pts[maxI].x) maxI = i;
+      }
+      const walk = (a, b) => {
+        const out = [];
+        for (let i = a; ; i = (i + 1) % n) {
+          out.push(pts[i]);
+          if (i === b) break;
+        }
+        return out;
+      };
+      const A = walk(minI, maxI);
+      const B = walk(maxI, minI);
+      const avg = (arr) => arr.reduce((s, p) => s + p.y, 0) / arr.length;
+      const chosen = avg(A) >= avg(B) ? A : B;
+      if (chosen.length > 1 && chosen[0].x > chosen[chosen.length - 1].x) chosen.reverse();
+      return chosen;
+    };
+
+    // 3) Upright cone: halftone -> core shadow -> reflected light (FRONT rim only!)
+    const coneFront = frontHalf(ring(upright).slice(0, -1).map(proj));
+    const coneBaseCx = proj(upright.base).x;
+    const coneShadow = coneFront.filter((p) => p.x >= coneBaseCx + 2);
+    if (coneShadow.length >= 2) {
+      const cPoly = [apex, ...coneShadow];
+      const cBnd = PE.screenBounds(cPoly);
+      add(
+        'fill',
+        {
+          points: cPoly,
+          masks: coneMasks,
+          layer: 'shade',
+          grad: {
+            x0: cBnd.minX, y0: cBnd.minY, x1: cBnd.maxX, y1: cBnd.minY + 12,
+            stops: [
+              [0, 'rgba(34, 33, 30, 0.08)'],
+              [0.24, 'rgba(30, 29, 27, 0.34)'], // core shadow!
+              [0.72, 'rgba(34, 33, 30, 0.24)'],
+              [1, 'rgba(42, 40, 36, 0.14)'], // gentle bounce reflection!
+            ],
+          },
+        },
+        0.5,
+      );
+      add(
+        'hatch',
+        { points: cPoly, masks: coneMasks, layer: 'shade', organic: true, color: P.graphite, alpha: 0.3, angle: -66, spacing: 4.2, width: 1.02 },
+        0.72,
+      );
+      const midCut = Math.max(2, Math.floor(coneShadow.length * 0.42));
+      add(
+        'hatch',
+        { points: [apex, ...coneShadow.slice(0, midCut)], masks: coneMasks, layer: 'shade', organic: true, color: P.graphite, alpha: 0.24, angle: -52, spacing: 5.2, width: 0.96 },
+        0.55,
+      );
+    }
+
+    // 4) Right column: smooth cylindrical value roll (core shadow -> dark side -> right bounce rim!)
+    const colTopF = frontHalf(ring(column, true).slice(0, -1).map(proj));
+    const colBotF = frontHalf(ring(column).slice(0, -1).map(proj));
+    const colCx = proj(column.base).x;
+    const bandTop = colTopF.filter((p) => p.x >= colCx - 10);
+    const bandBot = colBotF.filter((p) => p.x >= colCx - 10);
+    if (bandTop.length >= 2 && bandBot.length >= 2) {
+      const colPoly = [...bandTop, ...bandBot.slice().reverse()];
+      const cb = PE.screenBounds(colPoly);
+      add(
+        'fill',
+        {
+          points: colPoly,
+          layer: 'shade',
+          grad: {
+            x0: cb.minX, y0: cb.minY, x1: cb.maxX, y1: cb.minY,
+            stops: [
+              [0, 'rgba(40, 38, 35, 0.02)'],
+              [0.24, 'rgba(30, 29, 27, 0.36)'], // dark core shadow band
+              [0.62, 'rgba(34, 33, 30, 0.26)'],
+              [0.9, 'rgba(40, 38, 35, 0.14)'], // subtle bounce reflection on far right!
+              [1, 'rgba(42, 40, 36, 0.19)'],
+            ],
+          },
+        },
+        0.55,
+      );
+      add(
+        'hatch',
+        { points: colPoly, layer: 'shade', organic: true, color: P.graphite, alpha: 0.28, angle: -86, spacing: 4.1, width: 1.04 },
+        0.78,
+      );
+      const cA = Math.min(bandTop.length - 1, Math.floor(bandTop.length * 0.48));
+      const cB = Math.min(bandBot.length - 1, Math.floor(bandBot.length * 0.48));
+      const startA = Math.max(0, Math.floor(bandTop.length * 0.12));
+      const startB = Math.max(0, Math.floor(bandBot.length * 0.12));
+      if (cA > startA && cB > startB) {
+        add(
+          'hatch',
+          { points: [...bandTop.slice(startA, cA + 1), ...bandBot.slice(startB, cB + 1).reverse()], layer: 'shade', organic: true, color: P.graphite, alpha: 0.28, angle: -64, spacing: 4.8, width: 1.0 },
+          0.55,
+        );
+      }
+    }
+
+    // 5) Horizontal piercing cylinder underside (smooth gradient + dense hatch split at loops[0]/loops[1])
+    const lowExtreme = (arr) => arr.reduce((a, b) => (b.y > a.y ? b : a));
+    const crossLowerPts = (ring3, seam3) => {
+      const r2 = ring3.slice(0, -1).map(proj);
+      const s2 = seam3.slice(0, -1).map(proj);
+      const rLow = lowExtreme(r2);
+      const sLow = lowExtreme(s2);
+      const rMid = { x: r2.reduce((u, p) => u + p.x, 0) / r2.length, y: r2.reduce((u, p) => u + p.y, 0) / r2.length };
+      const sMid = { x: s2.reduce((u, p) => u + p.x, 0) / s2.length, y: s2.reduce((u, p) => u + p.y, 0) / s2.length };
+      return [
+        { x: rMid.x, y: rMid.y + (rLow.y - rMid.y) * 0.15 },
+        { x: sMid.x, y: sMid.y + (sLow.y - sMid.y) * 0.15 },
+        sLow,
+        rLow,
+      ];
+    };
+    for (const [r3, s3] of [[ring(cross), loops[0]], [ring(cross, true), loops[1]]]) {
+      const poly = crossLowerPts(r3, s3);
+      const pb = PE.screenBounds(poly);
+      add(
+        'fill',
+        {
+          points: poly,
+          masks: [masks[1]],
+          layer: 'shade',
+          grad: {
+            x0: pb.minX, y0: pb.minY, x1: pb.minX, y1: pb.maxY,
+            stops: [
+              [0, 'rgba(34, 33, 30, 0.04)'],
+              [0.52, 'rgba(30, 29, 27, 0.28)'],
+              [1, 'rgba(38, 36, 33, 0.18)'],
+            ],
+          },
+        },
+        0.4,
+      );
+      add(
+        'hatch',
+        { points: poly, masks: [masks[1]], layer: 'shade', organic: true, color: P.graphite, alpha: 0.28, angle: -9, spacing: 4.1, width: 0.96 },
+        0.55,
+      );
+    }
+    const rightCapVis = dot(cross.axis, { x: eye.x - end(cross).x, y: eye.y - end(cross).y, z: eye.z - end(cross).z }) > 0;
+    if (rightCapVis) {
+      const capPoly = ring(cross, true).slice(0, -1).map(proj);
+      add(
+        'fill',
+        { points: capPoly, layer: 'shade', color: 'rgba(34, 33, 30, 0.22)' },
+        0.35,
+      );
+      add(
+        'hatch',
+        { points: capPoly, layer: 'shade', organic: true, color: P.graphite, alpha: 0.28, angle: -70, spacing: 3.8, width: 0.94 },
+        0.4,
+      );
+    }
+
+    // Allocate realistic wrist-travel pauses between every gesture
+    for (let i = 0; i <= step; i++) {
+      const batch = ops.filter((o) => o.step === i);
+      let last;
+      const travel = batch.map((o) => {
+        const pts = o.type === 'dot' ? [o] : o.points;
+        if (!pts?.length) return 0;
+        const d = last ? Math.hypot(pts[0].x - last.x, pts[0].y - last.y) : 180;
+        last = pts.at(-1);
+        return 0.14 + Math.min(0.95, d / 560);
+      });
+      const total = batch.reduce((n, o, j) => n + o.weight + travel[j], 0);
+      let t = 0;
+      for (const [j, o] of batch.entries()) {
+        t += travel[j];
+        o.t0 = (t / total) * 0.96;
+        o.t1 = ((t + 0.94 * o.weight) / total) * 0.96;
+        t += o.weight;
+      }
+    }
+    return ops;
+  }
+
   function build(params, pierce) {
+    if (pierce) return buildClassroomCross(params);
     const { cam, groups, solids } = scene(params, pierce);
     const proj = cam.project,
       eye = cam.camPos,
@@ -754,12 +1498,13 @@
   }
 
   function lesson(pierce) {
-    const finishIndex = common.length + (pierce ? extra.length : 0);
+    const finishIndex = common.length;
+    const stepDefs = pierce ? classroomSteps : [...common, finish];
     return {
       id: pierce ? 'cone-cross' : 'still-life',
-      title: pierce ? '柱锥穿插 · 结构素描' : '几何静物 · 从整体到局部',
+      title: pierce ? '柱锥穿插 · 实景素描' : '几何静物 · 从整体到局部',
       desc: pierce
-        ? '抬头看静物，低头凭刚才观察到的比例落笔。第 14 步起观察横柱如何穿过锥面，再找出两侧交线。'
+        ? '窗边画室实景：先完成全部关键点定位（第 1–5 步），再分块起稿、割圆、找穿插交线，最后顺高窗来光铺排线明暗与投影。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
       paper,
@@ -767,26 +1512,29 @@
       cameraLimits: pierce
         ? { minYaw: -15, yaw: 84, eye: 11, minEye: 2.5, minDist: 12, dist: 30 }
         : { eye: 11, minEye: 2.5, minDist: 12, dist: 30 },
-      steps: [...common, ...(pierce ? extra : []), finish].map(([title, short, tip], i) => ({
+      steps: stepDefs.map(([title, short, tip], i) => ({
         title,
         short,
         tip,
-        seconds:
-          i === 2 || i === 4 || i === 10 || i === 11 || i === 14
+        seconds: pierce
+          ? i === 2 || i === 4 || i === 13 || i === 15 || i === 17
+            ? 8.5
+            : i === 1 || i === 3 || i === 5 || i === 9 || i === 10
+              ? 6.8
+              : 5.0
+          : i === 2 || i === 4 || i === 10 || i === 11
             ? 10
-            : i === 16
-              ? 7
-              : i === 1 || i === 3
-                ? 6.2
-                : i === finishIndex
-                  ? 2.6
-                  : undefined,
+            : i === 1 || i === 3
+              ? 6.2
+              : i === finishIndex
+                ? 2.6
+                : undefined,
       })),
       layers: [
         ['marks', '定位点与中轴', P.red],
         ['draft', '起稿线与割圆辅助线', P.blue],
         ['final', '可见轮廓与交线', P.graphite],
-        ['shade', '最后的投影', P.graphiteSoft],
+        ['shade', '明暗排线与投影', P.graphiteSoft],
       ].map(([id, label, color]) => ({ id, label, color })),
       seconds: 4.6,
       build: (params) => build(params, pierce),

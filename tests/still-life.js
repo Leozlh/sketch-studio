@@ -91,6 +91,28 @@ for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
           assert.equal(locate[i - 3].points[0].x, p.x);
           assert.equal(locate[i - 1].points[0].y, p.y);
         }
+        if (pierce) {
+          // Strict "locate ALL points first (steps 0..4), then draw block by block (5..14)" contract!
+          assert.ok(!ops.some((o) => o.step <= 4 && o.layer === 'final'), 'No final outline strokes before step 5');
+          assert.ok(
+            !ops.some((o) => o.step === 1 && o.type === 'polyline' && o.points.length > 2),
+            'Step 1 must only place ticks/dots/sightline, no closed block-in outlines',
+          );
+          const colStep = ops.filter((o) => o.step === 4 && o.type === 'dot');
+          assert.ok(colStep.length >= (eyeY === column.h ? 10 : 14), 'Column & cross points located in step 4');
+          assert.equal(new Set(ops.map((o) => o.step)).size, l.steps.length);
+          for (const o of ops) {
+            assert.ok(o.t0 >= 0 && o.t1 <= 1 && o.t0 < o.t1);
+            if (o.type === 'hatch') assert.equal(o.step, l.steps.length - 1);
+            for (const p of o.points || [o]) {
+              assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), o.id);
+              assert.ok(
+                p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height,
+                JSON.stringify([params, o.id, p]),
+              );
+            }
+          }
+        } else {
         for (const step of [10, 11]) {
           const level = step === 10 ? 0 : column.h;
           if (level === eyeY) continue;
@@ -150,6 +172,7 @@ for (let yawDeg = -15; yawDeg <= 84; yawDeg++)
               JSON.stringify([params, o.id, p]),
             );
           }
+        }
         }
         for (const s of [upright, column, ...(pierce ? [cross] : [])]) {
           for (const [a, b] of sides(s, cam.camPos)) {

@@ -176,10 +176,10 @@ window.Sighting = (() => {
         [S.upright, S.column, S.cross].some(s => S.obscures(s, groups[0][i], cam.camPos));
       const portion = Math.round(100 * (p.x - box.minX) / box.w);
       const height = Math.round(100 * (box.maxY - p.y) / box.h);
-      note = (above ? '底面' : '顶面') + ['左后', '右后', '右前', '左前'][i % 4] + '角。' +
-        (above ? '从对应顶角垂直往下找。' : '横向约在底座宽度的 ' + portion + '% 处。') +
-        (hidden ? '这个角被挡住了，沿两组同向棱的收缩方向推算，再核对竖直对齐。' :
-          '从底座最低处向上约占总高的 ' + height + '%。用笔杆比一下相邻两点间的斜度。');
+      note = (above ? '底面' : '顶面') + ['左后', '右后', '右前', '左前'][i % 4] + '角：' +
+        (above ? '由对应顶角垂直下落核对，同组底棱与顶棱向同一灭点微收且斜度略陡（离视平线更远）。' : '横向约在底座宽度的 ' + portion + '% 处，用笔杆比相邻顶棱斜度，近大远小。') +
+        (hidden ? '被挡住的背角按两组平行棱的透视收缩推算，再核对竖直对齐。' :
+          '高度约占底座总高 ' + height + '%。');
       const ref = above || { y: box.minY - 18 };
       axes(p, ref, { x: box.minX - 19 });
       const neighbor = corners[i ^ 1];
@@ -212,6 +212,7 @@ window.Sighting = (() => {
     step = 4;
     const column = S.column;
     note = '用竖直的笔杆分别贴住柱身两侧，找出上、下切点。再与底座前沿比高低。中轴只作参照，左右宽度分别量。';
+    line(project(end(column)), project(column.base), .24, 1.32, P.red);
     const rails = S.sides(column, cam.camPos).map(pair => pair.map(project));
     for (const [low, high] of rails) {
       sight(high, low, .25);
@@ -244,7 +245,7 @@ window.Sighting = (() => {
     return result;
   }
 
-  function graphite(op) {
+  function graphite(op, allBounds, depthRange) {
     if (op.layer === 'shade' || op.type === 'fill') return op;
     // Keep temporary contours with the construction marks, even when
     // the source lesson assigned them to the outline layer.
@@ -258,56 +259,103 @@ window.Sighting = (() => {
     if (o.type !== 'polyline') return o;
     const permanent = o.layer === 'final' && op.fadeAfter == null;
     const structural = o.color === P.graphiteMid && !op.dash;
-    const pressure = permanent ? .9 : structural ? .49 : op.dash ? .22 : .28;
+    if (permanent && allBounds && o.points.length >= 2) {
+      // Structural drawing line-weight principle:
+      // 1) True 3D depth ("近实远虚"): closer edges, front arcs, and front vertical corner read firmer;
+      //    far back edges & upper receding arcs stay lighter and breathable.
+      // 2) Structural accents: piercing saddle curves & table-contact base arcs stay grounded & crisp.
+      let sx = 0, sy = 0, sd = 0, dCount = 0;
+      for (const p of o.points) {
+        sx += p.x; sy += p.y;
+        if (Number.isFinite(p.depth)) { sd += p.depth; dCount++; }
+      }
+      const mx = sx / o.points.length;
+      const my = sy / o.points.length;
+      const nx = Math.max(0, Math.min(1, (mx - allBounds.minX) / Math.max(1, allBounds.w)));
+      const ny = Math.max(0, Math.min(1, (my - allBounds.minY) / Math.max(1, allBounds.h)));
+      const nearness =
+        dCount && depthRange && depthRange.span > 1e-4
+          ? 1 - Math.max(0, Math.min(1, (sd / dCount - depthRange.min) / depthRange.span))
+          : 0.5;
+      const isPiercingOrBase = (op.width || 1.8) >= 2.2;
+      const isGround = ny > 0.77;
+      // Blend true 3D closeness (55%) + light/shadow side (25%) + grounding height (20%)
+      const weight = isPiercingOrBase
+        ? 0.94
+        : isGround
+          ? Math.max(0.84, 0.72 + 0.24 * nearness)
+          : Math.max(0.18, Math.min(0.92, 0.55 * nearness + 0.25 * nx + 0.20 * ny));
+      const pressure = 0.62 + 0.34 * weight;
+      o.alpha = Math.min(0.94, (op.alpha ?? 0.88) * pressure);
+      o.width = (op.width || 1.85) * (0.72 + 0.28 * weight);
+      o.roughness = 0.54 + 0.14 * (1 - weight);
+      return o;
+    }
+    const pressure = permanent ? .82 : structural ? .46 : op.dash ? .21 : .27;
     o.alpha = (op.alpha ?? .85) * pressure;
-    o.width = permanent ? o.width : Math.min(o.width || 1.3, 1.52);
+    o.width = permanent ? o.width : Math.min(o.width || 1.3, 1.48);
     o.roughness = permanent ? .61 : .93;
     if (!permanent && o.points.length === 2) o.overshoot = 2.8;
     return o;
   }
 
-  // Split by travelled length, so a sampled box edge behaves just like a
-  // two-point line. Keep the original curve samples inside each short run.
-  function gestures(op) {
-    if (op.type !== 'polyline') return [op];
-    const p = op.points, lengths = [0];
-    for (let i = 1; i < p.length; i++) lengths.push(lengths[i - 1] + distance(p[i - 1], p[i]));
-    const length = lengths.at(-1);
-    if (length < 114) return [op];
-    const straight = length - distance(p[0], p.at(-1)) < .18;
-    const final = op.layer === 'final';
-    const frame = op.step === 0 && op.color === P.graphiteMid;
-    const guide = op.layer === 'marks' && !frame;
-    let seed = 7;
-    for (const c of op.id) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) >>> 0;
-    const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-    function point(d) {
-      if (d <= 0) return p[0];
-      if (d >= length) return p.at(-1);
-      const i = lengths.findIndex(x => x >= d);
-      return mix(p[i - 1], p[i], (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1]));
-    }
-    const pieces = [];
-    function run(start, stop, bend, pressure, kind) {
-      const a = point(start), b = point(stop);
-      const points = [a];
-      if (straight) {
-        const dir = Math.atan2(b.y - a.y, b.x - a.x);
-        for (const u of [.28, .57, .81]) {
-          const q = mix(a, b, u);
-          const drift = bend * Math.sin(Math.PI * u) * (.8 + .4 * rand());
-          points.push({ x: q.x - drift * Math.sin(dir), y: q.y + drift * Math.cos(dir) });
-        }
-      } else {
-        for (let i = 1; i < p.length - 1; i++)
-          if (lengths[i] > start && lengths[i] < stop) points.push(p[i]);
+    // Split by travelled length, so a sampled box edge behaves just like a
+    // two-point line. Keep the original curve samples inside each short run.
+    function gestures(op, depthRange) {
+      if (op.type !== 'polyline') return [op];
+      const p = op.points, lengths = [0];
+      for (let i = 1; i < p.length; i++) lengths.push(lengths[i - 1] + distance(p[i - 1], p[i]));
+      const length = lengths.at(-1);
+      if (length < 114) return [op];
+      const straight = length - distance(p[0], p.at(-1)) < .18;
+      const final = op.layer === 'final';
+      const frame = op.step === 0 && op.color === P.graphiteMid;
+      const guide = op.layer === 'marks' && !frame;
+      let seed = 7;
+      for (const c of op.id) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) >>> 0;
+      const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      function point(d) {
+        if (d <= 0) return p[0];
+        if (d >= length) return p.at(-1);
+        const i = lengths.findIndex(x => x >= d);
+        const a = p[i - 1], b = p[i];
+        const t = (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
+        const q = mix(a, b, t);
+        if (Number.isFinite(a.depth) && Number.isFinite(b.depth)) q.depth = a.depth + (b.depth - a.depth) * t;
+        return q;
       }
-      points.push(b);
-      pieces.push({ ...op, id: op.id + '-' + pieces.length, points, kind,
-        weight: .45 + (stop - start) / (155 + rand() * 75),
-        alpha: op.alpha * pressure, roughness: final ? .54 : .83 + .28 * rand(),
-        overshoot: final || !straight ? 0 : 1.5 + rand() * 3 });
-    }
+      const pieces = [];
+      function run(start, stop, bend, pressure, kind) {
+        const a = point(start), b = point(stop);
+        const points = [a];
+        if (straight) {
+          const dir = Math.atan2(b.y - a.y, b.x - a.x);
+          for (const u of [.28, .57, .81]) {
+            const q = mix(a, b, u);
+            const drift = bend * Math.sin(Math.PI * u) * (.8 + .4 * rand());
+            points.push({ x: q.x - drift * Math.sin(dir), y: q.y + drift * Math.cos(dir) });
+          }
+        } else {
+          for (let i = 1; i < p.length - 1; i++)
+            if (lengths[i] > start && lengths[i] < stop) points.push(p[i]);
+        }
+        points.push(b);
+        let depthScale = 1;
+        if (final && !straight && depthRange && depthRange.span > 1e-4) {
+          let sd = 0, dc = 0;
+          for (const pt of points) if (Number.isFinite(pt.depth)) { sd += pt.depth; dc++; }
+          if (dc) {
+            const near = 1 - Math.max(0, Math.min(1, (sd / dc - depthRange.min) / depthRange.span));
+            depthScale = 0.84 + 0.24 * near; // front arc firmer, far receding arc lighter
+          }
+        }
+        pieces.push({ ...op, id: op.id + '-' + pieces.length, points, kind,
+          weight: .45 + (stop - start) / (155 + rand() * 75),
+          alpha: Math.min(0.96, op.alpha * pressure * depthScale),
+          width: op.width ? op.width * (final && !straight ? 0.90 + 0.16 * (depthScale - 0.84) / 0.24 : 1) : op.width,
+          roughness: final ? .54 : .83 + .28 * rand(),
+          overshoot: final || !straight ? 0 : 1.5 + rand() * 3 });
+      }
     // Broad arm-led searches precede selected edges. Most verification lines
     // stay light and continuous. Do not build every edge from identical dashes.
     const search = straight && !final && (frame || (!guide && length > 155 && rand() < .65));
@@ -414,14 +462,14 @@ window.Sighting = (() => {
     ];
     for (let i = 0; i < start; i++) [steps[i].title, steps[i].short] = descriptions[i];
     if (staged) {
-      steps[6].tip = '过四个切点，按底座两组棱的方向轻带方框。对角线要交在锥心。切去四角，再找另外四个切点。';
-      steps[7].tip = '分四段走弧，轻轻擦过八个切点。由锥尖向底圆引切线，背弧保留淡稿。';
+      steps[6].tip = '圆的透视藏在透视正方形里：过四个切点顺底座两组透视方向轻带方框，检验对角线交点压在锥心上，再切去四角找齐八个切点。';
+      steps[7].tip = '分四段走弧，轻轻擦过八个切点（左右两端圆转不画尖）。由锥尖向底圆引光滑切线，背弧保留淡稿。';
       steps[9].short = '用四个极点定外框，再找斜切点';
       steps[9].tip = '先用外框对角线找框心。看右切点偏离框高的一半有多少，再沿半对角线取点。用短切线引导弧度，左右两端与柱身相切。';
       steps[10].tip = '顶圆和底圆分别定位。离视平线越近，开口越窄。平视时看到一条线，视点低于柱顶时看不到顶面。';
-      steps[11].short = '检查相切，只加强可见弧';
-      steps[16].title = '辨清遮挡，复勾近边';
-      steps[16].tip = '轻提底稿。立柱底圆只压实朝前的弧，背弧藏在柱身后。再沿横柱检查交线，转到背面就提笔。';
+      steps[11].short = '检查相切，分清可见近弧与背弧';
+      steps[16].title = '辨清遮挡，复勾结构线';
+      steps[16].tip = '轻提辅助底稿完成结构定型：立柱底圆只压实朝前的近弧，背弧藏在柱身后；用线遵循“近实远虚、转折卡点、穿插压实”，沿横柱马鞍交线转到背面就提笔。';
     }
     Object.assign(steps.at(-1), {
       title: '分三大面，叠出五大调子',
@@ -430,6 +478,15 @@ window.Sighting = (() => {
     });
     return { ...source, steps, build(params) {
       const original = source.build(params);
+      const sceneObj = S.scene(params, true);
+      const projectedAll = sceneObj.groups.flat().map(sceneObj.cam.project);
+      const allBounds = PE.screenBounds(projectedAll);
+      let dMin = Infinity, dMax = -Infinity;
+      for (const p of projectedAll) {
+        if (p.depth < dMin) dMin = p.depth;
+        if (p.depth > dMax) dMax = p.depth;
+      }
+      const depthRange = { min: dMin, max: dMax, span: dMax - dMin };
       const ops = locate(params, source.paper).filter(o => o.step < start);
       for (const op of original) {
         if (op.step < start || op.layer === 'shade') continue;
@@ -437,16 +494,16 @@ window.Sighting = (() => {
           if (op.text.includes('%') && ops.length) ops.at(-1).note = op.text;
           continue;
         }
-        ops.push(graphite(op));
+        ops.push(graphite(op, allBounds, depthRange));
       }
-      const strokes = ops.flatMap(gestures);
+      const strokes = ops.flatMap(op => gestures(op, depthRange));
       // Keep the full ellipses for construction. Lift the underdrawing
       // during the contour pass, before the full tonal study.
       strokes.cleanup = { fadeAfter: steps.length - 2, fadeDur: .96, fadeTo: .09 };
       for (const stroke of strokes) {
         if (stroke.layer === 'draft' || stroke.layer === 'marks') stroke.cleanup = strokes.cleanup;
       }
-      strokes.push(...Hatching.build(S.scene(params, true), source.paper, steps.length - 1));
+      strokes.push(...Hatching.build(sceneObj, source.paper, steps.length - 1));
       strokes.paper = source.paper;
       return schedule(strokes, steps);
     }};

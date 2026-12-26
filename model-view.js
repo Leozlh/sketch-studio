@@ -21,31 +21,81 @@
     return v * v * (3 - 2 * v);
   };
   function formLight(p, cosine, solid) {
-    const { box, upright, column } = S.classroom;
-    const contact = Math.exp(-Math.max(0, p.y - (solid === upright ? box.y1 : 0)) * 7);
-    if (solid === box) return .36 + .31 * smooth((cosine + .60) / .45) + .32 * smooth(cosine / .78) - .055 * contact;
-    // Broad window on the light side, subdued reflected light beyond the
-    // core. Keep the bounce below the halftones, especially near the base.
-    const lit = .36 + .64 * Math.pow(smooth((cosine + .09) / (solid === column ? .60 : .68)), .52);
-    const bounce = .19 * smooth((-cosine - .045) / (solid === column ? .49 : .38));
-    return lit + bounce - .105 * contact;
+    const { box, upright, column, cross } = S.classroom;
+    const hAbove = Math.max(0, p.y - (solid === upright ? box.y1 : 0));
+    const contact = Math.exp(-hAbove * 9.5);
+    if (solid === box) {
+      // Matte gypsum planes with authentic tonal gradation:
+      // - Top plane: crisp warm daylight (~0.92), subtle darkening toward far back corner
+      // - Front halftone plane: slightly brighter upper-left toward window, subtle edge contrast near right corner
+      // - Right shadow plane: darkest right along the front vertical edge (core edge of the cube!),
+      //   gently lifting toward the rear edge and floor bounce.
+      const xNorm = p.x != null ? Math.max(0, Math.min(1, (p.x - box.x0) / (box.x1 - box.x0))) : 0.5;
+      const yNorm = Math.max(0, Math.min(1, p.y / box.y1));
+      const zNorm = p.z != null ? Math.max(0, Math.min(1, (p.z - box.z0) / (box.z1 - box.z0))) : 0.5;
+      if (cosine > 0.35) {
+        return Math.min(0.94, 0.90 + 0.03 * (1 - xNorm) + 0.015 * zNorm);
+      }
+      if (cosine > -0.35) {
+        // Front halftone plane: subtle diagonal falloff from upper-left + slight lift near dark corner
+        const frontGrad = 0.045 * (1 - xNorm) + 0.035 * yNorm + 0.025 * Math.pow(xNorm, 3);
+        return Math.max(0.58, Math.min(0.80, 0.675 + frontGrad - 0.03 * contact));
+      }
+      // Right shadow plane: front vertical edge (zNorm -> 1) is the sharpest core shadow,
+      // lifting slightly toward the back (zNorm -> 0) and bottom table bounce.
+      const edgeContrast = 0.075 * zNorm;
+      const tableBounce = 0.035 * (1 - yNorm) * (1 - 0.5 * contact);
+      return Math.max(0.28, Math.min(0.46, 0.415 - edgeContrast + tableBounce - 0.055 * contact));
+    }
+    // Horizontal cylinder flat end-caps are PLANES, not curved barrels: a backlit cap
+    // must read as a cohesive dark shadow plane rather than a bright curved bounce!
+    if (solid === cross && p.x != null && p.z != null) {
+      const along =
+        (p.x - cross.base.x) * cross.axis.x +
+        (p.y - cross.base.y) * cross.axis.y +
+        (p.z - cross.base.z) * cross.axis.z;
+      if (along > cross.h - 0.03 && cosine < -0.3) {
+        const capVert = Math.max(0, Math.min(1, (p.y - (cross.base.y - cross.r)) / (2 * cross.r)));
+        return 0.375 + 0.045 * capVert;
+      }
+    }
+    // Matte plaster curved solids:
+    // - Clear core shadow -> restrained bounce strictly within the shadow family
+    // - Height modulation: cone tightens & deepens toward apex, breathes gently near white pedestal top;
+    //   column is crisper near the high window at top, slightly softer lower down, grounded at the base seam.
+    let topAccent = 0;
+    let baseBounce = 0;
+    if (solid === upright) {
+      const u = Math.max(0, Math.min(1, (p.y - box.y1) / upright.h));
+      topAccent = 0.035 * u; // sharper core near apex
+      baseBounce = 0.032 * (1 - u) * (1 - 0.65 * contact); // bounce from bright pedestal top
+    } else if (solid === column) {
+      const u = Math.max(0, Math.min(1, p.y / column.h));
+      topAccent = 0.03 * u; // crisper contrast nearer the high studio window
+      baseBounce = 0.025 * (1 - u) * (1 - 0.7 * contact); // subtle table bounce before contact seam
+    }
+    const lit = 0.355 + 0.575 * Math.pow(smooth((cosine + 0.085) / (solid === column ? 0.68 : 0.74)), 0.58);
+    const bounceMask = smooth((-cosine - 0.055) / (solid === column ? 0.46 : 0.40));
+    const bounce = (0.145 + baseBounce) * bounceMask;
+    const coreDeepen = topAccent * (1 - smooth(Math.abs(cosine + 0.06) / 0.22));
+    return Math.min(0.94, Math.max(0.24, lit + bounce - coreDeepen - 0.085 * contact));
   }
 
   function windowLight(p, cosine, solid, sample) {
     const { upright, cross, box, obscures } = S.classroom;
     const light = formLight(p, cosine, solid);
     if (sample) { sample.cast = 0; sample.form = light; }
-    if (cosine < -.14 || p.y < box.y1 - .001 || p.x > 2 || p.y > cross.base.y + cross.r) return light;
+    if (cosine < -0.14 || p.y < box.y1 - 0.001 || p.x > 2 || p.y > cross.base.y + cross.r) return light;
     const L = windowDirection;
     let blocked = 0;
     for (let i = -5; i <= 5; i++) {
-      const source = { x: p.x + L.x * 10, y: p.y + L.y * 10, z: p.z + L.z * 10 + i * .18 };
+      const source = { x: p.x + L.x * 10, y: p.y + L.y * 10, z: p.z + L.z * 10 + i * 0.18 };
       if ((solid !== upright && obscures(upright, p, source)) ||
           (solid !== cross && obscures(cross, p, source))) blocked++;
     }
-    const cast = blocked / 11 * smooth((cosine + .14) / .27);
+    const cast = blocked / 11 * smooth((cosine + 0.14) / 0.27);
     if (sample) sample.cast = cast;
-    return light - cast * Math.max(.105, light - .24);
+    return Math.max(0.18, light - cast * Math.max(0.115, light - 0.25));
   }
 
   function mesh(scene, value = tone) {
@@ -101,11 +151,25 @@
     const { width: w, height: h } = ctx.canvas;
     const image = ctx.getImageData(0, 0, w, h),
       data = image.data;
+    const warmStudio = !!shade;
     rasterize(triangles, project, perspective, w, h, shade, (index, t) => {
+      const v = Math.max(0, Math.min(1, t));
       data[4 * index + 3] = 255;
-      data[4 * index] = 256 * t;
-      data[4 * index + 1] = 247 * t + 6;
-      data[4 * index + 2] = 232 * t + 16;
+      if (warmStudio) {
+        // Warm window sunlight on lit plaster, subtle olive/linen studio bounce in shadows,
+        // plus tiny deterministic plaster-pore grain so it sits naturally in studio.png.
+        const grain = ((((index * 1664525 + 1013904223) >>> 24) / 255) - 0.5) * 3.2;
+        const r = Math.min(248, 22 + 225 * v + 6 * v * v + grain);
+        const g = Math.min(243, 21 + 219 * v + 3 * v * v + grain);
+        const b = Math.min(234, 22 + 206 * v - 2 * v * v + grain);
+        data[4 * index] = Math.max(0, r);
+        data[4 * index + 1] = Math.max(0, g);
+        data[4 * index + 2] = Math.max(0, b);
+      } else {
+        data[4 * index] = 256 * v;
+        data[4 * index + 1] = 247 * v + 6;
+        data[4 * index + 2] = 232 * v + 16;
+      }
     });
     ctx.putImageData(image, 0, 0);
   }

@@ -850,21 +850,24 @@ select:focus-visible {
   inset: 0;
   background: url(assets/right-hand.png) center / contain no-repeat;
   clip-path: polygon(0 43.5%, 43.5% 0, 100% 0, 100% 100%, 0 100%);
-  mask-image: linear-gradient(135deg, black 71%, transparent 85%);
+  mask-image: linear-gradient(135deg, #000 88%, rgba(0, 0, 0, 0.6) 94%, transparent 99.5%);
+  -webkit-mask-image: linear-gradient(135deg, #000 88%, rgba(0, 0, 0, 0.6) 94%, transparent 99.5%);
 }
 #measuring-hand span::before {
   content: "";
   position: absolute;
-  left: 64%;
-  top: 59%;
+  left: 70%;
+  top: 66%;
   width: 610%;
-  height: 46%;
+  height: 39%;
   transform-origin: left center;
   transform: rotate(var(--forearm));
-  border-radius: 4% 0 0 4% / 45% 0 0 45%;
+  border-radius: 12% 0 0 12% / 44% 0 0 44%;
   background:
-    repeating-linear-gradient(83deg, #ffffff08 0 .08cqw, transparent .1cqw .25cqw),
-    linear-gradient(#393739,#232224 54%,#121215);
+    repeating-linear-gradient(72deg, rgba(255, 255, 255, 0.025) 0 0.08cqw, transparent 0.12cqw 0.28cqw),
+    repeating-linear-gradient(-66deg, rgba(0, 0, 0, 0.15) 0 0.1cqw, transparent 0.16cqw 0.3cqw),
+    linear-gradient(180deg, #434244 0%, #2e2d30 48%, #1e1e21 86%, #141417 100%);
+  box-shadow: inset 0 0.9cqw 1.8cqw rgba(255, 255, 255, 0.035), inset 0 -1.2cqw 2cqw rgba(0, 0, 0, 0.38);
 }
 .classroom .easel {
   position: absolute;
@@ -886,10 +889,35 @@ select:focus-visible {
     linear-gradient(99deg,#8c582e,#c99761 18%,#936337 56%,#85562e 95%,#724623);
   box-shadow: inset 0 0 .3cqw #341907, .24cqw .45cqw #412510, 0 1cqw 2cqw #140b06b0;
 }
-.classroom #sketch-canvas { filter: sepia(.14) brightness(.97) contrast(1.12); }
-.classroom .tape { display: block; width: 12%; height: 2.2%; top: 0; background: #dfc898d9; }
+.classroom #sketch-canvas {
+  filter: sepia(0.05) brightness(0.985) contrast(1.03);
+}
+/* Natural diagonal sunlight from the left studio windows across the drawing sheet */
+.classroom .easel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(126deg, rgba(255, 248, 228, 0.18) 0%, rgba(255, 246, 224, 0.03) 46%, rgba(36, 40, 44, 0.08) 100%);
+  mix-blend-mode: multiply;
+}
+.classroom .tape {
+  display: block;
+  width: 12%;
+  height: 2.2%;
+  top: 0;
+  background:
+    repeating-linear-gradient(88deg, rgba(255, 255, 255, 0.14) 0 1px, transparent 1px 4px),
+    rgba(223, 200, 152, 0.88);
+  box-shadow: 0 1px 2px rgba(42, 24, 8, 0.22);
+}
 .classroom .tape-tl { left: -3%; }
 .classroom .tape-tr { right: -3%; }
+.pencil-legend.is-graphite .swatch-blue { background: #6c6e6d; }
+.pencil-legend.is-graphite .swatch-teal { background: #5a5d5c; }
+.pencil-legend.is-graphite .swatch-red { background: #5c3c34; }
+.pencil-legend.is-graphite .swatch-graphite { background: #232220; }
 #drawing-hand {
   position: absolute;
   pointer-events: none;
@@ -898,35 +926,43 @@ select:focus-visible {
   top: 0;
   width: 85%;
   aspect-ratio: 1.5;
+  --hand-lift: 0;
 
   /* Grip image tip at (50,396) in a 1536 by 1024 frame. */
   --tip-x: 3.255%;
   --tip-y: 38.67%;
   transform-origin: var(--tip-x) var(--tip-y);
-  filter: drop-shadow(.65cqw 1cqw .65cqw #230f0359);
+  filter: drop-shadow(
+    calc(0.45cqw + var(--hand-lift) * 0.45cqw)
+    calc(0.75cqw + var(--hand-lift) * 0.65cqw)
+    calc(0.5cqw + var(--hand-lift) * 0.4cqw)
+    rgba(28, 16, 6, 0.30)
+  );
 }
 #drawing-hand::after {
   content: "";
   position: absolute;
   inset: 0;
   background: url(assets/grip.png) center / contain no-repeat;
-  mask-image: linear-gradient(132deg, black 68%, transparent 84%);
+  mask-image: linear-gradient(122deg, #000 79%, rgba(0, 0, 0, 0.55) 88%, transparent 96%);
+  -webkit-mask-image: linear-gradient(122deg, #000 79%, rgba(0, 0, 0, 0.55) 88%, transparent 96%);
 }
 #drawing-hand::before {
   content: "";
   position: absolute;
   z-index: -1;
-  left: 63%;
-  top: 53%;
-  width: 110%;
-  height: 49%;
+  left: 68%;
+  top: 61%;
+  width: 295%;
+  height: 47%;
   transform-origin: left center;
-  transform: rotate(31deg);
-  border-radius: 25%;
+  transform: rotate(23deg);
+  border-radius: 18% 0 0 18% / 44% 0 0 44%;
   background:
-    repeating-linear-gradient(70deg, #ffffff0b 0 .08cqw, transparent .16cqw .28cqw),
-    repeating-linear-gradient(-62deg, #0002 0 .12cqw, transparent .21cqw .33cqw),
-    linear-gradient(#353338,#202026 45%,#110f15);
+    repeating-linear-gradient(68deg, rgba(255, 255, 255, 0.028) 0 0.09cqw, transparent 0.14cqw 0.3cqw),
+    repeating-linear-gradient(-64deg, rgba(0, 0, 0, 0.16) 0 0.12cqw, transparent 0.18cqw 0.34cqw),
+    linear-gradient(180deg, #33343a 0%, #25262c 46%, #19191e 84%, #111115 100%);
+  box-shadow: inset 0 1.2cqw 2cqw rgba(255, 255, 255, 0.04), inset 0 -1.5cqw 2.4cqw rgba(0, 0, 0, 0.42);
 }
 #drawing-hand.overhand {
   --tip-x: 3.06%;
@@ -934,12 +970,18 @@ select:focus-visible {
 }
 #drawing-hand.overhand::after {
   background-image: url(assets/overhand.png);
-  filter: saturate(.72) brightness(.93);
-  mask-image: linear-gradient(134deg, black 80%, transparent 94%);
+  filter: saturate(0.76) brightness(0.95);
+  mask-image: linear-gradient(135deg, #000 87%, rgba(0, 0, 0, 0.55) 94%, transparent 99.5%);
+  -webkit-mask-image: linear-gradient(135deg, #000 87%, rgba(0, 0, 0, 0.55) 94%, transparent 99.5%);
 }
 #drawing-hand.overhand::before {
   left: 84%;
-  top: 52%;
-  height: 42%;
-  transform: rotate(47deg);
+  top: 60%;
+  width: 285%;
+  height: 40%;
+  transform: rotate(45.5deg);
+  background:
+    repeating-linear-gradient(68deg, rgba(255, 255, 255, 0.025) 0 0.09cqw, transparent 0.14cqw 0.3cqw),
+    repeating-linear-gradient(-64deg, rgba(0, 0, 0, 0.17) 0 0.12cqw, transparent 0.18cqw 0.34cqw),
+    linear-gradient(180deg, #35312f 0%, #242120 48%, #171515 85%, #100f0f 100%);
 }

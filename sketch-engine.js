@@ -65,52 +65,73 @@
 
   // Build cotton-rag paper texture once onto an offscreen canvas
   const paperCache = new Map();
-  function getPaperCanvas(width, height) {
-    const key = width + 'x' + height;
+  const toothCache = new Map();
+
+  function getPaperCanvas(width, height, realistic) {
+    const key = width + 'x' + height + (realistic ? ':real' : ':std');
     if (paperCache.has(key)) return paperCache.get(key);
     const c = document.createElement('canvas');
     c.width = width;
     c.height = height;
     const ctx = c.getContext('2d');
 
-    ctx.fillStyle = PALETTE.paper;
+    ctx.fillStyle = realistic ? '#f5f2ea' : PALETTE.paper;
     ctx.fillRect(0, 0, width, height);
 
-    // Gentle warm/cool vignette like natural daylight across a drawing board
-    const vig = ctx.createRadialGradient(
-      width * 0.48,
-      height * 0.42,
-      width * 0.12,
-      width * 0.5,
-      height * 0.5,
-      width * 0.68,
-    );
-    vig.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
-    vig.addColorStop(1, 'rgba(182, 190, 194, 0.18)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, width, height);
+    if (realistic) {
+      // Natural diagonal window falloff across a cold-pressed 180g sketch sheet
+      const sun = ctx.createLinearGradient(0, 0, width, height * 0.9);
+      sun.addColorStop(0, 'rgba(255, 252, 244, 0.28)');
+      sun.addColorStop(0.55, 'rgba(246, 241, 230, 0.04)');
+      sun.addColorStop(1, 'rgba(196, 188, 174, 0.16)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      // Gentle warm/cool vignette like natural daylight across a drawing board
+      const vig = ctx.createRadialGradient(
+        width * 0.48,
+        height * 0.42,
+        width * 0.12,
+        width * 0.5,
+        height * 0.5,
+        width * 0.68,
+      );
+      vig.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+      vig.addColorStop(1, 'rgba(182, 190, 194, 0.18)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
+    }
 
-    // Fine cold-pressed paper tooth speckle
+    // Fine cold-pressed paper tooth speckle (coarser dual-frequency tooth in realistic mode)
     const rng = mulberry32(4099);
     const img = ctx.getImageData(0, 0, width, height);
     const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const n = (rng() - 0.5) * 9.5;
-      d[i] = Math.max(0, Math.min(255, d[i] + n));
-      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
-      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n - 0.6));
+    const amp = realistic ? 12.5 : 9.5;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const fine = (rng() - 0.5) * amp;
+        const grain = realistic
+          ? (Math.sin(x * 0.85 + Math.sin(y * 0.37) * 1.6) * Math.cos(y * 0.78 - x * 0.12)) * 2.4
+          : 0;
+        const n = fine + grain;
+        d[i] = Math.max(0, Math.min(255, d[i] + n));
+        d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+        d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n - (realistic ? 1.0 : 0.6)));
+      }
     }
     ctx.putImageData(img, 0, 0);
 
-    // Very subtle cotton fibers
+    // Subtle cotton fibers
     ctx.save();
     ctx.lineWidth = 0.6;
-    for (let i = 0; i < 190; i++) {
+    const fiberCount = realistic ? 260 : 190;
+    for (let i = 0; i < fiberCount; i++) {
       const x = rng() * width;
       const y = rng() * height;
-      const len = 6 + rng() * 16;
+      const len = 6 + rng() * 18;
       const ang = rng() * Math.PI * 2;
-      ctx.strokeStyle = rng() > 0.5 ? 'rgba(140, 148, 152, 0.08)' : 'rgba(255, 255, 255, 0.16)';
+      ctx.strokeStyle = rng() > 0.5 ? 'rgba(138, 132, 122, 0.075)' : 'rgba(255, 253, 248, 0.18)';
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
@@ -119,6 +140,49 @@
     ctx.restore();
 
     paperCache.set(key, c);
+    return c;
+  }
+
+  // Cold-pressed paper valley overlay: lets microscopic paper grain breathe through
+  // layered graphite hatching just like 2B/4B lead catching paper ridges.
+  function getPaperToothCanvas(width, height) {
+    const key = width + 'x' + height;
+    if (toothCache.has(key)) return toothCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(width, height);
+    const d = img.data;
+    const rng = mulberry32(8191);
+    // Low-frequency ridge field on a 3px grid interpolated subtly into pixel valleys
+    const gw = Math.ceil(width / 3) + 2;
+    const gh = Math.ceil(height / 3) + 2;
+    const grid = new Float32Array(gw * gh);
+    for (let i = 0; i < grid.length; i++) grid[i] = rng();
+    for (let y = 0; y < height; y++) {
+      const gy = y / 3;
+      const y0 = Math.floor(gy), fy = gy - y0;
+      const row0 = y0 * gw, row1 = (y0 + 1) * gw;
+      for (let x = 0; x < width; x++) {
+        const gx = x / 3;
+        const x0 = Math.floor(gx), fx = gx - x0;
+        const a = grid[row0 + x0] * (1 - fx) + grid[row0 + x0 + 1] * fx;
+        const b = grid[row1 + x0] * (1 - fx) + grid[row1 + x0 + 1] * fx;
+        const coarse = a * (1 - fy) + b * fy;
+        const valley = coarse * 0.65 + rng() * 0.35;
+        const idx = (y * width + x) * 4;
+        if (valley > 0.56) {
+          const strength = (valley - 0.56) / 0.44;
+          d[idx] = 245;
+          d[idx + 1] = 242;
+          d[idx + 2] = 234;
+          d[idx + 3] = Math.round(strength * strength * 96);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    toothCache.set(key, c);
     return c;
   }
 
@@ -309,8 +373,189 @@
   }
 
   // Draw a wobbly pencil stroke onto Canvas2D context
+  function mapRealisticColor(color, layer, opts) {
+    if (!opts || !opts.realistic) return color;
+    // In seated classroom mode, translate digital drafting colors into authentic
+    // graphite grades (2H silvery draft -> HB/2B structure -> subtle warm graphite accent)
+    if (layer === 'final') return '#232220';
+    if (layer === 'shade') return 'rgba(34, 33, 31, 0.34)';
+    if (color === PALETTE.red) return layer === 'marks' ? '#5c3c34' : '#3a3431';
+    if (color === PALETTE.blue || color === PALETTE.teal) return layer === 'marks' ? '#4f5150' : '#5e605f';
+    if (color === PALETTE.graphiteMid) return '#484744';
+    return color;
+  }
+
+  function drawTaperedGraphite(ctx, rawPts, opts) {
+    const n = rawPts.length;
+    if (n < 2) return;
+    const stroke = opts.color || PALETTE.graphite;
+    const width = opts.width || 1.6;
+    const alpha = opts.alpha == null ? 1 : opts.alpha;
+    const seed = opts.seed || 1;
+    const rough = opts.roughness == null ? 0.65 : opts.roughness;
+    const isDash = !!opts.dash;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = stroke;
+    if (isDash) {
+      ctx.setLineDash(opts.dash);
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(rawPts[0].x, rawPts[0].y);
+      for (let i = 1; i < n; i++) ctx.lineTo(rawPts[i].x, rawPts[i].y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // Divide into short pressure-modulated chunks for natural entry/exit taper & paper-tooth breakup
+    const rng = mulberry32(seed + 1337);
+    const chunkSize = Math.max(1, Math.min(4, Math.floor(n / 10) || 1));
+    const totalLen = n - 1;
+    for (let i = 0; i < totalLen; i += chunkSize) {
+      const end = Math.min(totalLen, i + chunkSize);
+      const u = (i + end) * 0.5 / totalLen;
+      // Smooth wrist pressure envelope: soft touch-down, steady middle, wispy lift-off
+      const entry = Math.min(1, u / 0.14);
+      const exit = Math.min(1, (1 - u) / 0.16);
+      const env = Math.sin(Math.min(entry, exit) * Math.PI * 0.5);
+      const tooth = 0.78 + rng() * 0.34;
+      const wScale = 0.38 + 0.68 * env + (rng() - 0.5) * 0.14 * Math.min(1, rough);
+      const aScale = (0.34 + 0.66 * env) * tooth;
+
+      ctx.globalAlpha = Math.min(1, alpha * aScale);
+      ctx.lineWidth = Math.max(0.45, width * wScale);
+      ctx.beginPath();
+      ctx.moveTo(rawPts[i].x, rawPts[i].y);
+      for (let k = i + 1; k <= end; k++) ctx.lineTo(rawPts[k].x, rawPts[k].y);
+      ctx.stroke();
+    }
+
+    // Soft graphite tooth fiber pass (subtle dry pencil width / side-of-lead texture)
+    if (width >= 0.9 && rough > 0.1) {
+      const passes = width >= 2.0 ? 2 : 1;
+      for (let p = 0; p < passes; p++) {
+        const pr = mulberry32(seed + 7919 + p * 97);
+        const ox = (pr() - 0.5) * (width * 0.55 + 0.7);
+        const oy = (pr() - 0.5) * (width * 0.55 + 0.7);
+        ctx.globalAlpha = alpha * (p === 0 ? 0.24 : 0.14);
+        ctx.lineWidth = Math.max(0.45, width * (p === 0 ? 0.58 : 0.4));
+        ctx.beginPath();
+        let drawing = true;
+        ctx.moveTo(rawPts[0].x + ox, rawPts[0].y + oy);
+        for (let i = 1; i < n; i++) {
+          // Tiny deterministic skip mimics cold-pressed cotton paper valleys
+          if (pr() < 0.08 && i < n - 1) {
+            drawing = false;
+            ctx.moveTo(rawPts[i].x + ox, rawPts[i].y + oy);
+          } else {
+            if (!drawing) {
+              ctx.moveTo(rawPts[i - 1].x + ox, rawPts[i - 1].y + oy);
+              drawing = true;
+            }
+            const jx = (pr() - 0.5) * 0.45;
+            const jy = (pr() - 0.5) * 0.45;
+            ctx.lineTo(rawPts[i].x + ox + jx, rawPts[i].y + oy + jy);
+          }
+        }
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // Fast, organic hand-hatched graphite stroke: light entry, full mid-body, wispy flick exit
+  // with subtle wrist bow and soft side-of-lead dry graze.
+  function drawHatchStroke(ctx, rawPts, opts) {
+    const n = rawPts.length;
+    if (n < 2) return;
+    const stroke = opts.color || '#282623';
+    const width = opts.width || 1.6;
+    const alpha = opts.alpha == null ? 0.6 : opts.alpha;
+    const seed = opts.seed || 1;
+    const rng = mulberry32(seed + 4211);
+
+    const a = rawPts[0];
+    const b = rawPts[n - 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5) return;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const bow = (rng() - 0.5) * Math.min(2.2, len * 0.022);
+
+    const pt = (u) => {
+      const arch = Math.sin(u * Math.PI) * bow;
+      return {
+        x: a.x + dx * u + nx * arch,
+        y: a.y + dy * u + ny * arch,
+      };
+    };
+
+    const p0 = pt(0),
+      p1 = pt(0.2),
+      p2 = pt(0.5),
+      p3 = pt(0.8),
+      p4 = pt(1);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = stroke;
+
+    // 1) Soft tapered entry
+    ctx.globalAlpha = alpha * 0.44;
+    ctx.lineWidth = Math.max(0.45, width * 0.54);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+
+    // 2) Core graphite body
+    ctx.globalAlpha = alpha * 0.88;
+    ctx.lineWidth = Math.max(0.65, width * 0.92);
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.stroke();
+
+    // 3) Wispy lifted exit
+    ctx.globalAlpha = alpha * 0.36;
+    ctx.lineWidth = Math.max(0.4, width * 0.48);
+    ctx.beginPath();
+    ctx.moveTo(p3.x, p3.y);
+    ctx.lineTo(p4.x, p4.y);
+    ctx.stroke();
+
+    // 4) Side-of-lead soft dry fiber graze (gives authentic broad graphite tooth)
+    const sideShift = (rng() - 0.5) * width * 0.72;
+    ctx.globalAlpha = alpha * 0.24;
+    ctx.lineWidth = Math.max(0.55, width * 1.18);
+    ctx.beginPath();
+    ctx.moveTo(p1.x + nx * sideShift, p1.y + ny * sideShift);
+    ctx.lineTo(p2.x + nx * sideShift * 0.7, p2.y + ny * sideShift * 0.7);
+    ctx.lineTo(p3.x + nx * sideShift, p3.y + ny * sideShift);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawGraphitePath(ctx, rawPts, opts) {
     if (!rawPts || rawPts.length < 2) return;
+    if (opts.realistic && !opts.isSvg) {
+      if (opts.kind === 'hatching') {
+        drawHatchStroke(ctx, rawPts, opts);
+        return;
+      }
+      drawTaperedGraphite(ctx, rawPts, opts);
+      return;
+    }
     const stroke = opts.color || PALETTE.graphite;
     const width = opts.width || 1.6;
     const rough = opts.roughness == null ? 0.75 : opts.roughness;
@@ -426,31 +671,40 @@
 
       const lines = [];
       for (let i = 0; i < count; i++) {
-        const offset = -diag + i * spacing + (rng() - 0.5) * 1.4;
-        const j1 = (rng() - 0.5) * 2.2;
-        const j2 = (rng() - 0.5) * 2.2;
+        const offset = -diag + i * spacing + (rng() - 0.5) * 1.65;
+        const angJit = (rng() - 0.5) * (op.organic ? 0.065 : 0);
+        const ux2 = Math.cos(angle + angJit);
+        const uy2 = Math.sin(angle + angJit);
+        const j1 = (rng() - 0.5) * (op.organic ? 7.5 : 2.2);
+        const j2 = (rng() - 0.5) * (op.organic ? 7.5 : 2.2);
+        const bow = op.organic ? (rng() - 0.5) * 3.8 : 0;
 
-        lines.push([
-          cx + vx * offset - ux * (diag + j1),
-          cy + vy * offset - uy * (diag + j1),
-          cx + vx * offset + ux * (diag + j2),
-          cy + vy * offset + uy * (diag + j2),
-        ]);
+        const x1 = cx + vx * offset - ux2 * (diag + j1);
+        const y1 = cy + vy * offset - uy2 * (diag + j1);
+        const x2 = cx + vx * offset + ux2 * (diag + j2);
+        const y2 = cy + vy * offset + uy2 * (diag + j2);
+        const mx = (x1 + x2) * 0.5 + vx * bow;
+        const my = (y1 + y2) * 0.5 + vy * bow;
+
+        lines.push([x1, y1, x2, y2, mx, my, 0.72 + rng() * 0.45]);
       }
-      hatches.set(op, { pts, lines });
+      hatches.set(op, { pts, lines, minX, maxX, minY, maxY });
     }
     return hatches.get(op);
   }
 
   // Render a single primitive op with reveal progress [0..1]
-  function renderOpCanvas(ctx, op, progress, stepFloat) {
+  function renderOpCanvas(ctx, op, progress, stepFloat, renderOpts) {
+    renderOpts = renderOpts || {};
     if (progress <= 0) return null;
     const opacity = computeOpacity(op, stepFloat);
     if (opacity <= 0.01) return null;
 
     const seed = hashString(op.id || JSON.stringify(op).slice(0, 64));
+    const realistic = !!renderOpts.realistic;
+    const color = mapRealisticColor(op.color || PALETTE.graphite, op.layer, renderOpts);
 
-    // Soft polygon fill (shading planes / reference silhouettes)
+    // Soft polygon fill (shading planes / graphite smudge gradients / reference silhouettes)
     if (op.type === 'fill') {
       const a = opacity * easeOutCubic(progress);
       if (a <= 0.005) return null;
@@ -458,12 +712,36 @@
       if (!pts || pts.length < 3) return null;
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.fillStyle = op.color || PALETTE.shade;
+      if (op.grad && typeof ctx.createLinearGradient === 'function') {
+        const g = ctx.createLinearGradient(op.grad.x0, op.grad.y0, op.grad.x1, op.grad.y1);
+        for (const [stop, col] of op.grad.stops) g.addColorStop(stop, col);
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = realistic && op.layer === 'shade' ? 'rgba(34, 33, 30, 0.16)' : (op.color || PALETTE.shade);
+      }
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath();
-      ctx.fill();
+      if (op.masks && op.masks.length) {
+        ctx.save();
+        for (const mask of op.masks) {
+          ctx.beginPath();
+          ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          ctx.moveTo(mask[0].x, mask[0].y);
+          for (const p of mask.slice(1)) ctx.lineTo(p.x, p.y);
+          ctx.closePath();
+          ctx.clip('evenodd');
+        }
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fill();
+      }
       ctx.restore();
       return null;
     }
@@ -497,17 +775,41 @@
         ctx.clip('evenodd');
       }
 
-      ctx.strokeStyle = op.color || PALETTE.hatch;
-      ctx.lineWidth = op.width || 1.05;
+      const strokeCol = realistic ? 'rgba(34, 32, 30, 0.72)' : (op.color || PALETTE.hatch);
+      ctx.strokeStyle = strokeCol;
       ctx.lineCap = 'round';
-      ctx.globalAlpha = opacity;
 
-      for (let i = 0; i < visibleCount; i++) {
-        const [x1, y1, x2, y2] = lines[i];
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
+      if (realistic && !renderOpts.isSvg && op.organic) {
+        // Authentic overhand pencil strokes: soft light entry, firmer mid-body, wispy exit
+        for (let i = 0; i < visibleCount; i++) {
+          const [x1, y1, x2, y2, mx, my, tone] = lines[i];
+          const w = (op.width || 1.05) * (0.72 + 0.56 * tone);
+          const baseA = opacity * Math.min(1, 0.56 + 0.48 * tone);
+          const q1x = x1 + (mx - x1) * 0.48, q1y = y1 + (my - y1) * 0.48;
+          const q2x = mx + (x2 - mx) * 0.52, q2y = my + (y2 - my) * 0.52;
+          // Tapered entry
+          ctx.lineWidth = Math.max(0.45, w * 0.62);
+          ctx.globalAlpha = baseA * 0.58;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(q1x, q1y); ctx.stroke();
+          // Firmer mid-stroke
+          ctx.lineWidth = w;
+          ctx.globalAlpha = baseA;
+          ctx.beginPath(); ctx.moveTo(q1x, q1y); ctx.lineTo(mx, my); ctx.lineTo(q2x, q2y); ctx.stroke();
+          // Wispy exit
+          ctx.lineWidth = Math.max(0.45, w * 0.58);
+          ctx.globalAlpha = baseA * 0.52;
+          ctx.beginPath(); ctx.moveTo(q2x, q2y); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+      } else {
+        ctx.lineWidth = op.width || 1.05;
+        ctx.globalAlpha = opacity;
+        for (let i = 0; i < visibleCount; i++) {
+          const [x1, y1, x2, y2] = lines[i];
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return null;
@@ -518,12 +820,12 @@
       const s = easeOutCubic(progress);
       ctx.save();
       ctx.globalAlpha = opacity * s;
-      ctx.fillStyle = op.color || PALETTE.red;
+      ctx.fillStyle = realistic ? mapRealisticColor(op.color || PALETTE.red, op.layer, renderOpts) : (op.color || PALETTE.red);
       ctx.beginPath();
       ctx.arc(op.x, op.y, (op.r || 3.6) * (0.6 + 0.4 * s), 0, Math.PI * 2);
       ctx.fill();
       if (op.ring) {
-        ctx.strokeStyle = op.color || PALETTE.red;
+        ctx.strokeStyle = ctx.fillStyle;
         ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.arc(op.x, op.y, (op.r || 3.6) + 3.2, 0, Math.PI * 2);
@@ -538,7 +840,7 @@
       const a = opacity * easeOutCubic(progress);
       if (a <= 0.02) return null;
       ctx.save();
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = a * (realistic ? 0.86 : 1);
       ctx.font = op.font || LABEL_FONT;
       ctx.textAlign = op.align || 'left';
       ctx.textBaseline = op.baseline || 'middle';
@@ -548,29 +850,32 @@
         ctx.lineJoin = 'round';
         ctx.strokeText(op.text, op.x, op.y);
       }
-      ctx.fillStyle = op.color || PALETTE.graphiteMid;
+      ctx.fillStyle = realistic ? '#49453e' : (op.color || PALETTE.graphiteMid);
       ctx.fillText(op.text, op.x, op.y);
       ctx.restore();
       return null;
     }
 
     // Stroke-based geometry
-    const rough = op.roughness == null ? 0.65 : op.roughness;
+    const rough = op.roughness == null ? (realistic ? 0.78 : 0.65) : (realistic ? Math.max(op.roughness, 0.42) : op.roughness);
     const { pts, tip } = slicePolyline(strokeData(op, seed, rough), easeInOutQuad(progress));
 
     if (pts.length < 2) return null;
     drawGraphitePath(ctx, pts, {
-      color: op.color || PALETTE.graphite,
+      color,
       width: op.width || 1.6,
       roughness: rough,
       dash: op.dash || null,
       doublePass: op.doublePass,
+      kind: op.kind || null,
       seed,
       alpha: opacity,
+      realistic,
+      isSvg: !!renderOpts.isSvg,
     });
 
     return progress > 0 && progress < 1 && tip
-      ? { x: tip.x, y: tip.y, color: op.color || PALETTE.graphite }
+      ? { x: tip.x, y: tip.y, color }
       : null;
   }
 
@@ -622,21 +927,32 @@
     ctx.restore();
   }
 
-  // Cache construction separately. A single alpha change lifts its marks
-  // without replaying the entire drawing or fading reinforced contours.
+  // Cache construction, contours, and shading on separate transparent layers so
+  // underdrawing stays underneath graphite tones, contours soften naturally into
+  // shaded forms, and cold-pressed paper tooth breathes uniformly across all lead.
   const dryFrames = new WeakMap();
   function renderStudy(ctx, ops, time, layers, options) {
     const { width, height } = ctx.canvas;
-    const key = JSON.stringify([!!options.realistic, layers, width, height]);
+    const realistic = !!options.realistic;
+    const key = JSON.stringify([realistic, layers, width, height]);
     let cache = dryFrames.get(ctx);
     if (!cache || cache.ops !== ops || cache.key !== key || time < cache.time) {
-      const paper = document.createElement('canvas');
-      paper.width = width;
-      paper.height = height;
-      const dry = paper.getContext('2d');
-      renderFrame(dry, [], 0, {}, {});
-      const guides = paper.cloneNode().getContext('2d');
-      cache = { ops, key, paper, dry, guides, index: 0 };
+      const makeLayer = () => {
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = height;
+        return c.getContext('2d');
+      };
+      const paper = getPaperCanvas(width, height, realistic);
+      cache = {
+        ops,
+        key,
+        paper,
+        guides: makeLayer(),
+        contours: makeLayer(),
+        shade: makeLayer(),
+        index: 0,
+      };
       dryFrames.set(ctx, cache);
     }
     cache.time = time;
@@ -645,20 +961,53 @@
       if (op.step + op.t1 > time) break;
       if (layers?.[op.layer] !== false) {
         if (op.cleanup) renderOpCanvas(cache.guides, op, 1, 0, options);
-        else renderOpCanvas(cache.dry, op, 1, time, options);
+        else if (op.layer === 'shade') renderOpCanvas(cache.shade, op, 1, time, options);
+        else renderOpCanvas(cache.contours, op, 1, time, options);
       }
       cache.index++;
     }
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(cache.paper, 0, 0);
+    if (!realistic) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(38, 42, 46, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(16.5, 16.5, width - 33, height - 33);
+      ctx.restore();
+    }
+    // 1) Faded construction underdrawing sits right on the paper, below final ink & tones
     ctx.save();
     ctx.globalAlpha = computeOpacity(ops.cleanup, time);
     ctx.drawImage(cache.guides.canvas, 0, 0);
     ctx.restore();
+
+    // 2) Structural contours softly integrate into tonal modeling during the shading pass
+    const shadeStep = ops.cleanup ? Math.ceil(ops.cleanup.fadeAfter) + 1 : Infinity;
+    const contourAlpha =
+      realistic && time > shadeStep
+        ? 1 - 0.22 * easeInOutQuad(clamp01((time - shadeStep) / 0.35))
+        : 1;
+    ctx.save();
+    ctx.globalAlpha = contourAlpha;
+    ctx.drawImage(cache.contours.canvas, 0, 0);
+    ctx.restore();
+
+    // 3) Layered physical graphite hatching
+    ctx.drawImage(cache.shade.canvas, 0, 0);
+
+    // 4) Currently active stroke in flight
     const op = ops[cache.index];
-    if (!op || layers?.[op.layer] === false || time <= op.step + op.t0) return null;
-    const progress = clamp01((time - op.step - op.t0) / (op.t1 - op.t0));
-    const tip = renderOpCanvas(ctx, op, progress, time, options);
+    let tip = null;
+    if (op && layers?.[op.layer] !== false && time > op.step + op.t0) {
+      const progress = clamp01((time - op.step - op.t0) / (op.t1 - op.t0));
+      tip = renderOpCanvas(ctx, op, progress, time, options);
+    }
+
+    // 5) Microscopic cold-pressed paper tooth breathing through graphite strokes
+    if (realistic) {
+      ctx.drawImage(getPaperToothCanvas(width, height), 0, 0);
+    }
+
     if (tip && options.showPencil) drawPencilTip(ctx, tip);
     return tip;
   }
@@ -670,14 +1019,16 @@
       return renderStudy(ctx, ops, stepFloat, visibleLayers, options);
     const { width, height } = ctx.canvas;
     ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(getPaperCanvas(width, height), 0, 0);
+    ctx.drawImage(getPaperCanvas(width, height, !!options.realistic), 0, 0);
 
-    // Subtle sheet border & drafting corner marks
-    ctx.save();
-    ctx.strokeStyle = 'rgba(38, 42, 46, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(16.5, 16.5, width - 33, height - 33);
-    ctx.restore();
+    // Subtle sheet border & drafting corner marks (drafting sheet mode only)
+    if (!options.realistic) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(38, 42, 46, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(16.5, 16.5, width - 33, height - 33);
+      ctx.restore();
+    }
 
     let activeTip = null;
     for (let i = 0; i < ops.length; i++) {
@@ -691,7 +1042,7 @@
       if (localStep <= t0) continue;
       const prog = clamp01((localStep - t0) / Math.max(Number.EPSILON, t1 - t0));
 
-      const tip = renderOpCanvas(ctx, op, prog, stepFloat);
+      const tip = renderOpCanvas(ctx, op, prog, stepFloat, options);
       if (tip && op.type !== 'label' && op.type !== 'dot' && op.layer !== 'ref') {
         activeTip = tip;
       }
@@ -714,7 +1065,8 @@
 
   // A small write-only Canvas2D adapter keeps vector export on the same
   // drawing path as playback. Only the paper texture is a raster image.
-  function exportSVG(ops, stepFloat, visibleLayers, title) {
+  function exportSVG(ops, stepFloat, visibleLayers, title, options) {
+    options = Object.assign({}, options, { showPencil: false, isSvg: true });
     const { width, height } = ops.paper || { width: WIDTH, height: HEIGHT };
     const parts = [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
@@ -808,7 +1160,7 @@
         this.text(str, x, y, false);
       },
     };
-    renderFrame(ctx, ops, stepFloat, visibleLayers, { showPencil: false });
+    renderFrame(ctx, ops, stepFloat, visibleLayers, options);
     return parts.join('') + '</svg>';
   }
 

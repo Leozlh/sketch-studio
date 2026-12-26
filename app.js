@@ -168,6 +168,9 @@
   }
 
   function drawCurrentFrame() {
+    const realistic = classroom.active();
+    const legend = document.querySelector('.pencil-legend');
+    if (legend) legend.classList.toggle('is-graphite', realistic);
     if (currentLesson.spheres) {
       classroom.move(false, 0, {}, null);
       studio.draw(ctx, currentLesson, stepFloat, visibleLayers);
@@ -175,7 +178,8 @@
       return;
     }
     const tip = SE.renderFrame(ctx, ops, stepFloat, visibleLayers, {
-      showPencil: !classroom.active() && playing && stepFloat < numSteps() - 0.01,
+      realistic,
+      showPencil: !realistic && playing && stepFloat < numSteps() - 0.01,
     });
     classroom.move(playing, stepFloat, visibleLayers, tip);
     updateStepUI(false);
@@ -562,7 +566,10 @@
     snapshot.width = canvas.width;
     snapshot.height = canvas.height;
     if (currentLesson.spheres) snapshot.getContext('2d').drawImage(canvas, 0, 0);
-    else SE.renderFrame(snapshot.getContext('2d'), ops, stepFloat, visibleLayers, { showPencil: false });
+    else SE.renderFrame(snapshot.getContext('2d'), ops, stepFloat, visibleLayers, {
+      realistic: classroom.active(),
+      showPencil: false,
+    });
     snapshot.toBlob((blob) => {
       if (blob) downloadBlob(blob, name);
     }, 'image/png');
@@ -571,7 +578,9 @@
   btnExportSvg.addEventListener('click', () => {
     const svg = currentLesson.spheres
       ? `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700"><image width="1120" height="700" href="${canvas.toDataURL()}"/></svg>`
-      : SE.exportSVG(ops, stepFloat, visibleLayers, currentLesson.title);
+      : SE.exportSVG(ops, stepFloat, visibleLayers, currentLesson.title, {
+      realistic: classroom.active(),
+    });
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     downloadBlob(blob, `${currentLesson.id}-step${activeStepIndex() + 1}.svg`);
   });
