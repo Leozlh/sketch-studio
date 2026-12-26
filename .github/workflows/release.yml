@@ -1,0 +1,41 @@
+name: Build & Publish Offline Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run full test suite
+        run: |
+          for f in *.js; do node --check "$f"; done
+          node --test tests/*.js
+
+      - name: Package standalone offline bundle
+        run: |
+          mkdir -p dist/sketch-studio
+          cp index.html styles.css study-desk.css pencil.svg LICENSE README.md README_zh.md dist/sketch-studio/
+          cp *.js dist/sketch-studio/
+          cp -r assets dist/sketch-studio/assets
+          (cd dist && zip -qr Sketch-Studio-Offline.zip sketch-studio)
+          python3 -m zipfile -t dist/Sketch-Studio-Offline.zip
+          ls -lh dist/Sketch-Studio-Offline.zip
+
+      - name: Upload GitHub Release asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Sketch-Studio-Offline.zip
+          generate_release_notes: true

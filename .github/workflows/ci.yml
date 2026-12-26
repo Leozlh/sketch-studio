@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        run: for f in *.js; do node --check "$f"; done
+
+      - name: Run full Node test suite
+        run: node --test tests/*.js
+
+      - name: Verify offline release bundle integrity
+        run: |
+          mkdir -p dist/sketch-studio
+          cp index.html styles.css study-desk.css pencil.svg LICENSE README.md README_zh.md dist/sketch-studio/
+          cp *.js dist/sketch-studio/
+          cp -r assets dist/sketch-studio/assets
+          (cd dist && zip -qr Sketch-Studio-Offline.zip sketch-studio)
+          python3 -m zipfile -t dist/Sketch-Studio-Offline.zip

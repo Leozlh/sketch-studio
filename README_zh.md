@@ -1,0 +1,74 @@
+<div align="center">
+
+# 素描结构动画工坊 · Sketch Studio
+
+**零依赖浏览器互动素描课：旋转 3D 体块、分步看起稿，再跟着笔触练习明暗**
+
+[![在线体验](https://img.shields.io/badge/在线体验-打开浏览器即学-215f4c?style=for-the-badge)](https://leozlh.github.io/sketch-studio/)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/Leozlh/sketch-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Leozlh/sketch-studio/actions/workflows/ci.yml)
+[![Zero-Dep Frontend](https://img.shields.io/badge/前端-原生零依赖%20JS-215f4c.svg)](index.html)
+
+[🚀 在线体验](https://leozlh.github.io/sketch-studio/) · [English README](README.md) · [离线包下载](https://github.com/Leozlh/sketch-studio/releases) · [贡献指南](CONTRIBUTING.md)
+
+<img src="https://leozlh.github.io/sketch-studio/docs/assets/hero-classroom.png" alt="素描结构动画工坊实景画室演示" width="900" />
+
+</div>
+
+---
+
+六门中文互动素描课，无需账号、后端或安装依赖。直接访问[在线画室](https://leozlh.github.io/sketch-studio/)，或下载 [Release 离线包](https://github.com/Leozlh/sketch-studio/releases) 解压后双击 `index.html` 即可离线跟画。
+
+## 课程一览
+
+| 课程 | 试一试 | 直达链接 |
+| --- | --- | --- |
+| **青椒** | 拖动旋转 3D 体块，拉动「合拢/拆开」滑块，点「画法对照」比较三维与二维起稿 | [打开青椒课](https://leozlh.github.io/sketch-studio/#lesson=pepper&step=7) |
+| **人脸** | 从颅球、下颌块到五官曲面，对照 12 步三维雕刻与二维起稿 | [打开人脸课](https://leozlh.github.io/sketch-studio/#lesson=face&step=12) |
+| **几何静物** | 打开可旋转 3D 模型找切点，核对底座与圆柱共线前沿 | [打开几何静物课](https://leozlh.github.io/sketch-studio/#lesson=still-life&step=14) |
+| **柱锥穿插** | 第 10 步把视距从 23 调到 12，观察椭圆长轴倾斜变化；第 18–23 步分六步练习明暗与投影 | [打开椭圆示例](https://leozlh.github.io/sketch-studio/#lesson=cone-cross&step=10&dist=12) |
+| **方柱穿插** | 拖动画纸换视角，检查同组棱线如何收向左右灭点 VP1 / VP2 | [打开方柱穿插课](https://leozlh.github.io/sketch-studio/#lesson=geo-combo&step=5) |
+| **割圆法** | 降低视平线高度，观察上圆怎样一步步压成一条直线 | [打开割圆法课](https://leozlh.github.io/sketch-studio/#lesson=cut-circle&step=5) |
+
+## 视觉展示
+
+<p align="center">
+  <img src="https://leozlh.github.io/sketch-studio/docs/assets/comparison-3d-2d.png" alt="青椒与人脸三维体块拆解到二维画法对照" width="900" />
+</p>
+
+<p align="center">
+  <img src="https://leozlh.github.io/sketch-studio/docs/assets/perspective-ellipse.png" alt="椭圆长轴剖面图与两点透视穿插结构" width="900" />
+</p>
+
+## 开始跟画
+
+```sh
+# 克隆仓库并本地启动（HTTP 模式会启用 Web Worker 后台计算光影）
+git clone https://github.com/Leozlh/sketch-studio.git
+cd sketch-studio
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/) 即可使用。直接双击 `index.html` 离线打开时，会自动切回主线程计算，同样支持全部课程与导出功能。
+
+- **跟画节奏**：点步骤看完成图，点「重看本步」单独循环，勾选「每步停笔」边看边画。柱锥课在 1× 速下提供 2 分 30 秒快速演示、10 分钟分步跟画和完整写生三档节奏。
+- **手机端**：默认展开画纸。点 `+` 放大，拖动平移，点百分比复位。
+- **快捷键**：`空格` 播放/暂停，`←` / `→` 切换步骤，`R` 重播，`F` 专注画纸，`−` / `+` / `0` 缩放；选中画纸后可用方向键旋转视角或平移。
+- **进度与分享**：进度保存在当前浏览器；分享按钮会生成带视角和步数的直达链接，不含本地记录。
+- **高清导出**：二维课支持 2 倍尺寸 PNG 与矢量 SVG（内嵌程序纸纹）；三维体块课支持 1120 × 700 PNG 及内嵌位图 SVG。
+
+## 验证与部署
+
+使用支持内置测试运行器的 Node.js（Node 20+）在仓库根目录运行：
+
+```sh
+for f in *.js; do node --check "$f"; done
+node --test tests/*.js
+```
+
+测试覆盖透视几何（1,464 组）、静物多视角（5,313 组）、柱锥测距与明暗、笔触时序、三维雕塑形体、学习进度、链接解析与静态资源引用完整性。
+
+## 许可说明
+
+本项目源代码（HTML、CSS、JavaScript 与 `pencil.svg`）采用 [MIT License](LICENSE) 开源。`assets/` 目录下的五张画室与手部参考图片仅用于本项目的画室演示视图，不随代码自动授予额外再分发许可；如需商业复用或再分发，请自行替换为明确授权的素材。

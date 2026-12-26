@@ -1,38 +1,135 @@
-# 素描结构动画工坊
+<div align="center">
 
-在浏览器里旋转模型、分步看起稿，再跟着笔触练习明暗。六门中文互动课，无需账号、后端或安装依赖。
+# Sketch Studio · 素描结构动画工坊
 
-## 开始跟画
+**Zero-Dependency Interactive Sketching Workbench for 3D Block-In, Two-Point Perspective & Seated Studio Shading**
 
-下载并解压后，双击 `index.html` 即可离线使用。也可以在项目目录执行以下命令，然后打开 [本地画室](http://127.0.0.1:8000/)。
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Launch%20in%20Browser-215f4c?style=for-the-badge)](https://leozlh.github.io/sketch-studio/)
 
-```sh
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/Leozlh/sketch-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Leozlh/sketch-studio/actions/workflows/ci.yml)
+[![Zero-Dep Frontend](https://img.shields.io/badge/Frontend-Zero--Dependency%20Vanilla%20JS-215f4c.svg)](index.html)
+[![Offline Ready](https://img.shields.io/badge/Offline-Double--Click%20HTML-775437.svg)](index.html)
+
+[🚀 Live Demo](https://leozlh.github.io/sketch-studio/) · [English](README.md) · [简体中文](README_zh.md) · [Offline Releases](https://github.com/Leozlh/sketch-studio/releases) · [Contributing](CONTRIBUTING.md)
+
+> **Zero-Install Interactive Studio:** Launch the **[Live Demo in your browser](https://leozlh.github.io/sketch-studio/)** (desktop & mobile), or download the [offline release ZIP](https://github.com/Leozlh/sketch-studio/releases) and double-click `index.html` with no account, backend, or build step.
+
+<img src="https://leozlh.github.io/sketch-studio/docs/assets/hero-classroom.png" alt="Sketch Studio seated classroom view with procedural graphite shading" width="960" />
+
+</div>
+
+---
+
+## Why Sketch Studio?
+
+Traditional drawing tutorials split spatial understanding across two disconnected media: **fast time-lapse videos** that rush past construction landmarks, and **static step-by-step diagrams** that cannot show how perspective ellipses, vanishing points, or shadows react when the viewpoint changes.
+
+**Sketch Studio** unifies real-time 3D geometry, procedural graphite rendering, and step-gated playback in a single zero-dependency browser workspace:
+
+| Capability | Details |
+| :--- | :--- |
+| **Six Interactive Lessons (Chinese UI)** | From organic 3D block-in (`青椒`, `人脸`) to geometric still life (`几何静物`), seated classroom shading (`柱锥穿插`), two-point intersections (`方柱穿插`), and circle-in-perspective cutting (`割圆法`) |
+| **Live 3D-to-2D Bridge** | Rotate sculpted 3D solids, pull apart overlapping primitive spheres/cylinders, and inspect paired 3D/2D milestones side-by-side (`画法对照`) |
+| **Camera-Coupled Perspective Engine** | Drag the sheet or sliders (`yaw`, `eye height`, `distance`) to recompute vanishing points, tangent cuts, projected ellipse major axes vs. bounding diagonals, and cast shadows in real time |
+| **Seated Studio Mode & Web Worker Shading** | Full-seat classroom observation pauses, sighting hand with thumb-span measurement, grip switching (overhand vs. detail), and 6 seekable tonal hatching phases offloaded to a Web Worker |
+| **Practice-First Playback Controls** | Pause-every-step mode (`每步停笔`), repeat-current-step (`重看本步`), 3 pacing presets (`2:30` / `10:00` / full study), layer toggles, zoom/pan, and local progress persistence |
+| **High-Res Exports & Shareable Deep Links** | Export 2× high-resolution PNGs, editable vector SVGs with procedural paper tooth, and camera-preserving chapter URLs (`#lesson=cone-cross&step=10&dist=12`) |
+
+---
+
+## Interactive Curriculum
+
+Click any lesson below to jump straight into that view in the live workbench:
+
+| Lesson | Focus | Try This |
+| :--- | :--- | :--- |
+| [**青椒 · Bell Pepper**](https://leozlh.github.io/sketch-studio/#lesson=pepper&step=7) | 3D primitives → lobe sculpting → 2D contour | Drag to orbit the 3D solids, slide **合拢 / 拆开**, and open **画法对照** |
+| [**人脸 · Head & Features**](https://leozlh.github.io/sketch-studio/#lesson=face&step=12) | Cranial sphere, jaw block, and facial planes | Compare the 12-stage 3D sculpture against the 2D loomis-style block-in |
+| [**几何静物 · Geometric Still Life**](https://leozlh.github.io/sketch-studio/#lesson=still-life&step=14) | Multi-solid proportion & tangent points | Open the rotatable **3D 模型** dialog and inspect ground alignment |
+| [**柱锥穿插 · Cylinder-Cone Studio**](https://leozlh.github.io/sketch-studio/#lesson=cone-cross&step=10&dist=12) | Sighting, tilted ellipses & 6-stage shading | At step 10, move `dist` from `23` to `12` to watch the major axis tilt; steps 18–23 isolate tonal passes |
+| [**方柱穿插 · Two-Point Intersections**](https://leozlh.github.io/sketch-studio/#lesson=geo-combo&step=5) | Two-point convergence & piercing planes | Drag the drawing sheet to verify parallel edges converging to `VP1` / `VP2` |
+| [**割圆法 · Inscribed Perspective Circle**](https://leozlh.github.io/sketch-studio/#lesson=cut-circle&step=5) | Eight-point octagon cutting & eye-level shift | Lower eye height (`视平线高度`) to watch the top ellipse compress into a straight line |
+
+---
+
+## Visual Tour
+
+### 1. Paired 3D Block-In & 2D Drawing Studies
+
+Organic subjects (`青椒` and `人脸`) pair progressive 3D solid sculpting with independent 2D drafting lessons so learners understand *why* outer contours turn where they do instead of copying outlines mechanically.
+
+<p align="center">
+  <img src="https://leozlh.github.io/sketch-studio/docs/assets/comparison-3d-2d.png" alt="3D block-in to 2D drawing side-by-side comparison for bell pepper and human head" width="900" />
+</p>
+
+### 2. Real-Time Perspective, Ellipse Proof & Two-Point Construction
+
+Perspective lessons recalculate every construction line, tangent contact point, and projected principal axis live from the active 3D camera, highlighting the difference between bounding-box diagonals and true ellipse major axes.
+
+<p align="center">
+  <img src="https://leozlh.github.io/sketch-studio/docs/assets/perspective-ellipse.png" alt="Projected ellipse major axis proof and two-point perspective construction" width="900" />
+</p>
+
+---
+
+## Quick Start
+
+### Option A: Open Online (Recommended)
+
+Visit **[https://leozlh.github.io/sketch-studio/](https://leozlh.github.io/sketch-studio/)** directly on desktop or mobile.
+
+### Option B: Run Locally Over HTTP (Enables Background Web Worker)
+
+```bash
+git clone https://github.com/Leozlh/sketch-studio.git
+cd sketch-studio
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-通过 HTTP 打开时，支持 Web Worker 的浏览器会在后台计算柱锥排线和光影。直接打开本地文件时改为在主线程计算，改变视角后可能稍有停顿。
+Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Over HTTP, browsers run cylinder-cone hatching and plaster lighting in [`study-worker.js`](study-worker.js) off the main thread.
 
-| 课程 | 试一试 |
-| --- | --- |
-| 青椒、人脸 | 拖动旋转模型，点「画法对照」比较三维体块和二维起稿 |
-| 几何静物 | 对照模型找切点，观察外框对角线与椭圆长轴的区别 |
-| 柱锥穿插 | 在第 10 步把视距从 23 调到 12，观察长轴的倾斜变化。第 18–23 步可分别练习明暗和投影 |
-| 方柱穿插 | 旋转画纸，检查同组棱线如何收向灭点 |
-| 割圆法 | 降低视平线，观察上圆怎样收成一条线 |
+### Option C: Offline Double-Click
 
-点步骤看该步完成图，点「重看本步」单独播放，勾选「每步停笔」跟画。柱锥课在 1 倍速下可选 2 分 30 秒快速演示、10 分钟分步跟画和完整写生。完整时长随视角与画室观察次数变化。
+Download `Sketch-Studio-Offline.zip` from [Releases](https://github.com/Leozlh/sketch-studio/releases), extract it, and double-click `index.html`. When opened via `file://`, rendering automatically falls back to the main thread with full export and navigation support.
 
-- 手机默认展开画纸。点加号放大，拖动平移，点百分比复位。
-- 空格播放或暂停，左右方向键切换步骤，R 从头重播，F 专注画纸。选中画纸后，方向键控制视角或平移。
-- 进度保存在当前浏览器。分享按钮生成当前步骤完成图的链接。离线链接需配合同一份课程文件使用。
-- 二维 PNG 按画纸两倍尺寸重绘，SVG 包含矢量笔触和纸纹位图。三维 PNG 为 1120 × 700 像素，三维 SVG 内嵌 PNG。
+---
 
-## 验证与部署
+## Controls & Exports
 
-使用支持 Node.js 内置测试运行器的版本，在仓库根目录运行 `node --test tests/*.js`。测试覆盖透视几何、笔触时序、三维形体、学习进度和链接解析。
+- **Playback**: `Space` Play / Pause · `←` / `→` Previous / Next step · `R` Replay · `F` Paper-only focus mode
+- **Zoom & Pan**: `+` / `-` / `0` Zoom paper; when focused on the canvas, arrow keys orbit the 3D view or pan when zoomed
+- **Mobile**: Defaults to full-width paper view; tap `+` to zoom, drag to pan, tap the percentage readout to reset
+- **Exports**:
+  - 2D studies: **2× resolution PNG** and **vector SVG** (with embedded procedural paper texture)
+  - 3D solid studies: **1120 × 700 PNG** and raster-embedded SVG
 
-可用 GitHub Pages 或其他静态托管服务部署。保留根目录的 HTML、JS、CSS、`pencil.svg` 与 `assets/` 的相对路径，无需构建。部署后可用 `#lesson=cone-cross&step=10&dist=12` 直接指向椭圆示例。
+---
 
-## 许可说明
+## Testing & Architecture
 
-本项目源代码（HTML、CSS、JavaScript 与 `pencil.svg`）采用 [MIT License](LICENSE) 开源。`assets/` 目录下的五张画室与手部参考图片仅用于本项目的画室演示视图，不随代码自动授予额外再分发许可；如需商业复用或再分发，请自行替换为明确授权的素材。
+Requires Node.js with the built-in test runner (`node --test`, Node 20+):
+
+```bash
+# Syntax check all scripts
+for f in *.js; do node --check "$f"; done
+
+# Run full verification suite (12 tests covering 6,800+ geometric/camera cases)
+node --test tests/*.js
+```
+
+| Module | Responsibility |
+| :--- | :--- |
+| [`sketch-engine.js`](sketch-engine.js) | Deterministic graphite wobble, cold-pressed paper tooth, layered dry-frame caching & SVG export |
+| [`perspective-engine.js`](perspective-engine.js) | Two-point camera projection, vanishing points, visibility & convex hulls |
+| [`still-life.js`](still-life.js) · [`model-view.js`](model-view.js) | Exact 3D geometric solids, projected ellipse axis solver & software z-buffer rasterizer |
+| [`hatching.js`](hatching.js) · [`sighting.js`](sighting.js) · [`classroom.js`](classroom.js) | Directional tonal hatching, thumb-span sighting poses & seated studio hand choreography |
+| [`sphere-studies.js`](sphere-studies.js) · [`study-comparison.js`](study-comparison.js) | Progressive 3D organic sculpting (`pepper`, `face`) and 3D↔2D milestone pairing |
+| [`playback.js`](playback.js) · [`study-session.js`](study-session.js) · [`study-renderer.js`](study-renderer.js) | Unified chapter clock, pacing presets, `localStorage`/hash state & Web Worker orchestration |
+
+---
+
+## License & Assets Notice
+
+- **Source Code**: All HTML, CSS, JavaScript, and [`pencil.svg`](pencil.svg) are released under the [MIT License](LICENSE).
+- **Classroom Reference Images**: The five WebP images under `assets/` (`studio.webp`, `grip.webp`, `overhand.webp`, `measure.webp`, `right-hand.webp`) are included solely for the seated classroom demonstration view and are not covered by an additional third-party redistribution grant; please replace them with explicitly licensed imagery if you redistribute commercially.
