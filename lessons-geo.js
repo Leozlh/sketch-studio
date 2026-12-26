@@ -59,7 +59,28 @@
 
   function buildGeoComboOps(camParams) {
     const ops = [];
-    const push = (op) => ops.push(op);
+    const push = (op) => {
+      if (op.type === 'line') {
+        const dx = op.x2 - op.x1, dy = op.y2 - op.y1;
+        if (Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0) {
+          op = { ...op, x1: op.x2, y1: op.y2, x2: op.x1, y2: op.y1 };
+        }
+      }
+      ops.push(op);
+    };
+    const pushRect = (base) => {
+      const { x, y, w, h, t0 = 0, t1 = 1, id, ...style } = base;
+      const dt = (t1 - t0) / 4;
+      const edges = [
+        [x, y, x + w, y],
+        [x, y + h, x + w, y + h],
+        [x, y, x, y + h],
+        [x + w, y, x + w, y + h],
+      ];
+      edges.forEach(([x1, y1, x2, y2], i) =>
+        push({ ...style, id: `${id}-${i}`, type: 'line', x1, y1, x2, y2, t0: t0 + dt * i, t1: t0 + dt * (i + 1) }),
+      );
+    };
 
     // Classic balanced 2-point perspective where both VP1 & VP2 are clearly readable
     const cam = PE.createCamera({
@@ -133,14 +154,13 @@
     const vfW = Math.min(1040, overall.maxX + vfPadX - vfX);
     const vfH = Math.min(620, overall.maxY + vfPadBot - vfY);
 
-    // Viewfinder outer rectangle
-    push({
+    // Viewfinder outer rectangle (4 ergonomic strokes: top/bottom L->R, left/right T->B)
+    pushRect({
       id: 'gc-vf-rect',
       step: 0,
       t0: 0.0,
       t1: 0.42,
       layer: 'viewfinder',
-      type: 'rect',
       x: vfX,
       y: vfY,
       w: vfW,
@@ -306,13 +326,12 @@
     // STEP 1: 控制位置与占位框 (Bounding boxes, center axes, ground line)
     // -------------------------------------------------------------------------
     // Overall composite bounding box inside viewfinder
-    push({
+    pushRect({
       id: 'gc-ov-box',
       step: 1,
       t0: 0.0,
       t1: 0.34,
       layer: 'viewfinder',
-      type: 'rect',
       x: overall.minX - 6,
       y: overall.minY - 6,
       w: overall.w + 12,
@@ -325,13 +344,12 @@
       fadeTo: 0.14,
     });
     // Vertical pillar bounding box
-    push({
+    pushRect({
       id: 'gc-pos-pillar',
       step: 1,
       t0: 0.22,
       t1: 0.5,
       layer: 'viewfinder',
-      type: 'rect',
       x: vBounds.minX,
       y: vBounds.minY,
       w: vBounds.w,
@@ -343,13 +361,12 @@
       fadeTo: 0.12,
     });
     // Horizontal beam height band
-    push({
+    pushRect({
       id: 'gc-pos-beam',
       step: 1,
       t0: 0.38,
       t1: 0.64,
       layer: 'viewfinder',
-      type: 'rect',
       x: hBounds.minX,
       y: hBounds.minY,
       w: hBounds.w,
@@ -362,13 +379,12 @@
       fadeTo: 0.1,
     });
     // Cylinder slot bounding box + vertical centerline
-    push({
+    pushRect({
       id: 'gc-pos-cyl',
       step: 1,
       t0: 0.52,
       t1: 0.78,
       layer: 'viewfinder',
-      type: 'rect',
       x: cBounds.minX,
       y: cBounds.minY,
       w: cBounds.w,
@@ -416,29 +432,29 @@
     });
 
     // -------------------------------------------------------------------------
-    // STEP 2: 割圆法画圆与透视椭圆 (True 3D square -> diagonals -> midlines -> octagon -> ellipse)
+    // STEP 3: 割圆法画右侧圆柱 (After primary perspective structure is established)
     // -------------------------------------------------------------------------
     const addCutCircleOps = (cc, prefix, tOffset, isTop) => {
-      // 1. Perspective square enclosing the circle
-      push({
-        id: `${prefix}-sq`,
-        step: 2,
-        t0: tOffset,
-        t1: tOffset + 0.18,
-        layer: 'cutcircle',
-        type: 'polyline',
-        closed: true,
-        points: cc.sqCorners,
-        color: P.blue,
-        width: 1.35,
-        alpha: 0.88,
-        fadeAfter: 4.1,
-        fadeTo: 0.16,
-      });
-      // 2. Diagonals to find perspective center
+      for (let i = 0; i < 4; i++) {
+        const a = cc.sqCorners[i], b = cc.sqCorners[(i + 1) % 4];
+        push({
+          id: `${prefix}-sq-${i}`,
+          step: 3,
+          t0: tOffset + i * 0.045,
+          t1: tOffset + (i + 1) * 0.045,
+          layer: 'cutcircle',
+          type: 'line',
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          color: P.blue,
+          width: 1.35,
+          alpha: 0.88,
+          fadeAfter: 4.1,
+          fadeTo: 0.16,
+        });
+      }
       push({
         id: `${prefix}-d1`,
-        step: 2,
+        step: 3,
         t0: tOffset + 0.1,
         t1: tOffset + 0.22,
         layer: 'cutcircle',
@@ -455,7 +471,7 @@
       });
       push({
         id: `${prefix}-d2`,
-        step: 2,
+        step: 3,
         t0: tOffset + 0.14,
         t1: tOffset + 0.26,
         layer: 'cutcircle',
@@ -470,10 +486,9 @@
         fadeAfter: 4.1,
         fadeTo: 0.1,
       });
-      // 3. Perspective midlines defining the 4 tangent points
       push({
         id: `${prefix}-m1`,
-        step: 2,
+        step: 3,
         t0: tOffset + 0.18,
         t1: tOffset + 0.3,
         layer: 'cutcircle',
@@ -491,7 +506,7 @@
       });
       push({
         id: `${prefix}-m2`,
-        step: 2,
+        step: 3,
         t0: tOffset + 0.2,
         t1: tOffset + 0.32,
         layer: 'cutcircle',
@@ -507,11 +522,10 @@
         fadeAfter: 4.1,
         fadeTo: 0.12,
       });
-      // 4 tangent dots
       cc.midpoints.forEach((m, i) => {
         push({
           id: `${prefix}-tpt-${i}`,
-          step: 2,
+          step: 3,
           t0: tOffset + 0.24,
           t1: tOffset + 0.34,
           layer: 'cutcircle',
@@ -524,35 +538,36 @@
           fadeTo: 0.2,
         });
       });
-      // 4. Cut the 4 corners -> inscribed-tangent octagon (割圆法切角)
-      push({
-        id: `${prefix}-oct`,
-        step: 2,
-        t0: tOffset + 0.28,
-        t1: tOffset + 0.44,
-        layer: 'cutcircle',
-        type: 'polyline',
-        closed: true,
-        points: cc.octCorners,
-        color: P.red,
-        width: 1.35,
-        alpha: 0.85,
-        fadeAfter: 4.1,
-        fadeTo: 0.15,
-      });
-      // 5. Smooth projected ellipse (split front/back for top/bottom realism)
+      for (let i = 0; i < 4; i++) {
+        const a = cc.octCorners[(2 * i + 7) % 8], b = cc.octCorners[2 * i];
+        push({
+          id: `${prefix}-oct-${i}`,
+          step: 3,
+          t0: tOffset + 0.28 + i * 0.04,
+          t1: tOffset + 0.32 + i * 0.04,
+          layer: 'cutcircle',
+          type: 'line',
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          color: P.red,
+          width: 1.35,
+          alpha: 0.85,
+          fadeAfter: 4.1,
+          fadeTo: 0.15,
+        });
+      }
       const arcs = isTop ? cylTopArcs : cylBotArcs;
+      const lr = (pts) => (pts.length > 1 && pts[0].x > pts[pts.length - 1].x ? pts.slice().reverse() : pts);
       const topVisible = isTop && cam.eyeY > cyl.h;
       const edgeOn = isTop && Math.abs(cam.eyeY - cyl.h) < 1e-7;
       if (!edgeOn)
         push({
           id: `${prefix}-ell-back`,
-          step: 2,
+          step: 3,
           t0: tOffset + 0.4,
           t1: tOffset + 0.54,
           layer: topVisible ? 'final' : 'hidden',
           type: 'polyline',
-          points: arcs.back,
+          points: lr(arcs.back),
           color: topVisible ? P.graphite : P.graphiteSoft,
           width: topVisible ? 2.15 : 1.15,
           dash: topVisible ? null : [5, 5],
@@ -560,26 +575,24 @@
         });
       push({
         id: `${prefix}-ell-front`,
-        step: 2,
+        step: 3,
         t0: tOffset + 0.42,
         t1: tOffset + 0.56,
         layer: 'final',
         type: 'polyline',
-        points: edgeOn ? [arcs.left, arcs.right] : arcs.front,
+        points: edgeOn ? [arcs.left, arcs.right] : lr(arcs.front),
         color: P.graphite,
         width: 2.25,
         roughness: 0.38,
       });
     };
 
-    // Draw bottom ellipse first (wider/rounder because further below HL!), then top ellipse
     addCutCircleOps(cylBot, 'gc-cbot', 0.0, false);
     addCutCircleOps(cylTop, 'gc-ctop', 0.34, true);
 
-    // Connect exact screen-space tangent vertical generators of the cylinder
     push({
       id: 'gc-cyl-side-l',
-      step: 2,
+      step: 3,
       t0: 0.82,
       t1: 0.96,
       layer: 'final',
@@ -593,7 +606,7 @@
     });
     push({
       id: 'gc-cyl-side-r',
-      step: 2,
+      step: 3,
       t0: 0.84,
       t1: 0.98,
       layer: 'final',
@@ -607,7 +620,7 @@
     });
     push({
       id: 'gc-cut-lbl',
-      step: 2,
+      step: 3,
       t0: 0.58,
       t1: 0.96,
       layer: 'cutcircle',
@@ -622,9 +635,8 @@
     });
 
     // -------------------------------------------------------------------------
-    // STEP 3: 穿插体与两点透视射线 (VP1/VP2 rays, solid pillar + piercing beam + seams)
+    // STEP 2: 穿插主体与两点透视射线 (Primary structure first: VP rays -> pillar -> beam -> seams)
     // -------------------------------------------------------------------------
-    // Extend key edges straight toward VP1 / VP2 so students see exact convergence!
     const drawVPRays = (edgeList, prefix, tBase) => {
       edgeList.forEach((e, idx) => {
         if (e.axis === 'y') return;
@@ -634,7 +646,7 @@
         const nearPt = distA > distB ? e.a : e.b;
         push({
           id: `${prefix}-ray-${idx}`,
-          step: 3,
+          step: 2,
           t0: tBase + (idx % 4) * 0.03,
           t1: tBase + 0.26,
           layer: 'perspective',
@@ -653,7 +665,6 @@
       });
     };
     drawVPRays(vBox.edges, 'gc-vp-v', 0.0);
-    // Add rays from cylinder square corners too!
     const cylRayStarts = [
       { pt: cylTop.sqCorners[0], vp: cam.vpL },
       { pt: cylTop.sqCorners[1], vp: cam.vpL },
@@ -663,7 +674,7 @@
     cylRayStarts.forEach((r, i) => {
       push({
         id: `gc-vp-c-${i}`,
-        step: 3,
+        step: 2,
         t0: 0.08 + i * 0.03,
         t1: 0.3,
         layer: 'perspective',
@@ -681,9 +692,6 @@
       });
     });
 
-    // Camera lies on the -X side of the pillar throughout the slider range.
-    // Along a viewing ray X is monotone, so the disjoint X slabs have an
-    // exact near-to-far order wherever their projections overlap.
     const near = beamParts.leftPart,
       far = beamParts.rightPart;
     const nearMask = PE.hull(near.p),
@@ -695,14 +703,14 @@
     ];
     for (const { box, masks, cap, name } of parts) {
       box.edges.forEach((edge, i) => {
-        if (edge.faces.includes(cap)) return; // artificial cut face
+        if (edge.faces.includes(cap)) return;
         const spans = edge.visible ? PE.splitStroke(edge.a, edge.b, masks) : [edge];
         spans.forEach(({ a, b, visible }, j) => {
           if (Math.hypot(a.x - b.x, a.y - b.y) < 0.01) return;
           const id = 'gc-' + name + '-' + i + '-' + j;
           const stroke = {
             id,
-            step: 3,
+            step: 2,
             t0: visible ? 0.36 : 0.22,
             t1: visible ? 0.68 : 0.44,
             layer: visible ? 'final' : 'hidden',
@@ -734,13 +742,11 @@
       });
     }
 
-    // Hidden inner segment of the horizontal beam passing INSIDE the vertical pillar!
     beamParts.innerPart.edges.forEach((e, i) => {
-      // Skip seam quads themselves (drawn separately in vermilion)
       if (e.axis === 'x') {
         push({
           id: `gc-h-in-${i}`,
-          step: 3,
+          step: 2,
           t0: 0.34,
           t1: 0.56,
           layer: 'hidden',
@@ -758,8 +764,6 @@
       }
     });
 
-    // The opening is a concave joint. Only edges adjacent to BOTH a
-    // camera-facing beam face and a camera-facing pillar face are exposed.
     const exposed = [];
     for (const [key, seam, beam] of [
       ['l', seams.leftSeam, near],
@@ -771,7 +775,7 @@
         const visible = seam.visible && beam.faceVis[face];
         const line = {
           id: 'gc-seam-' + key + i,
-          step: 3,
+          step: 2,
           t0: 0.68,
           t1: 0.92,
           type: 'line',
@@ -796,13 +800,12 @@
       });
     }
 
-    // Annotate intersection seam with clean offset + leader line
     const seamTopMid = exposed[exposed.length - 1];
     const lblX = seamTopMid.x - 92;
     const lblY = seamTopMid.y - 82;
     push({
       id: 'gc-seam-leader',
-      step: 3,
+      step: 2,
       t0: 0.78,
       t1: 0.92,
       layer: 'hidden',
@@ -819,7 +822,7 @@
     });
     push({
       id: 'gc-seam-lbl',
-      step: 3,
+      step: 2,
       t0: 0.8,
       t1: 0.98,
       layer: 'hidden',
@@ -834,10 +837,9 @@
     });
 
     // -------------------------------------------------------------------------
-    // STEP 4: 主次虚实与轻排线收尾 (Line weight hierarchy + simple core shadow hatching)
+    // STEP 4: 主次虚实与轻排线收尾 (Front-left-upper studio light matching "↖ 左上主光")
     // -------------------------------------------------------------------------
-    // Fixed world-space light pointing toward upper left in every allowed view.
-    const light = { x: -0.52, y: 1, z: -0.26 };
+    const light = { x: -0.58, y: 0.92, z: 0.32 };
     for (const { box, masks, cap, name } of parts) {
       for (const face of box.faces) {
         if (!face.visible || face.key === cap) continue;
@@ -964,7 +966,15 @@
   // ===========================================================================
   function buildCutCircleFocusOps(camParams) {
     const ops = [];
-    const push = (op) => ops.push(op);
+    const push = (op) => {
+      if (op.type === 'line') {
+        const dx = op.x2 - op.x1, dy = op.y2 - op.y1;
+        if (Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0) {
+          op = { ...op, x1: op.x2, y1: op.y2, x2: op.x1, y2: op.y1 };
+        }
+      }
+      ops.push(op);
+    };
 
     // Fit the nearest bottom corner while keeping the horizon and both VPs coherent.
     const angle = (camParams.yawDeg * Math.PI) / 180;
@@ -1290,10 +1300,10 @@
       t1: 0.28,
       layer: 'viewfinder',
       type: 'line',
-      x1: ccBot.center.x,
-      y1: ccBot.center.y,
-      x2: ccTop.center.x,
-      y2: ccTop.center.y - 24,
+      x1: ccTop.center.x,
+      y1: ccTop.center.y - 24,
+      x2: ccBot.center.x,
+      y2: ccBot.center.y,
       color: P.red,
       width: 1.35,
       dash: [6, 4],
@@ -1386,7 +1396,7 @@
     'geo-combo': {
       id: 'geo-combo',
       title: '几何组合与两点透视',
-      desc: '从取景框开始，给圆柱割圆，再画方柱穿插。拖动画纸，观察同一组棱线如何收向灭点。',
+      desc: '从取景框开始，先用两点透视立起主穿插方柱，再给右侧圆柱割圆。拖动画纸，观察同组棱线如何收向灭点。',
       isPerspective: true,
       defaultCam: { yawDeg: 40, eyeY: 3.15, dist: 11.4 },
       layers: [
@@ -1409,19 +1419,19 @@
           tip: '先定整组几何体的最高、最低、最左、最右四点，再切分立柱、横梁与右侧圆柱各自的矩形占位框和竖向中轴，确保构图不偏不挤。',
         },
         {
-          title: '割圆法画圆与椭圆',
-          short: '方框 → 对角线 → 切角 → 椭圆',
-          tip: '圆柱顶底面都在透视正方形里完成：连对角线定透视中心，过中心作透视中线标出 4 个切点，切角后让椭圆与八条边相切。顶面低于视平线时可见，平视时缩成线，仰视时后缘被遮挡。',
+          title: '穿插主体与两点透视',
+          short: '先主后次：射线收敛 + 相贯交线',
+          tip: '先画主体方柱穿插：两组水平棱分别收向 VP1、VP2，竖棱一律从上往下拉直。用虚线交代被遮挡的背面与柱内穿透段，并用红笔标出横梁出入立柱面的“穿插交线”。',
         },
         {
-          title: '穿插体与两点透视',
-          short: '射线收敛 + 内部线 + 相贯交线',
-          tip: '两组水平棱分别收向 VP1、VP2，竖棱保持竖直。用虚线交代被遮挡的背面与柱内穿透段，并用红笔标出横梁出入立柱面的“穿插交线”，彻底厘清前后空间关系。',
+          title: '割圆法画右侧圆柱',
+          short: '方框 → 对角线 → 切角 → 椭圆',
+          tip: '主体骨架立稳后再画配角圆柱：顶底面都在透视正方形里完成，连对角线定透视中心、找 4 个切点并切角，最后顺势拉出两侧竖母线与流畅椭圆。',
         },
         {
           title: '主次虚实与轻排线',
           short: '加重近实棱线，统一暗面',
-          tip: '辅助线退淡，把最前方的轮廓棱线加重加实（近实远虚）。最后按左上来光给右面与投影铺一层轻排线，几何穿插体的体量感就稳稳立住了。',
+          tip: '辅助线退淡，把最前方的轮廓棱线加重加实（近实远虚）。最后按左前上方主光给暗面与桌面投影铺一层单向轻排线，体量感就稳稳立住了。',
         },
       ],
       build: buildGeoComboOps,

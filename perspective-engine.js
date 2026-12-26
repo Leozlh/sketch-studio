@@ -165,16 +165,16 @@
     const edgeDefs = [
       [0, 1, ['bottom', 'back'], 'x'],
       [1, 2, ['bottom', 'right'], 'z'],
-      [2, 3, ['bottom', 'front'], 'x'],
-      [3, 0, ['bottom', 'left'], 'z'],
+      [3, 2, ['bottom', 'front'], 'x'],
+      [0, 3, ['bottom', 'left'], 'z'],
       [4, 5, ['top', 'back'], 'x'],
       [5, 6, ['top', 'right'], 'z'],
-      [6, 7, ['top', 'front'], 'x'],
-      [7, 4, ['top', 'left'], 'z'],
-      [0, 4, ['back', 'left'], 'y'],
-      [1, 5, ['back', 'right'], 'y'],
-      [2, 6, ['front', 'right'], 'y'],
-      [3, 7, ['front', 'left'], 'y'],
+      [7, 6, ['top', 'front'], 'x'],
+      [4, 7, ['top', 'left'], 'z'],
+      [4, 0, ['back', 'left'], 'y'],
+      [5, 1, ['back', 'right'], 'y'],
+      [6, 2, ['front', 'right'], 'y'],
+      [7, 3, ['front', 'left'], 'y'],
     ];
 
     const edges = edgeDefs.map(([a, b, fKeys, axis]) => {

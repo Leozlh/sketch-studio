@@ -160,7 +160,7 @@ window.SphereStudies = (() => {
     return list;
   }
   const solids={pepper:parts('pepper'),face:parts('face')};
-  const clay=[232,209,183], green=[100,161,65], calyx=[77,126,52], stalk=[119,153,63];
+  const clay=[220,214,204], green=[100,161,65], calyx=[77,126,52], stalk=[119,153,63];
   const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
   const isBody=(id,p)=>p.group<(id==='pepper'?4:2);
 
@@ -274,34 +274,41 @@ window.SphereStudies = (() => {
         Y+=pole*(.061*s-.029*c+(.09+.05*grooves-.118*grooves*seam)*Math.tanh(y*4));
         tone-=grooves*(.21*seam+.28*bell(radius/.43)*smooth(y*3));
       }else if(c>0){
-        const u=abs(x),eye=(u-.326)/.195;
+        const u=abs(x),eye=(u-.318)/.19;
         const weight=smooth(c*3);
-        let relief=(.065*bell((u-.435)/.24)*bell((y+.131)/.198)-.044*bell((y+.47)/.21)*bell((u-.526)/.174));
-        // Bridge, tip, wings. Taper both width and projection toward the brow.
-        const w=.103+.046*smooth((.19-y)/.45);
-        relief+=nose*(.192*bell(x/w)*bell((y+.074)/.31)+.112*bell(x/.133)*bell((y+.185)/.108)
-          +.104*bell((u-.133)/.072)*bell((y+.234)/.064));
-        relief+=nose*(.036*bell(x/.046)*bell((y+.254)/.055)
-          -.028*bell((u-.108)/.052)*bell((y+.26)/.035));
-        tone-=nose*(.39*bell((u-.103)/.045)*bell((y+.26)/.024)+.11*bell((y+.28)/.034)*bell(u/.17));
-        // Shallow orbit with a continuous lid. No Boolean holes or floating eyes.
-        const lid=.04+.041*eye*eye+.012*eye,brow=.247-.049*eye*eye+.018*eye;
-        const span=smooth((1.14-abs(eye))/.32);
-        relief+=eyes*bell(eye*.76)*(-.071*bell((y-.096)/.152)+.08*bell((y-.068)/.079)+.052*bell((y-brow)/.091));
-        relief+=eyes*span*(.014*bell((y-lid-.022)/.031)-.012*bell((y-lid+.009)/.021));
-        tone-=eyes*span*(.52*bell((y-lid)/.017)+.33*bell((y-brow)/.027));
-        const line=-.488+.027*(u/.26)**2-.009*bell(x/.045);
-        const lips=mouth*bell((x/.237)**2);
-        relief+=lips*(.058*bell((y-line-.032)/.029)+.065*bell((y-line+.048)/.044)
-          -.027*bell((y+.615)/.045)+.034*bell((y+.785)/.097));
-        relief+=mouth*(.014*bell((u-.042)/.026)*bell((y+.375)/.073)
-          -.016*bell((u-.226)/.038)*bell((y+.472)/.037));
-        tone-=lips*(.39*bell((y-line)/.017)+.12*bell((y-line-.03)/.041));
+        // Sculptural facial planes: zygomatic arch, cheek hollow, jaw angle, and chin block.
+        let relief=(.082*bell((u-.44)/.21)*bell((y+.115)/.175)
+          -.062*bell((y+.46)/.20)*bell((u-.505)/.17)
+          +.038*bell((u-.56)/.15)*bell((y+.56)/.18)
+          +.048*bell(u/.175)*bell((y+.805)/.11));
+        // Glabella keystone + crisp nasal bridge tapering to tip & alar wings.
+        const w=.092+.044*smooth((.18-y)/.44);
+        relief+=nose*(.218*bell(x/w)*bell((y+.072)/.30)+.118*bell(x/.122)*bell((y+.188)/.096)
+          +.102*bell((u-.128)/.066)*bell((y+.234)/.058)
+          +.038*bell(x/.11)*bell((y-.235)/.075));
+        relief+=nose*(.032*bell(x/.044)*bell((y+.254)/.05)
+          -.034*bell((u-.104)/.048)*bell((y+.262)/.032));
+        tone-=nose*(.42*bell((u-.102)/.044)*bell((y+.262)/.022)+.16*bell((y+.282)/.034)*bell(u/.165));
+        // Classical plaster brow overhang and recessed orbital socket (avoids puffy floating lids).
+        const lid=.048+.034*eye*eye+.014*eye,brow=.248-.054*eye*eye+.022*eye;
+        const span=smooth((1.08-abs(eye))/.30);
+        relief+=eyes*bell(eye*.78)*(-.102*bell((y-.088)/.148)+.056*bell((y-.064)/.066)+.074*bell((y-brow)/.082));
+        relief+=eyes*span*(.018*bell((y-lid-.024)/.024)-.018*bell((y-lid+.006)/.018)
+          +.012*bell((y-lid+.054)/.028));
+        tone-=eyes*span*(.44*bell((y-lid)/.016)+.24*bell((y-brow+.055)/.048)+.22*bell((y-brow)/.024));
+        // Sculpted mouth barrel, shadowed upper lip plane, fuller lower lip & mentolabial crease.
+        const line=-.485+.025*(u/.25)**2-.011*bell(x/.042);
+        const lips=mouth*bell((x/.228)**2);
+        relief+=lips*(.052*bell((y-line-.030)/.026)+.068*bell((y-line+.044)/.038)
+          -.044*bell((y+.615)/.042)+.042*bell((y+.79)/.095));
+        relief+=mouth*(.018*bell((u-.038)/.024)*bell((y+.375)/.068)
+          -.022*bell((u-.222)/.036)*bell((y+.474)/.034));
+        tone-=lips*(.36*bell((y-line)/.016)+.16*bell((y-line-.028)/.034)+.10*bell((y+.615)/.038));
         Z+=weight*relief;
         tone=mix(1,tone,weight);
       }
       return [mix(start[0],X,join),mix(start[1],Y,join),mix(start[2],Z,join),tone];
-    },id==='pepper'?green:clay,id==='pepper'?.88*grooves:.05*eyes);
+    },id==='pepper'?green:clay,id==='pepper'?.88*grooves:.02*eyes);
   }
 
   // Bend the two stem segments about one shared centreline. The cone and

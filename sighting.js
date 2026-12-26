@@ -83,12 +83,18 @@ window.Sighting = (() => {
     const bounds = PE.screenBounds(projected.flat());
     const result = [];
     let step = 0, note;
-    function line(a, b, alpha, width = 1.25, color = P.blue) {
+    function orient(a, b) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const flip = Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0;
+      return flip ? [b, a] : [a, b];
+    }
+    function line(a, b, alpha, width = 1.25, color = P.blue, keepDir = false) {
       const length = distance(a, b);
       if (length < .3) return;
+      const pts = keepDir ? [a, b] : orient(a, b);
       result.push({
         id: 'sight-' + result.length, type: 'polyline', step, note,
-        layer: 'marks', color, points: [a, b], alpha, width,
+        layer: 'marks', color, points: pts, alpha, width,
         roughness: .88, weight: .46 + Math.min(1.15, length / 140)
       });
     }
@@ -126,14 +132,14 @@ window.Sighting = (() => {
     const tl = { x: left.x, y: top.y }, tr = { x: right.x, y: top.y };
     const bl = { x: left.x, y: bottom.y }, br = { x: right.x, y: bottom.y };
     for (const [p, x] of [[left, 2], [right, paper.width - 2]]) {
-      line({ x, y: p.y }, p, .15);
+      line({ x, y: p.y }, p, .15, 1.25, P.blue, true);
       tick(p, false, 15, .54);
     }
     note = '拇指别松，转腕把笔竖过来。整组约高 ' + units(bounds.h) +
       ' 个柱宽。先落最低点，再定最高点，下面多留一点。';
     for (const p of [bottom, top]) tick(p, true, 16, .54);
-    note = '先悬笔走一遍，看准终点。用肩带动手臂，轻轻试出方向，长边分几笔接上。只修偏了的那段，保留浅痕。';
-    for (const [a, b] of [[bl, tl], [tr, br], [br, bl], [tl, tr]]) {
+    note = '先悬笔走一遍，看准终点。用肩带动手臂，横线从左往右、竖线从上往下轻轻拉出大外框。';
+    for (const [a, b] of [[tl, tr], [bl, br], [tl, bl], [tr, br]]) {
       line(a, b, .32, 1.52, P.graphiteMid);
       result.at(-1).overshoot = 4;
       result.at(-1).weight = 2.5;
@@ -145,9 +151,9 @@ window.Sighting = (() => {
     function horizontal(b, y) { line({ x: b.minX, y }, { x: b.maxX, y }, .24, 1.36); }
     function vertical(b, x) { line({ x, y: b.minY }, { x, y: b.maxY }, .24, 1.36); }
     note = '沿用刚才卡住的柱宽。底座约宽 ' + units(pedestal.w) + '、高 ' +
-      units(pedestal.h) + ' 个柱宽。先找左右边，再比顶面最高处和最下面的落脚点。';
+      units(pedestal.h) + ' 个柱宽。先找左右边，再从上往下定顶面和底脚。';
     for (const x of [pedestal.minX, pedestal.maxX]) vertical(pedestal, x);
-    for (const y of [pedestal.maxY, pedestal.minY]) horizontal(pedestal, y);
+    for (const y of [pedestal.minY, pedestal.maxY]) horizontal(pedestal, y);
 
     const peak = project(end(S.upright));
     note = '把锥尖与外框上沿对照，轻带两条斜线，先看尖顶偏向底座哪边。底部只定宽度，稍后再找真实切线。';
@@ -170,6 +176,9 @@ window.Sighting = (() => {
     const box = PE.screenBounds(corners);
     const order = [4, 5, 6, 7].sort((a, b) => corners[a].depth - corners[b].depth);
     const base = PE.buildBox(cam, S.box);
+    const frontTopIdx = order[0];
+    const farTopIdx = order[3];
+    const sideTopIdxs = [order[1], order[2]];
     for (const i of [...order, ...order.map(k => k - 4)]) {
       const p = corners[i], above = corners[i + 4];
       const hidden = !base.faces.some(f => f.visible && f.idx.includes(i)) ||
@@ -177,14 +186,35 @@ window.Sighting = (() => {
       const portion = Math.round(100 * (p.x - box.minX) / box.w);
       const height = Math.round(100 * (box.maxY - p.y) / box.h);
       note = (above ? '底面' : '顶面') + ['左后', '右后', '右前', '左前'][i % 4] + '角：' +
-        (above ? '由对应顶角垂直下落核对，同组底棱与顶棱向同一灭点微收且斜度略陡（离视平线更远）。' : '横向约在底座宽度的 ' + portion + '% 处，用笔杆比相邻顶棱斜度，近大远小。') +
-        (hidden ? '被挡住的背角按两组平行棱的透视收缩推算，再核对竖直对齐。' :
+        (above
+          ? '由对应顶角垂直下落核对，同组底棱与顶棱向同一灭点微收且斜度略陡（离视平线更远）。'
+          : i === frontTopIdx
+            ? '先定最近前顶角（横向约占底座宽度的 ' + portion + '%），再向两侧比出顶棱斜度。'
+            : i === farTopIdx
+              ? '由左右两个侧顶角顺两点透视方向向后微收，交出远端顶角。'
+              : '顺前顶角向侧边拉出透视斜度，横向约在 ' + portion + '% 处落点。') +
+        (hidden ? '被挡住的背角按透视推算，轻点标记。' :
           '高度约占底座总高 ' + height + '%。');
-      const ref = above || { y: box.minY - 18 };
-      axes(p, ref, { x: box.minX - 19 });
-      const neighbor = corners[i ^ 1];
-      if (above || order.indexOf(i ^ 1) < order.indexOf(i))
-        line(p, mix(p, neighbor, .12), .24);
+      if (above) {
+        // Drop vertical plumb line straight DOWN from top corner to bottom corner!
+        line(above, p, .19, 1.15, P.blue);
+        const neighbor = corners[i ^ 1];
+        line(p, mix(p, neighbor, .22), .22, 1.2, P.teal);
+        tick(p, true, 5, .44);
+      } else if (i === frontTopIdx) {
+        // Anchor the nearest top corner with a short plumb & height tick.
+        line({ x: p.x, y: Math.max(2, box.minY - 18) }, p, .18, 1.15, P.blue);
+        tick(p, true, 6, .48);
+      } else if (i === farTopIdx) {
+        // Intersect two receding perspective rays from the adjacent top corners.
+        for (const sIdx of sideTopIdxs) sight(corners[sIdx], p, .20);
+        tick(p, true, 5, .44);
+      } else {
+        // Measure the top-edge perspective slope directly from the nearest top corner.
+        sight(corners[frontTopIdx], p, .22);
+        tick(p, false, 5, .44);
+      }
+      line({ x: p.x - 3, y: p.y - 3 }, { x: p.x + 3, y: p.y + 3 }, .44, 1.55, P.graphiteMid);
     }
 
     step = 3;
@@ -374,10 +404,9 @@ window.Sighting = (() => {
       start = stop - Math.min(22, (stop - start) * (.07 + .11 * rand()));
     }
     if (!guide && count > 1 && (frame || rand() < .44)) {
-      // Return only over the uncertain section, within the visible run.
+      // Lift back to the uncertain section and reinforce in the same natural pull direction.
       const stop = length * (.68 + .3 * rand());
       run(Math.max(0, stop - 66 - 65 * rand()), stop, .75, final ? .35 : .55, 'correct');
-      pieces.at(-1).points.reverse();
     }
     return pieces;
   }

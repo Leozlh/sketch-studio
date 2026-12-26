@@ -366,12 +366,21 @@
     function add(type, data, weight = 1) {
       ops.push({ id: 'cc-' + ops.length, step, type, weight, ...data });
     }
+    function orientPath(points, keepDir = false) {
+      if (keepDir || points.length < 2) return points;
+      const a = points[0], b = points[points.length - 1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.hypot(dx, dy) < 1e-4) return points;
+      const flip = Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0;
+      return flip ? points.slice().reverse() : points;
+    }
     function pencil(points, style = {}, weight = 1) {
       if (points.length < 2) return;
+      const { keepDir, ...rest } = style;
       add(
         'polyline',
         {
-          points,
+          points: orientPath(points, keepDir),
           layer: 'draft',
           color: P.graphiteMid,
           width: 1.2,
@@ -379,7 +388,7 @@
           roughness: 0.68,
           fadeAfter: step + 1.15,
           fadeTo: 0.08,
-          ...style,
+          ...rest,
         },
         weight,
       );
@@ -467,14 +476,17 @@
       }
     }
     function sketchCircle(cc, fadeAfter) {
-      const ringPts = cc.circle.concat(cc.circle[0]);
+      // Split the projected ellipse from its topmost point into 4 natural downward quarters.
+      const pts = cc.circle;
+      const n = pts.length;
+      let topIdx = 0;
+      for (let i = 1; i < n; i++) if (pts[i].y < pts[topIdx].y) topIdx = i;
+      const q = Math.floor(n / 4);
       for (let i = 0; i < 4; i++) {
-        const n = cc.circle.length / 4;
-        pencil(
-          ringPts.slice(i * n, (i + 1) * n + 1),
-          { width: 1.5, roughness: 0.44, fadeAfter, fadeTo: 0 },
-          1.25,
-        );
+        const seg = [];
+        const end = i === 3 ? n : (i + 1) * q;
+        for (let k = i * q; k <= end; k++) seg.push(pts[(topIdx + k) % n]);
+        pencil(seg, { width: 1.5, roughness: 0.44, fadeAfter, fadeTo: 0 }, 1.25);
       }
     }
 
@@ -516,7 +528,7 @@
       [left, 0, '左'],
       [right, paper.width, '右'],
     ]) {
-      pencil([{ x: edge, y: p.y }, p], edgeStyle, 1.05);
+      pencil([{ x: edge, y: p.y }, p], { ...edgeStyle, keepDir: true }, 1.05);
       tick(p, false, 18, P.graphite, 1.15);
       label((edge + p.x) / 2, p.y - 22, text);
     }
@@ -646,7 +658,7 @@
     // Step 7: 圆锥：轻擦底圆，立中轴连锥尖（轻稿起形，留待第 16 步统一压实）
     step = 7;
     sketchCircle(foot, 15.8);
-    draw([upright.base, end(upright)], { ...axis, fadeAfter: 15.8 });
+    draw([end(upright), upright.base], { ...axis, fadeAfter: 15.8 });
     for (const path of uprightPaths)
       ink(path, foundation, { layer: 'draft', color: P.graphiteMid, width: 1.45, alpha: 0.78, fadeAfter: 15.8, fadeTo: 0.12 });
 
@@ -1070,12 +1082,21 @@
     function add(type, data, weight = 1) {
       ops.push({ id: 'life-' + ops.length, step, type, weight, ...data });
     }
+    function orientPath(points, keepDir = false) {
+      if (keepDir || points.length < 2) return points;
+      const a = points[0], b = points[points.length - 1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.hypot(dx, dy) < 1e-4) return points;
+      const flip = Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0;
+      return flip ? points.slice().reverse() : points;
+    }
     function pencil(points, style = {}, weight = 1) {
       if (points.length < 2) return;
+      const { keepDir, ...rest } = style;
       add(
         'polyline',
         {
-          points,
+          points: orientPath(points, keepDir),
           layer: 'draft',
           color: P.graphiteMid,
           width: 1.24,
@@ -1083,7 +1104,7 @@
           roughness: 0.62,
           fadeAfter: step + 1.08,
           fadeTo: 0.08,
-          ...style,
+          ...rest,
         },
         weight,
       );
@@ -1155,7 +1176,7 @@
       [right, paper.width, '右'],
     ]) {
       // Measure from the paper edge before placing the vertical pencil mark.
-      pencil([{ x: edge, y: p.y }, p], edgeStyle, 1.1);
+      pencil([{ x: edge, y: p.y }, p], { ...edgeStyle, keepDir: true }, 1.1);
       tick(p, false, 19, P.graphite);
       label((edge + p.x) / 2, p.y - 22, text);
     }
@@ -1285,24 +1306,26 @@
       }
     }
     function sketchCircle(cc, fadeAfter) {
-      const ring = cc.circle.concat(cc.circle[0]);
+      const pts = cc.circle;
+      const n = pts.length;
+      let topIdx = 0;
+      for (let i = 1; i < n; i++) if (pts[i].y < pts[topIdx].y) topIdx = i;
+      const q = Math.floor(n / 4);
       for (let i = 0; i < 4; i++) {
-        const n = cc.circle.length / 4;
-        pencil(
-          ring.slice(i * n, (i + 1) * n + 1),
-          { width: 1.5, roughness: 0.38, fadeAfter, fadeTo: 0 },
-          1.3,
-        );
+        const seg = [];
+        const end = i === 3 ? n : (i + 1) * q;
+        for (let k = i * q; k <= end; k++) seg.push(pts[(topIdx + k) % n]);
+        pencil(seg, { width: 1.5, roughness: 0.38, fadeAfter, fadeTo: 0 }, 1.3);
       }
     }
     step = 4;
     const foot = square(upright);
-    // Use the model as a measuring reference. The two squares share
-    // vanishing directions only; their centers are independent.
+    // Optional reference silhouette kept off by default so students construct
+    // from proportions rather than tracing over a pre-printed shadow.
     function reference(points) {
       add(
         'fill',
-        { layer: 'marks', points, color: P.graphiteMid, alpha: 0.12, fadeAfter: step + 1.1, fadeTo: 0 },
+        { layer: 'ref', points, color: P.graphiteMid, alpha: 0.12, fadeAfter: step + 1.1, fadeTo: 0 },
         0.65,
       );
     }
@@ -1335,7 +1358,7 @@
     step = 6;
     sketchCircle(foot, 7.25);
     step = 7;
-    draw([upright.base, end(upright)], axis);
+    draw([end(upright), upright.base], axis);
     dotAt(proj(end(upright)));
     const coneSides = sides(upright, eye);
     // A high view can put the horizontal cylinder in front of the base arc too.
@@ -1540,11 +1563,12 @@
                 : undefined,
       })),
       layers: [
+        ...(pierce ? [] : [['ref', '淡灰参考投影', '#9aa3aa', false]]),
         ['marks', '定位点与中轴', P.red],
         ['draft', '起稿线与割圆辅助线', P.blue],
         ['final', '可见轮廓与交线', P.graphite],
         ['shade', '明暗排线与投影', P.graphiteSoft],
-      ].map(([id, label, color]) => ({ id, label, color })),
+      ].map(([id, label, color, defaultOn]) => ({ id, label, color, ...(defaultOn === false ? { defaultOn: false } : {}) })),
       seconds: 4.6,
       build: (params, options) => build(params, pierce, options),
     };

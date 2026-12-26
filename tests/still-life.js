@@ -18,7 +18,11 @@ function onSurface(p, s) {
 for (const lesson of Object.values(OrganicLessons)) {
   const circles = lesson.build().filter((o) => o.type === 'ellipse');
   assert.ok(circles.length >= 5);
-  for (const c of circles) assert.equal(c.rx, c.ry);
+  for (const c of circles) {
+    // 3/4 Loomis temple plane is a foreshortened vertical ellipse (rx < ry).
+    if (c.id === 'fc-side-plane' || c.id.endsWith('-fc-side-plane')) assert.ok(c.rx < c.ry);
+    else assert.equal(c.rx, c.ry);
+  }
 }
 assert.equal(upright.base.y, StillLife.box.y1);
 assert.ok(upright.base.z < StillLife.box.z1 && upright.base.z + upright.r > StillLife.box.z1);

@@ -75,35 +75,35 @@ window.Hatching = (() => {
     const strokes = [];
     let phase = 0;
 
+    // Enforce ergonomic unidirectional pencil pull: downward for vertical and
+    // diagonal strokes, left-to-right for horizontal strokes. Never scrub back
+    // and forth bottom-to-top like a zig-zag printer.
+    function orientRun(a, b) {
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const flip = Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0;
+      return flip ? [b, a] : [a, b];
+    }
+
     function emitRuns(runs, pressure, note, opts = {}) {
       if (!runs.length) return;
-      let last = runs[0].a;
       const baseW = opts.width || 1.85;
       const wVar = opts.widthVar == null ? 0.62 : opts.widthVar;
-      while (runs.length) {
-        let best = Infinity,
-          pick = 0,
-          reverse = false;
-        for (let i = 0; i < runs.length; i++) {
-          const { a, b } = runs[i];
-          const da = (a.x - last.x) ** 2 + (a.y - last.y) ** 2;
-          const db = (b.x - last.x) ** 2 + (b.y - last.y) ** 2;
-          if (Math.min(da, db) < best) {
-            best = Math.min(da, db);
-            pick = i;
-            reverse = db < da;
-          }
-        }
-        const { a, b, tone } = runs.splice(pick, 1)[0];
-        const points = reverse ? [b, a] : [a, b];
-        last = points[1];
+      // Preserve natural scan progression (ordered across the form, top-to-bottom
+      // within each hatching band) rather than randomly hopping and reversing.
+      const ordered = runs.map((run) => {
+        const [a, b] = orientRun(run.a, run.b);
+        return { a, b, tone: run.tone, band: run.band ?? 0, order: run.order ?? 0 };
+      });
+      ordered.sort((u, v) => u.band - v.band || u.order - v.order);
+      for (const { a, b, tone } of ordered) {
         const len = Math.hypot(b.x - a.x, b.y - a.y);
         strokes.push({
           id: 'tone-' + strokes.length,
           step, phase,
           layer: 'shade',
           type: 'polyline',
-          points,
+          points: [a, b],
           note,
           kind: 'hatching',
           color: SketchEngine.PALETTE.graphite,
@@ -126,9 +126,16 @@ window.Hatching = (() => {
       const maxVal = opts.maxVal == null ? Infinity : opts.maxVal;
       const toneBreak = opts.toneBreak || (id === 0 ? 0.46 : 0.30);
       const maxReach = opts.reach || (id === 0 ? 175 : 122);
+      // Normalize base pass direction to pull downward / left-to-right.
+      let baseRad = (angle * Math.PI) / 180;
+      if (Math.abs(Math.sin(baseRad)) >= Math.abs(Math.cos(baseRad)) * 0.35
+        ? Math.sin(baseRad) < 0 : Math.cos(baseRad) < 0) {
+        baseRad += Math.PI;
+      }
 
+      let lineIndex = 0;
       for (let d = -radius; d < radius; d += spacing * (0.84 + 0.32 * random())) {
-        const a = ((angle + (opts.angleJit || 1.6) * (random() - 0.5)) * Math.PI) / 180;
+        const a = baseRad + (((opts.angleJit || 1.6) * (random() - 0.5)) * Math.PI) / 180;
         const dx = Math.cos(a),
           dy = Math.sin(a);
         const point = (u) => ({ x: cx - d * dy + u * dx, y: cy + d * dx + u * dy });
@@ -136,6 +143,7 @@ window.Hatching = (() => {
           sum = 0,
           count = 0;
         let segLimit = maxReach * (0.58 + 0.68 * random());
+        let bandIdx = 0;
         for (let u = -radius; u <= radius + 3; u += 2) {
           const p = point(u);
           const k = Math.floor(p.y * scale) * w + Math.floor(p.x * scale);
@@ -148,7 +156,9 @@ window.Hatching = (() => {
             mask[k] > threshold &&
             mask[k] <= maxVal;
           if (inside && count && Math.abs(mask[k] - sum / count) > toneBreak) {
-            if (u - start > minLen) runs.push({ a: point(start), b: point(u), tone: sum / count });
+            if (u - start > minLen) {
+              runs.push({ a: point(start), b: point(u), tone: sum / count, band: bandIdx++, order: lineIndex });
+            }
             start = null;
             sum = count = 0;
           }
@@ -177,7 +187,7 @@ window.Hatching = (() => {
               pB.y >= 1 &&
               pB.y <= paper.height - 1
             ) {
-              runs.push({ a: pA, b: pB, tone: sum / count });
+              runs.push({ a: pA, b: pB, tone: sum / count, band: bandIdx++, order: lineIndex });
             }
           }
           start = null;
@@ -189,6 +199,7 @@ window.Hatching = (() => {
             segLimit = maxReach * (0.58 + 0.68 * random());
           }
         }
+        lineIndex++;
       }
       emitRuns(runs, pressure, note, opts);
     }
@@ -211,6 +222,7 @@ window.Hatching = (() => {
       const runs = [];
       const maxReach = opts.reach || 135;
 
+      let rayIdx = 0;
       for (let ang = aMin; ang <= aMax; ang += stepRad * (0.85 + 0.30 * random())) {
         const a = ang + (random() - 0.5) * stepRad * 0.42;
         const dx = Math.cos(a),
@@ -219,7 +231,8 @@ window.Hatching = (() => {
         let start = null,
           sum = 0,
           count = 0,
-          segLimit = maxReach * (0.58 + 0.68 * random());
+          segLimit = maxReach * (0.58 + 0.68 * random()),
+          bandIdx = 0;
         for (let r = 8; r <= maxR; r += 2) {
           const p = point(r);
           const k = Math.floor(p.y * scale) * w + Math.floor(p.x * scale);
@@ -240,7 +253,7 @@ window.Hatching = (() => {
           }
           if (start === null || (inside && r - start < segLimit && r < maxR)) continue;
           const end = inside ? r : r - 2;
-          if (end - start > 9) runs.push({ a: point(start), b: point(end), tone: sum / count });
+          if (end - start > 9) runs.push({ a: point(start), b: point(end), tone: sum / count, band: bandIdx++, order: rayIdx });
           start = null;
           sum = count = 0;
           if (inside && r < maxR) {
@@ -250,6 +263,7 @@ window.Hatching = (() => {
             segLimit = maxReach * (0.58 + 0.68 * random());
           }
         }
+        rayIdx++;
       }
       emitRuns(runs, pressure, note, opts);
     }

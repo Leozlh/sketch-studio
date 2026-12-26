@@ -660,9 +660,16 @@
       const cy = (minY + maxY) * 0.5;
       const diag = Math.hypot(maxX - minX, maxY - minY) * 0.65;
       const spacing = op.spacing || 7;
-      const angle = ((op.angle == null ? -42 : op.angle) * Math.PI) / 180;
-      const ux = Math.cos(angle);
-      const uy = Math.sin(angle);
+      let angle = ((op.angle == null ? 132 : op.angle) * Math.PI) / 180;
+      let ux = Math.cos(angle);
+      let uy = Math.sin(angle);
+      // Enforce ergonomic drawing pull: downward for vertical/diagonal strokes,
+      // left-to-right for shallow horizontal strokes. Never push bottom-to-top.
+      if (Math.abs(uy) >= Math.abs(ux) * 0.35 ? uy < 0 : ux < 0) {
+        angle += Math.PI;
+        ux = -ux;
+        uy = -uy;
+      }
       const vx = -uy;
       const vy = ux;
       const count = Math.ceil((diag * 2) / spacing);

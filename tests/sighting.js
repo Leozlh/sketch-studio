@@ -96,7 +96,14 @@ for (const yawDeg of [-15, -6, 0, 15, 45, 75, 84])
       }
       const { minX: l, maxX: r, minY: t, maxY: b } = all;
       assert.deepEqual(frame.map(o => o.rehearsal.flatMap(p => [p.x, p.y])),
-        [[l,b,l,t], [r,t,r,b], [r,b,l,b], [l,t,r,t]]);
+        [[l,t,r,t], [l,b,r,b], [l,t,l,b], [r,t,r,b]]);
+      // Enforce ergonomic drawing pull: no hatching stroke may push bottom-to-top.
+      for (const h of shade) {
+        const [a, b] = h.points;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        if (Math.abs(dy) >= Math.abs(dx) * 0.35) assert(dy >= -1e-6, 'upward hatch: ' + h.id);
+        else assert(dx >= -1e-6, 'right-to-left hatch: ' + h.id);
+      }
       for (const p of groups[0].map(cam.project)) {
         assert(ops.some(o => o.step === 2 && o.points.some(q => q.x === p.x && q.y === p.y)));
       }
