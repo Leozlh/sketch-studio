@@ -12,19 +12,27 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Check JavaScript syntax
-        run: for f in *.js; do node --check "$f"; done
+        run: |
+          for f in *.js scripts/*.js; do node --check "$f"; done
 
       - name: Run full Node test suite
         run: node --test tests/*.js
 
-      - name: Verify offline release bundle integrity
+      - name: Build and verify offline release bundles
         run: |
+          node scripts/build-standalone.js
           mkdir -p dist/sketch-studio
           cp index.html styles.css study-desk.css pencil.svg LICENSE README.md README_zh.md dist/sketch-studio/
           cp *.js dist/sketch-studio/
           cp -r assets dist/sketch-studio/assets
           (cd dist && zip -qr Sketch-Studio-Offline.zip sketch-studio)
           python3 -m zipfile -t dist/Sketch-Studio-Offline.zip
+
+      - name: Run headless Chromium E2E suite
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install chromium
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/e2e.js

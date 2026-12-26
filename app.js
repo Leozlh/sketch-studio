@@ -29,6 +29,7 @@
   const layerList = byId('layer-list');
   const mode = byId('switch-mode');
   const split = byId('split-balls');
+  const plasterMode = byId('plaster-mode');
   const fields = { yawDeg: byId('ctrl-yaw'), eyeY: byId('ctrl-eye'), dist: byId('ctrl-dist') };
   const paceButtons = all('[data-pace]');
 
@@ -360,6 +361,7 @@
     if (lesson.spheres) {
       session.restorePose(lesson, options.shared ? options : state.pose);
       split.value = Math.round(SphereStudies.pose.spread * 100);
+      plasterMode.checked = !!SphereStudies.pose.plaster;
     }
     camera = lesson.isPerspective ? session.cameraFor(lesson, options.shared ? options : state.camera) : null;
     if (camera) configureCamera();
@@ -407,6 +409,10 @@
     SphereStudies.pose.spread = Number(split.value) / 100;
     draw();
     save();
+  };
+  plasterMode.onchange = () => {
+    SphereStudies.pose.plaster = plasterMode.checked;
+    draw();
   };
   byId('reset-view').onclick = () => {
     SphereStudies.reset(lesson);
@@ -469,12 +475,43 @@
       changeCamera({ ...pose, yawDeg: pose.yawDeg + dx * .14, eyeY: pose.eyeY - dy * .008 });
     }
   }
+  const pointers = new Map();
+  let pinch = null;
+  function pinchStats() {
+    const [a, b] = [...pointers.values()];
+    return {
+      dist: Math.hypot(b.x - a.x, b.y - a.y) || 1,
+      mx: (a.x + b.x) / 2,
+      my: (a.y + b.y) / 2
+    };
+  }
   canvas.onpointerdown = e => {
-    if (drag || e.button !== 0 || !e.isPrimary || initial || !(camera || lesson.spheres || desk.zoomed())) return;
+    if (e.button !== 0 || initial) return;
+    if (e.pointerType === 'touch') {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2 && !classroom.active()) {
+        clearDrag();
+        pinch = { ...pinchStats(), scale: desk.currentScale() };
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+        return;
+      }
+    }
+    if (drag || pinch || !e.isPrimary || !(camera || lesson.spheres || desk.zoomed())) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pose: { ...(camera || SphereStudies.pose) } };
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = e => {
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size >= 2) {
+        const now = pinchStats();
+        desk.zoomTo(pinch.scale * now.dist / pinch.dist);
+        desk.pan(now.mx - pinch.mx, now.my - pinch.my);
+        pinch.mx = now.mx;
+        pinch.my = now.my;
+        return;
+      }
+    }
     if (e.pointerId !== drag?.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved) {
@@ -498,6 +535,8 @@
     if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
   function endDrag(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
     if (e.pointerId !== drag?.id) return;
     clearDrag();
     if (pending) {
@@ -527,11 +566,12 @@
     const shortcuts = {
       ' ': togglePlay, arrowleft: previous, arrowright: next, r: replay,
       f: () => document.querySelector('.study-focus').click(),
+      g: () => desk.cycleGrid(),
       '+': () => desk.zoom(1), '=': () => desk.zoom(1), '-': () => desk.zoom(-1), '0': () => desk.zoom(0)
     };
     if (!Object.hasOwn(shortcuts, key)) return;
     e.preventDefault();
-    if (e.repeat && [' ', 'r', 'f'].includes(key)) return;
+    if (e.repeat && [' ', 'r', 'f', 'g'].includes(key)) return;
     shortcuts[key]();
   });
 

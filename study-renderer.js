@@ -4,7 +4,7 @@ window.StudyRenderer = (() => {
   'use strict';
   const cache = new Map();
   let worker, pending, timer;
-  let supported = location.protocol !== 'file:' && typeof Worker !== 'undefined';
+  let supported = !window.SKETCH_STANDALONE && location.protocol !== 'file:' && typeof Worker !== 'undefined';
 
   function cancel() {
     if (!pending) return;

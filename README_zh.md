@@ -12,13 +12,13 @@
 
 [🚀 在线体验](https://leozlh.github.io/sketch-studio/) · [English README](README.md) · [离线包下载](https://github.com/Leozlh/sketch-studio/releases) · [贡献指南](CONTRIBUTING.md)
 
-<img src="https://leozlh.github.io/sketch-studio/docs/assets/hero-classroom.png" alt="素描结构动画工坊实景画室演示" width="900" />
+<img src="https://leozlh.github.io/sketch-studio/docs/assets/demo-studio.webp" alt="素描结构动画工坊互动演示：3D 体块拆解、黑白石膏模式、实景画室排线与两点透视" width="900" />
 
 </div>
 
 ---
 
-六门中文互动素描课，无需账号、后端或安装依赖。直接访问[在线画室](https://leozlh.github.io/sketch-studio/)，或下载 [Release 离线包](https://github.com/Leozlh/sketch-studio/releases) 解压后双击 `index.html` 即可离线跟画。
+六门中文互动素描课，无需账号、后端或安装依赖。直接访问[在线画室](https://leozlh.github.io/sketch-studio/)，或前往 [Releases](https://github.com/Leozlh/sketch-studio/releases) 下载单文件 **`Sketch-Studio-Standalone.html`**（或完整离线 ZIP）双击即可离线跟画。
 
 ## 课程一览
 
@@ -53,8 +53,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/) 即可使用。直接双击 `index.html` 离线打开时，会自动切回主线程计算，同样支持全部课程与导出功能。
 
 - **跟画节奏**：点步骤看完成图，点「重看本步」单独循环，勾选「每步停笔」边看边画。柱锥课在 1× 速下提供 2 分 30 秒快速演示、10 分钟分步跟画和完整写生三档节奏。
-- **手机端**：默认展开画纸。点 `+` 放大，拖动平移，点百分比复位。
-- **快捷键**：`空格` 播放/暂停，`←` / `→` 切换步骤，`R` 重播，`F` 专注画纸，`−` / `+` / `0` 缩放；选中画纸后可用方向键旋转视角或平移。
+- **辅助参考**：支持一键切换「黑白石膏」模式观察 3D 体块的三大面五大调，以及「九宫格 / 十字线」参考网格辅助找形（快捷键 `G`）。
+- **手势与手机端**：手机默认展开画纸，支持双指捏合缩放与单指平移；桌面端支持 `Ctrl/⌘ + 滚轮` 或 `+ / − / 0` 缩放，点百分比复位。
+- **快捷键**：`空格` 播放/暂停，`←` / `→` 切换步骤，`R` 重播，`F` 专注画纸，`G` 切换参考网格，`−` / `+` / `0` 缩放；选中画纸后可用方向键旋转视角或平移。
 - **进度与分享**：进度保存在当前浏览器；分享按钮会生成带视角和步数的直达链接，不含本地记录。
 - **高清导出**：二维课支持 2 倍尺寸 PNG 与矢量 SVG（内嵌程序纸纹）；三维体块课支持 1120 × 700 PNG 及内嵌位图 SVG。
 
@@ -63,8 +64,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 使用支持内置测试运行器的 Node.js（Node 20+）在仓库根目录运行：
 
 ```sh
-for f in *.js; do node --check "$f"; done
+for f in *.js scripts/*.js; do node --check "$f"; done
 node --test tests/*.js
+node scripts/build-standalone.js
 ```
 
 测试覆盖透视几何（1,464 组）、静物多视角（5,313 组）、柱锥测距与明暗、笔触时序、三维雕塑形体、学习进度、链接解析与静态资源引用完整性。

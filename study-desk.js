@@ -71,39 +71,72 @@ window.StudyDesk = (() => {
   const zoomIn = document.getElementById('zoom-in');
   const zoomOut = document.getElementById('zoom-out');
   const zoomReset = document.getElementById('zoom-reset');
+  const gridToggle = document.getElementById('grid-toggle');
+  const gridOverlay = document.getElementById('paper-grid');
   const levels = [1, 1.25, 1.5, 2, 2.5, 3];
-  let level = 0, x = 0, y = 0;
-  const zoomed = () => level > 0;
+  const gridModes = [
+    { id: 'off', label: '网格', svg: '' },
+    { id: 'thirds', label: '九宫格', svg: '<line x1="33.333" y1="0" x2="33.333" y2="100"/><line x1="66.667" y1="0" x2="66.667" y2="100"/><line x1="0" y1="33.333" x2="100" y2="33.333"/><line x1="0" y1="66.667" x2="100" y2="66.667"/>' },
+    { id: 'cross', label: '十字线', svg: '<line class="axis" x1="50" y1="0" x2="50" y2="100"/><line class="axis" x1="0" y1="50" x2="100" y2="50"/><line x1="25" y1="0" x2="25" y2="100"/><line x1="75" y1="0" x2="75" y2="100"/><line x1="0" y1="25" x2="100" y2="25"/><line x1="0" y1="75" x2="100" y2="75"/>' }
+  ];
+  let scale = 1, x = 0, y = 0, gridIndex = 0;
+  const zoomed = () => scale > 1.001;
+  const currentScale = () => scale;
   function transform() {
-    const scale = levels[level];
     const limit = (offset, size) => {
       const edge = size * (scale - 1) / 2;
       return Math.max(-edge, Math.min(edge, offset));
     };
     x = limit(x, canvas.clientWidth);
     y = limit(y, canvas.clientHeight);
-    canvas.style.transform = level ? 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' : '';
+    const tx = zoomed() ? 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' : '';
+    canvas.style.transform = tx;
+    if (gridOverlay) gridOverlay.style.transform = tx;
     canvas.classList.toggle('is-zoomed', zoomed());
     zoomReset.textContent = Math.round(scale * 100) + '%';
-    zoomOut.disabled = !level;
-    zoomIn.disabled = level === levels.length - 1;
+    zoomOut.disabled = !zoomed();
+    zoomIn.disabled = scale >= levels.at(-1) - 1e-4;
+  }
+  function zoomTo(nextScale) {
+    if (board.classList.contains('classroom')) nextScale = 1;
+    const old = scale;
+    scale = Math.max(1, Math.min(levels.at(-1), nextScale));
+    if (scale <= 1.01) { scale = 1; x = 0; y = 0; }
+    else { x *= scale / old; y *= scale / old; }
+    transform();
   }
   function zoom(delta) {
-    if (board.classList.contains('classroom')) delta = 0;
-    const old = levels[level];
-    level = delta ? Math.max(0, Math.min(levels.length - 1, level + delta)) : 0;
-    x *= levels[level] / old;
-    y *= levels[level] / old;
-    transform();
+    if (!delta || board.classList.contains('classroom')) return zoomTo(1);
+    const next = delta > 0
+      ? (levels.find(v => v > scale + 0.02) ?? levels.at(-1))
+      : ([...levels].reverse().find(v => v < scale - 0.02) ?? 1);
+    zoomTo(next);
   }
   function pan(dx, dy) {
     x += dx;
     y += dy;
     transform();
   }
+  function cycleGrid() {
+    gridIndex = (gridIndex + 1) % gridModes.length;
+    const mode = gridModes[gridIndex];
+    gridOverlay.innerHTML = mode.svg;
+    gridOverlay.hidden = !mode.svg;
+    gridToggle.textContent = mode.label;
+    gridToggle.setAttribute('aria-pressed', String(gridIndex > 0));
+  }
   zoomIn.onclick = () => zoom(1);
   zoomOut.onclick = () => zoom(-1);
   zoomReset.onclick = () => zoom(0);
+  gridToggle.onclick = cycleGrid;
+  canvas.addEventListener('wheel', e => {
+    if (board.classList.contains('classroom')) return;
+    if (!(e.ctrlKey || e.metaKey || zoomed())) return;
+    e.preventDefault();
+    const dy = Math.max(-60, Math.min(60, e.deltaY));
+    const factor = Math.exp(-dy * (e.ctrlKey ? 0.005 : 0.003));
+    zoomTo(scale * factor);
+  }, { passive: false });
 
   let timer;
   function cancelPreview() {
@@ -219,5 +252,5 @@ window.StudyDesk = (() => {
     }
   }
 
-  return { select, ellipse, preview, cancelPreview, bindTabs, returnToPaper, zoom, zoomed, pan };
+  return { select, ellipse, preview, cancelPreview, bindTabs, returnToPaper, zoom, zoomTo, currentScale, zoomed, pan, cycleGrid };
 })();

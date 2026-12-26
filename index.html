@@ -9,8 +9,16 @@
   <meta name="theme-color" content="#24493e" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://leozlh.github.io/sketch-studio/" />
   <meta property="og:title" content="素描结构动画工坊 · 互动素描课" />
   <meta property="og:description" content="在浏览器里旋转模型、分步看起稿，再跟着笔触练习明暗。六门中文互动素描课，无需账号或安装依赖。" />
+  <meta property="og:image" content="https://leozlh.github.io/sketch-studio/docs/assets/hero-classroom.png" />
+  <meta property="og:image:width" content="1440" />
+  <meta property="og:image:height" content="900" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="素描结构动画工坊 · 互动素描课" />
+  <meta name="twitter:description" content="旋转 3D 体块、分步跟画起稿、实景明暗排线。零依赖开源素描互动工坊。" />
+  <meta name="twitter:image" content="https://leozlh.github.io/sketch-studio/docs/assets/hero-classroom.png" />
   <link rel="icon" href="pencil.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="study-desk.css" />
@@ -68,6 +76,7 @@
               <div class="tape tape-tl" aria-hidden="true"></div>
               <div class="tape tape-tr" aria-hidden="true"></div>
               <canvas id="sketch-canvas" width="1120" height="700" aria-describedby="tip-body" tabindex="0">请使用支持画布的浏览器查看素描演示。</canvas>
+              <svg id="paper-grid" class="paper-grid" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true"></svg>
               <div id="drawing-hand" aria-hidden="true" hidden></div>
             </div>
             <button type="button" id="comparison-preview" aria-label="打开二维与三维画法对照" aria-haspopup="dialog" hidden>
@@ -80,6 +89,7 @@
         <div class="pencil-legend">
           <div class="sphere-tools" hidden>
             <label>合拢 <input type="range" min="0" max="100" value="0" id="split-balls" aria-label="拆开基本形体"> 拆开</label>
+            <label class="plaster-toggle"><input type="checkbox" id="plaster-mode">黑白石膏</label>
             <button id="reset-view" type="button">复位</button>
           </div>
           <button type="button" id="classroom-toggle" hidden>只看画纸</button>
@@ -91,6 +101,7 @@
             <span class="legend-item"><i class="swatch swatch-red"></i>穿插/中轴/切点</span>
             <span class="legend-item"><i class="swatch swatch-graphite"></i>主结构线</span>
           </div>
+          <button type="button" id="grid-toggle" aria-pressed="false" title="切换参考网格：关 / 九宫格 / 十字准线 (G)">网格</button>
           <div class="zoom-tools" role="group" aria-label="画纸缩放">
             <button id="zoom-out" aria-label="缩小画纸" title="缩小画纸 (−)">−</button>
             <button id="zoom-reset" aria-label="恢复原大" title="恢复原大 (0)">100%</button>
@@ -254,12 +265,13 @@
       <button class="close" aria-label="关闭" data-close>×</button>
     </div>
     <p>点步骤看这一笔画完的样子，点“重看本步”只播放这一段。想边看边画，勾选“每步停笔”。</p>
-    <p>拖动三维模型或透视画纸可以换角度。放大画纸后，拖动改为平移。点百分比恢复原大。在画室里先点“只看画纸”即可放大。</p>
+    <p>拖动三维模型或透视画纸可以换角度。支持双指捏合、Ctrl/⌘+滚轮或加减号缩放画纸，放大后拖动改为平移，点百分比恢复原大。在画室里先点“只看画纸”即可放大。</p>
     <p>学习进度保存在本浏览器。分享链接会打开当前步骤的完成画面，包含视角，不含本地学习记录。</p>
     <dl class="shortcuts">
       <dt>播放 / 暂停</dt><dd><kbd>空格</kbd></dd>
       <dt>上一步 / 下一步</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
       <dt>从头重播 / 专注画纸</dt><dd><kbd>R</kbd> <kbd>F</kbd></dd>
+      <dt>切换参考网格</dt><dd><kbd>G</kbd></dd>
       <dt>缩放 / 恢复原大</dt><dd><kbd>−</kbd> <kbd>+</kbd> <kbd>0</kbd></dd>
       <dt>选中画纸时旋转或平移</dt><dd>方向键</dd>
     </dl>

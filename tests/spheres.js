@@ -80,5 +80,18 @@ for(const model of Object.values(models)){
     pose.spread=1;
     assert(sample(total)[0].count<full.count);
   }
-  console.log(model.id,total,'stages, continuity, framing, rewind and separation passed');
+  reset(model);
+  const colored=sample(total)[0];
+  pose.plaster=true;
+  const plaster=sample(total)[0];
+  assert(!plaster.data.equals(colored.data),'plaster mode updates render');
+  let maxChroma=0;
+  for(let i=0;i<plaster.data.length;i+=4){
+    if(plaster.data[i+3]!==255)continue;
+    const r=plaster.data[i],g=plaster.data[i+1],b=plaster.data[i+2];
+    maxChroma=Math.max(maxChroma,Math.abs(r-g),Math.abs(r-b),Math.abs(g-b));
+  }
+  assert(maxChroma<24,'plaster mode stays matte achromatic, got '+maxChroma);
+  pose.plaster=false;
+  console.log(model.id,total,'stages, continuity, framing, rewind, separation and plaster passed');
 }

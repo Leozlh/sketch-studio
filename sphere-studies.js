@@ -57,7 +57,7 @@ window.SphereStudies = (() => {
   const pen=buffer.getContext('2d'),pixels=pen.createImageData(N,N);
   const depth=new Float64Array(N*N);
   const points=new Float64Array(240*170*6);
-  let ca,sa,cb,sb,scale;
+  let ca,sa,cb,sb,scale,monochrome=false;
   function triangle(a,b,c){
     const p=points,ax=p[a],ay=p[a+1],ux=p[b]-ax,uy=p[b+1]-ay,vx=p[c]-ax,vy=p[c+1]-ay;
     const det=ux*vy-uy*vx;
@@ -100,16 +100,18 @@ window.SphereStudies = (() => {
       // A broad upper-left window, cool fill and a warm reflection from
       // below. Reflections follow the surface normal as the model rotates.
       const nx=x/len,ny=y/len,nz=z/len,tint=p[i+3];
+      const base=monochrome?[218,214,206]:color;
+      const shine=monochrome?0:gloss;
       const incidence=-.48*nx+.68*ny+.55*nz;
       const key=.5*(incidence+sqrt(incidence*incidence+.032));
-      const light=.44+.60*key+.06*max(0,ny);
-      const bounce=max(0,-ny)*(.13-.07*key);
+      const light=monochrome?.36+.66*key+.05*max(0,ny):.44+.60*key+.06*max(0,ny);
+      const bounce=max(0,-ny)*(monochrome?.15-.08*key:.13-.07*key);
       const rim=(1-clamp(nz))**3*max(0,nx*.8+ny*.2);
       const spec=max(0,-.273*nx+.386*ny+.88*nz);
-      const windowLight=gloss*(31*spec**12+98*spec**115);
-      p[i+3]=tint*(color[0]*(light+bounce)+rim*29+windowLight);
-      p[i+4]=tint*(color[1]*(light+.82*bounce)+rim*34+windowLight);
-      p[i+5]=tint*(color[2]*(light+.68*bounce)+rim*44+10*(1-key)+windowLight*.93);
+      const windowLight=shine*(31*spec**12+98*spec**115);
+      p[i+3]=tint*(base[0]*(light+bounce)+rim*(monochrome?18:29)+windowLight);
+      p[i+4]=tint*(base[1]*(light+(monochrome?.96:.82)*bounce)+rim*(monochrome?18:34)+windowLight);
+      p[i+5]=tint*(base[2]*(light+(monochrome?.92:.68)*bounce)+rim*(monochrome?20:44)+(monochrome?4:10)*(1-key)+windowLight*.93);
     }
     for(let j=0,i=0;j<rows;j++)for(let k=0;k<cols;k++,i+=6){
       const b=k===cols-1?i-stride+6:i+6;
@@ -369,13 +371,13 @@ window.SphereStudies = (() => {
   // surface on a joined grid changes edge coverage and interpolated normals.
   // Resolve those small differences over the hold before moving any vertices.
   let hold;
-  function resample(id,yaw,pitch,time){
+  function resample(id,yaw,pitch,time,plaster){
     const data=pixels.data;
-    if(!hold || hold.id!==id || hold.yaw!==yaw || hold.pitch!==pitch){
+    if(!hold || hold.id!==id || hold.yaw!==yaw || hold.pitch!==pitch || hold.plaster!==plaster){
       raster(id,6.81,{},0);
       const cutPixels=data.slice();
       raster(id,7,{},0);
-      hold={id,yaw,pitch,cutPixels,joined:data.slice()};
+      hold={id,yaw,pitch,plaster,cutPixels,joined:data.slice()};
     }
     const w=smooth((time-6.81)/.19);
     const {cutPixels:a,joined:b}=hold;
@@ -387,11 +389,14 @@ window.SphereStudies = (() => {
       for(let k=i;k<i+3;k++)data[k]=mix(a[k],b[k],amount);
     }
   }
-  function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size){
+  function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size,plaster=false){
     ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
     scale=193/(1+.56*spread);
-    if(time>6.81 && time<7)resample(model.id,yaw,pitch,time);
-    else raster(model.id,time,layers,spread);
+    monochrome=!!plaster;
+    try{
+      if(time>6.81 && time<7)resample(model.id,yaw,pitch,time,monochrome);
+      else raster(model.id,time,layers,spread);
+    }finally{monochrome=false;}
     pen.putImageData(pixels,0,0);
     ctx.drawImage(buffer,x-size/2,y-size/2,size,size);
   }
@@ -407,7 +412,8 @@ window.SphereStudies = (() => {
     const inspection=time>6 && (hidden || pose.spread>0);
     const stamp=hidden?min(6,time):mix(time,min(6,time),smooth(pose.spread*2));
     const spread=time>6&&!hidden?max(0,pose.spread*2-1):pose.spread;
-    const key=[model.id,time,pose.yaw,pose.pitch,pose.spread,...model.layers.map(l=>layers[l.id]!==false)].join(',');
+    const plaster=!!pose.plaster;
+    const key=[model.id,time,pose.yaw,pose.pitch,pose.spread,plaster,...model.layers.map(l=>layers[l.id]!==false)].join(',');
     if(key!==previous){
       SketchEngine.renderFrame(ctx,[],0,{},{});
       ctx.save();
@@ -416,7 +422,7 @@ window.SphereStudies = (() => {
       ctx.font='600 21px "PingFang SC", sans-serif';
       const phase=inspection?'查看基本体':step<6?'组合':step===6?'切削':step===7?'融合':'塑形';
       ctx.fillText(inspection?phase:phase+'   /   '+current.title,560,63);
-      view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,340,620);
+      view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,340,620,plaster);
       ctx.font='500 19px "PingFang SC", sans-serif';
       ctx.fillStyle='#42504d';
       ctx.fillText(inspection?'合拢并打开全部图层，回到当前塑形进度':current.short,560,649);

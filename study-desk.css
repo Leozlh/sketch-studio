@@ -140,10 +140,29 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:
 .tape-tl { left: -14px; transform: rotate(-36deg); }
 .tape-tr { right: -14px; transform: rotate(36deg); }
 #sketch-canvas { display: block; width: 100%; height: auto; touch-action: auto; }
-#sketch-canvas.is-draggable { cursor: grab; touch-action: pan-y pinch-zoom; }
+#sketch-canvas.is-draggable { cursor: grab; touch-action: pan-y; }
 #sketch-canvas.is-zoomed { cursor: grab; touch-action: none; }
 #sketch-canvas.is-dragging { cursor: grabbing; }
 #sketch-canvas:focus-visible { outline-offset: -4px; }
+.easel { position: relative; }
+.paper-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.paper-grid line {
+  stroke: rgba(34, 96, 78, 0.34);
+  stroke-width: 0.35;
+  vector-effect: non-scaling-stroke;
+}
+.paper-grid line.axis {
+  stroke: rgba(182, 64, 59, 0.42);
+  stroke-dasharray: 4 3;
+}
+.classroom .paper-grid line { stroke: rgba(45, 58, 52, 0.32); }
 #render-status, #notice {
   background: #1e302af2;
   color: white;
@@ -165,7 +184,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:
   justify-content: center;
 }
 .pencil-legend {
-  gap: 0 clamp(10px, 1.4vw, 21px);
+  gap: 4px clamp(8px, 1.05vw, 16px);
   flex-wrap: wrap;
   font-size: 12px;
   color: #fbfcfa;
@@ -176,6 +195,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:
   .pencil-legend button:not(:disabled):hover { background: #ffffff20; }
 }
 #classroom-toggle { padding: 0 13px; border: 1px solid #ffffff70; }
+#grid-toggle { padding: 0 9px; border: 1px solid transparent; }
+#grid-toggle[aria-pressed="true"] { background: #ffffff24; border-color: #ffffff66; }
+.plaster-toggle { gap: 5px; white-space: nowrap; cursor: pointer; }
+.plaster-toggle input { width: 14px; height: 14px; margin: 0; }
 .legend { gap: 13px; }
 .legend-item { gap: 5px; }
 .swatch { width: 17px; border-bottom: 3px solid; transform: rotate(-8deg); }
@@ -184,9 +207,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:
 .swatch-red { color: #ffa897; }
 .swatch-graphite { color: #eeeeea; }
 .sphere-view .legend, .portrait .legend, .classroom .zoom-tools { display: none; }
-.sphere-tools { gap: 14px; }
-.sphere-tools label, .study-focus { gap: 7px; }
-.sphere-tools input { accent-color: #cee7d6; width: clamp(80px, 10vw, 145px); }
+.sphere-tools { gap: 12px; }
+.sphere-tools label, .study-focus { gap: 6px; }
+.sphere-tools input[type="range"] { accent-color: #cee7d6; width: clamp(76px, 9.5vw, 136px); }
 .zoom-tools { font-variant-numeric: tabular-nums; }
 .zoom-tools button { min-width: 34px; font: 20px/1 var(--font-ui); }
 #zoom-reset { font-size: 12px; min-width: 50px; }
@@ -406,7 +429,7 @@ kbd { padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5d1; box-shado
   .legend { gap: 8px; }
   .swatch { width: 11px; }
 }
-@media (max-width: 1170px) {
+@media (max-width: 1240px) {
   .tab-btn { padding-inline: 8px; }
   .subject, #btn-share span, .legend { display: none; }
   .topbar-actions { gap: 2px; }
@@ -439,7 +462,9 @@ kbd { padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5d1; box-shado
   .pencil-legend { gap: 6px; width: 100%; font-size: 12px; justify-content: space-between; }
   .pencil-legend button { padding-inline: 3px; min-height: 39px; }
   .sphere-tools, .sphere-tools label { gap: 4px; }
-  .sphere-tools input { width: clamp(62px, 19vw, 104px); }
+  .sphere-tools input[type="range"] { width: clamp(54px, 16vw, 92px); }
+  .plaster-toggle { font-size: 12px; }
+  #grid-toggle { padding-inline: 5px; }
   .zoom-tools::before, .study-focus::before { display: none; }
   .zoom-tools button { min-width: 32px; }
   #zoom-reset { min-width: 42px; }
@@ -472,7 +497,7 @@ kbd { padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5d1; box-shado
   .tab-btn { font-size: 12px; padding-inline: 2px; }
   .lesson-tabs, .topbar-actions { gap: 1px; }
   .pencil-legend, .sphere-tools, .sphere-tools label { gap: 2px; }
-  .sphere-tools input { width: 54px; }
+  .sphere-tools input[type="range"] { width: 46px; }
   .action { min-width: 34px; padding-inline: 6px; }
   .transport { padding-inline: 8px; }
   .transport { column-gap: 4px; }

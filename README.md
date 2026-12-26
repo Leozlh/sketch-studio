@@ -13,9 +13,9 @@
 
 [🚀 Live Demo](https://leozlh.github.io/sketch-studio/) · [English](README.md) · [简体中文](README_zh.md) · [Offline Releases](https://github.com/Leozlh/sketch-studio/releases) · [Contributing](CONTRIBUTING.md)
 
-> **Zero-Install Interactive Studio:** Launch the **[Live Demo in your browser](https://leozlh.github.io/sketch-studio/)** (desktop & mobile), or download the [offline release ZIP](https://github.com/Leozlh/sketch-studio/releases) and double-click `index.html` with no account, backend, or build step.
+> **Zero-Install Interactive Studio:** Launch the **[Live Demo in your browser](https://leozlh.github.io/sketch-studio/)** (desktop & mobile), or download the single-file **[Sketch-Studio-Standalone.html](https://github.com/Leozlh/sketch-studio/releases)** / offline ZIP and double-click to run with no account, backend, or build step.
 
-<img src="https://leozlh.github.io/sketch-studio/docs/assets/hero-classroom.png" alt="Sketch Studio seated classroom view with procedural graphite shading" width="960" />
+<img src="https://leozlh.github.io/sketch-studio/docs/assets/demo-studio.webp" alt="Sketch Studio interactive animated demo: 3D block-in, plaster monochrome mode, seated classroom shading, and live two-point perspective" width="960" />
 
 </div>
 
@@ -30,10 +30,10 @@ Traditional drawing tutorials split spatial understanding across two disconnecte
 | Capability | Details |
 | :--- | :--- |
 | **Six Interactive Lessons (Chinese UI)** | From organic 3D block-in (`青椒`, `人脸`) to geometric still life (`几何静物`), seated classroom shading (`柱锥穿插`), two-point intersections (`方柱穿插`), and circle-in-perspective cutting (`割圆法`) |
-| **Live 3D-to-2D Bridge** | Rotate sculpted 3D solids, pull apart overlapping primitive spheres/cylinders, and inspect paired 3D/2D milestones side-by-side (`画法对照`) |
+| **Live 3D-to-2D Bridge & Plaster Mode** | Rotate sculpted 3D solids, pull apart overlapping primitive spheres/cylinders, toggle **monochrome matte plaster (`黑白石膏`)** to study pure tonal planes, and inspect paired 3D/2D milestones side-by-side (`画法对照`) |
 | **Camera-Coupled Perspective Engine** | Drag the sheet or sliders (`yaw`, `eye height`, `distance`) to recompute vanishing points, tangent cuts, projected ellipse major axes vs. bounding diagonals, and cast shadows in real time |
 | **Seated Studio Mode & Web Worker Shading** | Full-seat classroom observation pauses, sighting hand with thumb-span measurement, grip switching (overhand vs. detail), and 6 seekable tonal hatching phases offloaded to a Web Worker |
-| **Practice-First Playback Controls** | Pause-every-step mode (`每步停笔`), repeat-current-step (`重看本步`), 3 pacing presets (`2:30` / `10:00` / full study), layer toggles, zoom/pan, and local progress persistence |
+| **Practice-First Playback & Drafting Tools** | Pause-every-step (`每步停笔`), repeat-current-step (`重看本步`), 3 pacing presets (`2:30` / `10:00` / full study), rule-of-thirds & crosshair proportion grid (`G`), pinch & wheel zoom/pan, layer toggles, and local progress persistence |
 | **High-Res Exports & Shareable Deep Links** | Export 2× high-resolution PNGs, editable vector SVGs with procedural paper tooth, and camera-preserving chapter URLs (`#lesson=cone-cross&step=10&dist=12`) |
 
 ---
@@ -89,16 +89,16 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Over HTTP, browsers run cylinder-cone hatching and plaster lighting in [`study-worker.js`](study-worker.js) off the main thread.
 
-### Option C: Offline Double-Click
+### Option C: Single-File Standalone HTML or Offline ZIP
 
-Download `Sketch-Studio-Offline.zip` from [Releases](https://github.com/Leozlh/sketch-studio/releases), extract it, and double-click `index.html`. When opened via `file://`, rendering automatically falls back to the main thread with full export and navigation support.
+Download **`Sketch-Studio-Standalone.html`** (one self-contained HTML file with all scripts, styles, and WebP assets inlined) or `Sketch-Studio-Offline.zip` from [Releases](https://github.com/Leozlh/sketch-studio/releases) and open it directly in any browser. You can also build it locally via `node scripts/build-standalone.js`.
 
 ---
 
 ## Controls & Exports
 
-- **Playback**: `Space` Play / Pause · `←` / `→` Previous / Next step · `R` Replay · `F` Paper-only focus mode
-- **Zoom & Pan**: `+` / `-` / `0` Zoom paper; when focused on the canvas, arrow keys orbit the 3D view or pan when zoomed
+- **Playback**: `Space` Play / Pause · `←` / `→` Previous / Next step · `R` Replay · `F` Paper-only focus mode · `G` Cycle proportion grid (`Off` / `Thirds` / `Crosshair`)
+- **Zoom & Pan**: Two-finger pinch on touchscreens, `Ctrl/⌘ + wheel`, or `+` / `-` / `0`; when focused on the canvas, arrow keys orbit the 3D view or pan when zoomed
 - **Mobile**: Defaults to full-width paper view; tap `+` to zoom, drag to pan, tap the percentage readout to reset
 - **Exports**:
   - 2D studies: **2× resolution PNG** and **vector SVG** (with embedded procedural paper texture)
@@ -112,10 +112,16 @@ Requires Node.js with the built-in test runner (`node --test`, Node 20+):
 
 ```bash
 # Syntax check all scripts
-for f in *.js; do node --check "$f"; done
+for f in *.js scripts/*.js; do node --check "$f"; done
 
 # Run full verification suite (12 tests covering 6,800+ geometric/camera cases)
 node --test tests/*.js
+
+# Build single-file standalone offline HTML
+node scripts/build-standalone.js
+
+# Optional: run headless Chromium E2E suite (requires Playwright)
+node scripts/e2e.js
 ```
 
 | Module | Responsibility |
