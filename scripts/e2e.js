@@ -6,7 +6,9 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { chromium } = require('playwright');
+let chromium;
+try { ({ chromium } = require('playwright-core')); }
+catch { ({ chromium } = require('playwright')); }
 
 const root = path.resolve(__dirname, '..');
 const MIME = {
@@ -57,7 +59,9 @@ async function checkNoOverflow(page, label) {
 
 (async () => {
   const { server, baseUrl } = await startServer();
-  const browser = await chromium.launch();
+  const chromeBin = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
+  const browser = await chromium.launch(chromeBin ? { executablePath: chromeBin } : {});
   const errors = [];
   const warnings = [];
   const failed = [];
