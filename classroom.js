@@ -100,10 +100,21 @@ window.Classroom = (() => {
       }
     }
 
+    let preloaded = false;
+    function preloadHands() {
+      if (preloaded) return;
+      preloaded = true;
+      for (const src of ['assets/grip.webp', 'assets/overhand.webp', 'assets/measure.webp', 'assets/right-hand.webp']) {
+        const img = new Image();
+        img.src = src;
+      }
+    }
+
     function select(id) {
       toggle.hidden = id !== 'cone-cross';
       board.classList.toggle('classroom', active());
       toggle.textContent = active() ? '只看画纸' : '进入画室';
+      if (active()) preloadHands();
       showGaze(null);
       measure.hidden = hand.hidden = true;
     }

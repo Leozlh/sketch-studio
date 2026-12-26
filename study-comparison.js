@@ -28,10 +28,10 @@ window.StudyComparison = (() => {
     sheet.width = SketchEngine.WIDTH;
     sheet.height = SketchEngine.HEIGHT;
     const ctx = sheet.getContext('2d');
-    let lesson, strokes;
+    let lesson, strokes, previewStrokes;
 
-    function sketch(target, step) {
-      SketchEngine.renderFrame(ctx, strokes, step, {}, {});
+    function sketch(target, step, ops = strokes) {
+      SketchEngine.renderFrame(ctx, ops, step, {}, {});
       const size = target.canvas.width;
       target.drawImage(sheet, (sheet.width - sheet.height) / 2, 0, sheet.height, sheet.height,
         0, 0, size, size);
@@ -45,7 +45,12 @@ window.StudyComparison = (() => {
       if (!available) return;
       // Long marginal captions belong to the full lesson, not the square proof.
       strokes = OrganicLessons[lesson.id].build().filter(op => op.type !== 'label');
-      if (lesson.spheres) sketch(preview.querySelector('canvas').getContext('2d'), 5);
+      previewStrokes = strokes.map(op => ({
+        ...op,
+        width: Math.max(2.6, (op.width || 1.4) * 1.8),
+        alpha: Math.min(1, (op.alpha ?? 1) * 1.35)
+      }));
+      if (lesson.spheres) sketch(preview.querySelector('canvas').getContext('2d'), 5, previewStrokes);
     }
 
     function show(index) {

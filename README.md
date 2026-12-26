@@ -33,4 +33,6 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 可用 GitHub Pages 或其他静态托管服务部署。保留根目录的 HTML、JS、CSS、`pencil.svg` 与 `assets/` 的相对路径，无需构建。部署后可用 `#lesson=cone-cross&step=10&dist=12` 直接指向椭圆示例。
 
-公开发布前请核对 `assets/` 中五张画室与手部图片的来源、使用和再分发授权，并明确代码许可。本仓库尚未指定开源许可证。
+## 许可说明
+
+本项目源代码（HTML、CSS、JavaScript 与 `pencil.svg`）采用 [MIT License](LICENSE) 开源。`assets/` 目录下的五张画室与手部参考图片仅用于本项目的画室演示视图，不随代码自动授予额外再分发许可；如需商业复用或再分发，请自行替换为明确授权的素材。

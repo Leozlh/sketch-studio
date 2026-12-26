@@ -61,3 +61,22 @@ test('Links round trip lesson, mode, chapter and camera without copying the loca
   assert.equal(session.link(OrganicLessons.pepper, 2), 'index.html#lesson=pepper&step=2&mode=2d');
   assert.equal(session.route(new URL(session.link(SphereStudies.models.pepper, 4), location.href).hash).yaw, 1.27);
 });
+
+test('All referenced local scripts, stylesheets and assets exist on disk', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const classroom = fs.readFileSync(path.join(root, 'classroom.js'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'study-worker.js'), 'utf8');
+  const refs = new Set();
+  for (const m of html.matchAll(/(?:src|href)="([^"#?:]+)"/g)) refs.add(m[1]);
+  for (const m of css.matchAll(/url\(([^)]+)\)/g)) refs.add(m[1].replace(/^['"]|['"]$/g, ''));
+  for (const m of classroom.matchAll(/'(assets\/[^']+)'/g)) refs.add(m[1]);
+  for (const m of worker.matchAll(/'([^']+\.js)'/g)) refs.add(m[1]);
+  assert(refs.size >= 20, 'Expected local asset references');
+  for (const rel of refs) {
+    assert(fs.existsSync(path.join(root, rel)), 'Missing referenced file: ' + rel);
+  }
+});

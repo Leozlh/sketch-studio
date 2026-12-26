@@ -135,6 +135,7 @@ window.StudyDesk = (() => {
     const ctx = sheet.getContext('2d');
     let index = 0, lines;
     function next() {
+      if (!thumbs[index]) return;
       const target = thumbs[index].getContext('2d');
       if (lesson.spheres) {
         SphereStudies.thumb(target, lesson, index);
@@ -162,7 +163,7 @@ window.StudyDesk = (() => {
     timer = setTimeout(() => {
       if (lesson.id === 'still-life') {
         const scene = StillLife.scene(camera, false);
-        ModelView.render(reference.querySelector('canvas').getContext('2d'),
+        ModelView.render(reference.querySelector('canvas').getContext('2d', { willReadFrequently: true }),
           { scene, triangles: ModelView.mesh(scene) }, 'match');
       }
       timer = setTimeout(next, 0);

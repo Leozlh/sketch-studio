@@ -308,6 +308,11 @@
       desk.preview(lesson, ops, camera, plan.chapters);
       if (opening && !opening.step && !opening.mark && !reduced.matches && !document.hidden) play();
       save();
+      if (opening?.shared && location.hash) {
+        // Clear the shared hash only after the chapter is saved, so an
+        // early reload does not drop the visitor back to the default lesson.
+        try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+      }
     });
   }
 
@@ -336,7 +341,7 @@
     speed = state.speed;
     speedSelect.value = String(speed);
     stopEach.checked = state.stop;
-    initial = { step: options.step, mark: options.shared ? null : state.mark };
+    initial = { step: options.step, mark: options.shared ? null : state.mark, shared: !!options.shared };
     desk.select(id);
     classroom.select(id);
     mode.hidden = !SphereStudies.models[id];
@@ -381,7 +386,6 @@
     if (route) {
       // A shared chapter takes precedence once. Subsequent reloads resume
       // practice rather than jumping back to the originally shared step.
-      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
       loadLesson(route.id, { ...route, shared: true });
     } else if (!lesson) {
       const last = session.last();
@@ -532,6 +536,14 @@
   });
 
   all('dialog:not(#model-view) [data-close]').forEach(btn => btn.onclick = () => btn.closest('dialog').close());
+  all('dialog').forEach(dialog => {
+    let backdrop = false;
+    dialog.addEventListener('pointerdown', e => { backdrop = e.target === dialog; });
+    dialog.addEventListener('click', e => {
+      if (backdrop && e.target === dialog) dialog.close();
+      backdrop = false;
+    });
+  });
   byId('btn-help').onclick = () => {
     pause();
     byId('help').showModal();

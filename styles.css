@@ -13,7 +13,7 @@
   position: absolute;
   inset: 0 0 auto;
   aspect-ratio: 2 / 3;
-  background: url(assets/studio.png) center / cover;
+  background: url(assets/studio.webp) center / cover;
   transform: translateY(-52%);
   will-change: transform;
 }
@@ -49,7 +49,7 @@
   inset: -2.54% 0 0 -20.6%;
   width: 100%;
   height: 100%;
-  background: url(assets/measure.png) center / contain no-repeat;
+  background: url(assets/measure.webp) center / contain no-repeat;
   clip-path: inset(0 0 89% 0);
 }
 /* Thumbnail edge is at (25.5%, 18%) of the square hand image. */
@@ -65,7 +65,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: url(assets/right-hand.png) center / contain no-repeat;
+  background: url(assets/right-hand.webp) center / contain no-repeat;
   clip-path: polygon(0 43.5%, 43.5% 0, 100% 0, 100% 100%, 0 100%);
   mask-image: linear-gradient(135deg, #000 88%, rgba(0, 0, 0, 0.6) 94%, transparent 99.5%);
   -webkit-mask-image: linear-gradient(135deg, #000 88%, rgba(0, 0, 0, 0.6) 94%, transparent 99.5%);
@@ -156,7 +156,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: url(assets/grip.png) center / contain no-repeat;
+  background: url(assets/grip.webp) center / contain no-repeat;
   mask-image: linear-gradient(122deg, #000 79%, rgba(0, 0, 0, 0.55) 88%, transparent 96%);
   -webkit-mask-image: linear-gradient(122deg, #000 79%, rgba(0, 0, 0, 0.55) 88%, transparent 96%);
 }
@@ -182,7 +182,7 @@
   --tip-y: 20.9%;
 }
 #drawing-hand.overhand::after {
-  background-image: url(assets/overhand.png);
+  background-image: url(assets/overhand.webp);
   filter: saturate(0.76) brightness(0.95);
   mask-image: linear-gradient(135deg, #000 87%, rgba(0, 0, 0, 0.55) 94%, transparent 99.5%);
   -webkit-mask-image: linear-gradient(135deg, #000 87%, rgba(0, 0, 0, 0.55) 94%, transparent 99.5%);
