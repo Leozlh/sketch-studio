@@ -1,7 +1,7 @@
 // Seated drawing mode for the final lesson. The room and board move independently, while
 // the plaster study and the strokes use exactly the same camera projection.
 window.Classroom = (() => {
-  function placeModel(canvas, params, detailed) {
+  function placeModel(canvas, params) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const scene = StillLife.scene(params, true);
     const bounds = PerspectiveEngine.screenBounds(scene.groups.flat().map(scene.cam.project));
@@ -26,7 +26,7 @@ window.Classroom = (() => {
       ctx.restore();
     }
     const mesh = ModelView.mesh(scene, ModelView.incidence);
-    ModelView.raster(ctx, mesh, project, true, detailed ? ModelView.windowLight : ModelView.formLight);
+    ModelView.raster(ctx, mesh, project, true, ModelView.windowLight);
     return scene.groups.map(group => PerspectiveEngine.screenBounds(group.map(project)));
   }
 
@@ -34,11 +34,12 @@ window.Classroom = (() => {
     const model = document.getElementById('plaster');
     const hand = document.getElementById('drawing-hand');
     const toggle = document.getElementById('classroom-toggle');
-    let enabled = true, gestures = [], lightingTimer;
+    const compact = matchMedia('(max-width: 980px)');
+    let preference, gestures = [];
     const durations = [];
     let detailSteps = new Set();
     let finishTime = 0;
-    const active = () => !toggle.hidden && enabled;
+    const active = () => !toggle.hidden && (preference ?? !compact.matches);
     const room = board.querySelector('.studio-room');
     const measure = document.getElementById('measuring-hand');
     let extents;
@@ -61,7 +62,7 @@ window.Classroom = (() => {
     }
     const easel = board.querySelector('.easel');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let cues = [], cueIndex = 0, glance = null;
+    let cues = [], glance = null;
     let lastView = null;
 
     // 0 looks down at the lap board, 1 looks up at the still-life platform.
@@ -78,36 +79,12 @@ window.Classroom = (() => {
         rotateX(${5 + 33 * up}deg) rotateZ(${-1.1 + 1.8 * up}deg)`;
     }
 
-    function resetGaze(time = 0) {
-      glance = null;
-      cueIndex = 0;
-      while (cueIndex < cues.length && cues[cueIndex].at < time - 1e-7) cueIndex++;
-      look(0);
-    }
-
-    // Camera time is separate from stroke time. Never add marks during a look.
-    function advance(time, elapsed, duration) {
-      const end = time + elapsed / duration;
-      if (!active() || reduced.matches) {
-        if (glance) resetGaze(time);
-        return end;
-      }
-      if (!glance) {
-        while (cueIndex < cues.length && cues[cueIndex].at < time - 1e-7) cueIndex++;
-        const cue = cues[cueIndex];
-        // Stop at whole steps first so "每步停笔" still shows the finished sheet.
-        if (!cue || cue.at > end) return end;
-        if (cue.at >= Math.floor(time) + 1) return cue.at;
-        cueIndex++;
-        glance = { elapsed: 0, review: !!cue.review, hold: cue.hold, rise: cue.at === 0 ? 0 : .56 };
-        time = cue.at;
-      }
-      glance.elapsed += elapsed;
-      const { elapsed: t, rise, hold } = glance;
-      const u = t < rise ? t / rise : Math.max(0, 1 - Math.max(0, t - rise - hold) / .66);
+    function showGaze(gaze) {
+      glance = gaze;
+      if (!glance) return look(0);
+      const { elapsed, rise, hold, fall } = glance;
+      const u = elapsed < rise ? elapsed / rise : 1 - Math.max(0, elapsed - rise - hold) / fall;
       look(u * u * (3 - 2 * u));
-      if (u === 0 && t > rise) glance = null;
-      return time;
     }
 
     function planLooks() {
@@ -123,33 +100,35 @@ window.Classroom = (() => {
       }
     }
 
-    function sync() {
+    function select(id) {
+      toggle.hidden = id !== 'cone-cross';
       board.classList.toggle('classroom', active());
-      toggle.textContent = enabled ? '只看画纸' : '回到教室';
+      toggle.textContent = active() ? '只看画纸' : '进入画室';
+      showGaze(null);
+      measure.hidden = hand.hidden = true;
+    }
+    function changeView() {
+      if (toggle.hidden) return;
+      select('cone-cross');
+      redraw();
     }
     toggle.onclick = () => {
-      enabled = !enabled;
-      glance = null;
-      sync();
-      look(0);
-      redraw();
+      preference = !active();
+      changeView();
     };
+    compact.addEventListener('change', () => {
+      if (preference === undefined) changeView();
+    });
 
-    function prepare(id, params, ops) {
-      toggle.hidden = id !== 'cone-cross';
-      sync();
+    function prepare(ops, plaster) {
       gestures = [];
       durations.length = 0;
-      clearTimeout(lightingTimer);
-      if (toggle.hidden) {
-        cues = [];
-        easel.style.transform = '';
-        lastView = null;
-        return;
-      }
-      if (lastView === null) look(0);
-      extents = placeModel(model, params, false);
-      lightingTimer = setTimeout(() => placeModel(model, params, true), 130);
+      cues = [];
+      if (!active()) return;
+      extents = plaster.extents;
+      const ctx = model.getContext('2d');
+      ctx.clearRect(0, 0, model.width, model.height);
+      ctx.drawImage(plaster.image, 0, 0);
       for (const op of ops) {
         const points = op.type === 'dot' ? [op] : op.points;
         if (!points?.length) continue;
@@ -212,11 +191,13 @@ window.Classroom = (() => {
       return durations[step] || 0;
     }
 
-    function move(playing, time, layers, tip) {
+    function move(playing, time, layers, tip, gaze) {
+      if (!active()) return;
+      showGaze(playing ? gaze : null);
       compare(time);
       // The drawing hand rides the board out of view. At the top of a
       // glance the same hand is free to measure, never in two places.
-      hand.hidden = !active() || !playing || (glance && lastView > .94);
+      hand.hidden = !playing || reduced.matches || (glance && lastView > .94);
       if (hand.hidden) return;
       let previous, next;
       for (const g of gestures) {
@@ -279,8 +260,7 @@ window.Classroom = (() => {
       if (!point) { hand.hidden = true; return; }
       // Keep the outgoing grip until the board is out of sight. During
       // descent the hand is already holding the pencil for the next task.
-      const rising = Number.isInteger(time) &&
-        (glance ? glance.elapsed < glance.rise : cues[cueIndex]?.at === time);
+      const rising = Number.isInteger(time) && glance && glance.elapsed < glance.rise;
       const detail = detailSteps.has(Math.floor(time) - (rising ? 1 : 0));
       hand.classList.toggle('overhand', !detail);
       const angle = (detail ? 8 : 12) - point.y * 0.018 + point.x * 0.009 + lift * 4 + strokeTilt;
@@ -289,7 +269,7 @@ window.Classroom = (() => {
       hand.style.setProperty('--hand-lift', lift.toFixed(3));
       hand.style.transform = `translate(calc(-1 * var(--tip-x)), calc(-1 * var(--tip-y))) rotate(${angle}deg)`;
     }
-    return { active, prepare, move, seconds, advance, resetGaze };
+    return { active, select, prepare, move, looks: () => active() && !reduced.matches ? cues : [] };
   }
-  return { setup };
+  return { setup, placeModel };
 })();

@@ -237,15 +237,15 @@
     ['分出各体块占位', '比宽窄、高低与负形间距', '在大外框内用淡长线切出底座、立锥、立柱、横柱各自的大占位与空隙（负形），核对锥尖偏左、圆锥底前缘探出底座、横柱轴线微斜的整体关系。'],
     ['找齐底座八个角点', '先定近角斜度，再推透视', '按两点透视规律先找最近的前顶角，举笔比出左右顶棱斜度（越靠视平线越平缓、越远离视平线越陡）；底面四角由顶角垂直下落核对，先定准八角再连线。'],
     ['找齐锥心与底圆切点', '锥尖吊垂线，侧棱定前后深度', '圆锥不落在底座正中，而是偏左靠前。先从锥尖垂直吊中轴，再沿底座侧棱量前后位置并顺顶面横棱退线交出锥心，定出外切方框四切点并看清前缘探出量。'],
-    ['找齐立柱与横柱定位点', '先立中轴对称，再量开口与端面', '先立右侧立柱的竖直中轴线保对称，再标出左右竖切线与顶底开口极点（俯视下底圆离视平线远、开口更圆）；最后对照锥尖垂线定出横柱两端圆心与端面中心。'],
+    ['找齐立柱与横柱定位点', '中轴作参照，分别量左右宽度', '先找立柱竖直中轴，再标左右竖切线与顶底开口极点。对照锥尖垂线，分别量出横柱两端圆心。'],
     ['底座：对照八点连棱', '画透明体，检验透视收敛', '对照八个角点先连可见的顶面、前竖棱与底边，再极轻带出被挡住的背面透视棱（画透明体），检查上下角点是否垂直对齐、同组平行棱是否一致向灭点微收。'],
     ['圆锥：套方框切八边形', '圆藏于透视方框，切角找八点', '过四个切点按底座两组透视方向轻画外切方框，连对角线检验交点是否压在锥心上，再沿透视方向切去四个角，补齐共八个圆周切点。'],
     ['圆锥：分弧画底，连锥尖', '圆转过八点，两侧光滑相切', '放松手腕分四段轻擦过八个切点画出底圆（左右两端圆润转弯，切忌画尖成枣核），再从锥尖向底圆两侧作光滑切线，接触处自然过渡不折角。'],
-    ['立柱：拉中轴、竖切线与外框', '以中轴对称，对比下圆上扁', '沿立柱竖直中轴线核对左右两条竖切线对称，过上下极点作水平线合成顶、底两个外接框；直观对比：下框更高（离视平线远 → 更圆），上框更扁（离视平线近 → 更扁）。'],
-    ['立柱：底圆就地切角', '十字轴线定对称，近扁远圆', '先连十字轴线与对角线找到圆心，确认水平长轴垂直于立柱中轴。俯视下底圆离视平线更远、开口最圆，前半弧略宽于后半弧；沿半对角线约七成处切角走弧，两端绝不画尖。'],
-    ['立柱：顶圆单独切角', '离视平线更近，开口明显更扁', '顶圆比底圆更靠近视平线，开口要明显更扁（近扁远圆）。同样先画十字轴线与对角线，沿半对角线约七成处切角走弧，检查左右两端与竖边光滑相切。'],
-    ['立柱：收两侧母线与近弧', '检查相切，分清可见与背弧', '核对顶、底椭圆与两侧竖边光滑相切、不留硬拐角。底圆只强化朝前可见的近弧，背弧藏在柱身后轻留作结构参考；俯视保留完整顶圆，平视压成直线。'],
-    ['横柱：连横轴与两端方框', '找准两轴交点，方框垂直横轴', '把横柱两端圆心连成倾斜横中轴（看清它与圆锥竖中轴的穿插高度），在垂直于横轴的两个端面分别套上透视方框——端面长轴随横轴微斜，不是死竖直。'],
+    ['立柱：拉中轴、竖切线与外框', '分别量两侧，再比上下开口', '以立柱中轴为参照，分别量左右两条竖切线。过最高和最低点画水平线，围成两个外接框。比较各框的宽高，留意侧边切点是否偏离框高中点。'],
+    ['立柱：底圆就地切角', '看长轴倾角，分两组切角', '外框对角线的交点是椭圆中心。长轴的方向随视角改变。分别量两组切点到中心的距离，再顺着短切线走弧。'],
+    ['立柱：顶圆单独切角', '重新量开口，检查与竖边相切', '单独找顶圆的四个极点，重新判断长轴方向。视点与柱顶等高时，顶圆在画面上收成一条线。'],
+    ['立柱：收两侧母线与近弧', '检查相切，分清可见与背弧', '检查两侧竖边与圆弧接合处有无硬拐角。底圆只强化朝前的近弧，背弧留淡。俯视能看见顶面，平视时只见一条线，仰视只画可见的前缘。'],
+    ['横柱：连横轴与两端方框', '找准两轴交点，方框垂直横轴', '先连两端圆心的投影，找出横轴穿过圆锥中轴的位置。端面在空间里垂直于横轴，落到纸上要分别量出两端方框的倾角和宽度。'],
     ['横柱：两端分别割圆', '等大圆因视角夹角开口不同', '在两个端面方框内连对角线与十字中线、切角画弧。两端实际半径相同，因与视线夹角不同，画面上开口宽窄与倾斜感不同，且两端转折保持圆润。'],
     ['横柱：轻接两条公切母线', '先画穿通，核对平行透视', '沿两端椭圆的上下公切线轻轻画通横柱柱身（先画穿再找交线），确认两条公切母线与横中轴一致收向同一透视灭点。'],
     ['找穿入与穿出交点', '沿对应母线推出马鞍相贯线', '在横柱两端圆周取 8 对对应点连出辅助母线，每条母线在圆锥斜面穿入、穿出各得一交点；顺点连出两圈马鞍形相贯曲线，注意圆锥上窄下宽带来的曲率变化。'],
@@ -326,13 +326,35 @@
         x = Math.cos(angle);
       return { x: cx + w * x, y: cy + h * (rho * x + Math.sqrt(1 - rho * rho) * Math.sin(angle)) };
     }, 144).slice(0, -1);
-    return { rect, center, cuts, circle };
+    // Eigenvectors of the ellipse shape matrix give its actual axes on
+    // the sheet. Positive screen angles slope down toward the right.
+    const a = w * w, b = rho * w * h, c = h * h;
+    const delta = Math.hypot(a - c, 2 * b);
+    const angle = .5 * Math.atan2(2 * b, a - c);
+    const axes = [1, -1].map((sign, i) => {
+      const radius = Math.sqrt(Math.max(0, (a + c + sign * delta) / 2));
+      const theta = angle + i * Math.PI / 2;
+      return [-radius, radius].map(r => ({ x: cx + r * Math.cos(theta), y: cy + r * Math.sin(theta) }));
+    });
+    return { rect, center, cuts, circle, axes, angle: delta > (a + c) * 1e-8 ? angle : null };
+  }
+
+  function ellipseGuide(shape, top, eyeY) {
+    if (!shape.axes) return '视点与柱顶等高，顶圆收成一条线。用左右两侧的切点确定线段两端。';
+    const degrees = shape.angle * 180 / Math.PI;
+    const tilt = shape.angle === null ? '轮廓接近正圆' :
+      Math.abs(degrees) < .05 ? '长轴接近水平' :
+      '长轴向右' + (degrees > 0 ? '下' : '上') + '倾 ' + Math.abs(degrees).toFixed(1) + '°';
+    const pct = i => (shape.cuts[i].fraction * 100).toFixed(1) + '%';
+    const rim = top && eyeY < column.h ? '顶面被挡住，背弧只留淡稿。' : '左右两端要与竖边光滑相切。';
+    return (top ? '顶圆' : '底圆') + tilt + '。从框心沿半对角线量，右上与左下取 ' +
+      pct(1) + '，右下与左上取 ' + pct(2) + '。' + rim;
   }
 
   // Dedicated seated classroom build: finishes ALL key point locating (steps 0..4)
   // before drawing ANY closed solid or block-in silhouette (steps 5..14), then
   // resolves intersections (15..16) and realistic window-lit graphite shading (17).
-  function buildClassroomCross(params) {
+  function buildClassroomCross(params, { structureOnly = false } = {}) {
     const { cam, groups, solids } = scene(params, true);
     const proj = cam.project,
       eye = cam.camPos,
@@ -630,7 +652,7 @@
 
     // Step 8: 立柱：立竖中轴、连竖切线与上下外接矩形
     step = 8;
-    // Vertical centerline of the standing cylinder: essential for left/right symmetry & ellipse alignment
+    // The projected cylinder axis is a reference for measuring each side.
     draw([end(column), column.base], { ...axis, fadeAfter: 11.4, fadeTo: 0 }, 1.15);
     for (const [fPt, hPt] of rails) {
       pencil(
@@ -651,31 +673,18 @@
       for (let i = 0; i < 4; i++) pencil([shape.rect[i], shape.rect[(i + 1) % 4]], style, 0.68);
     }
 
-    // Steps 9 & 10: 立柱底圆就地切角 / 顶圆单独切角（补全十字长短轴 + 透视近扁远圆口诀）
+    ops.ellipses = { 9: measured[1], 10: measured[0] };
+    // The frame is axis-aligned. The principal axes of the projection may tilt.
     for (const [i, shape] of measured.slice().reverse().entries()) {
       step = 9 + i;
       const { rect, center, cuts, points } = shape;
+      const note = ellipseGuide(shape, i === 1, cam.eyeY);
       if (!cuts) {
-        pencil(rect.slice(0, 2), guide);
+        pencil(rect.slice(0, 2), { ...guide, note });
         continue;
       }
-      // Draw horizontal major axis & vertical minor axis (+) first — key structural check for symmetry!
-      pencil(
-        [
-          { x: rect[0].x, y: center.y },
-          { x: rect[1].x, y: center.y },
-        ],
-        { ...guide, dash: [5, 4], alpha: 0.58, fadeAfter: step + 0.95, fadeTo: 0 },
-        0.72,
-      );
-      pencil(
-        [
-          { x: center.x, y: rect[0].y },
-          { x: center.x, y: rect[2].y },
-        ],
-        { ...guide, dash: [5, 4], alpha: 0.58, fadeAfter: step + 0.95, fadeTo: 0 },
-        0.65,
-      );
+      for (const axis of shape.axes)
+        pencil(axis, { ...guide, note, dash: [5, 4], alpha: .58, fadeAfter: step + .95, fadeTo: 0 }, .72);
       for (let j = 0; j < 2; j++)
         pencil([rect[j], rect[j + 2]], { ...guide, dash: [6, 4], fadeAfter: step + 0.95, fadeTo: 0 });
       dotAt(center, 'marks', P.graphiteMid, step + 0.95);
@@ -689,15 +698,9 @@
             { ...guide, color: P.red, width: 2.1, fadeAfter: step + 0.85, fadeDur: 0.16, fadeTo: 0 },
             0.55,
           );
-          const isBottom = i === 0;
-          const pct = (fraction * 100).toFixed(0) + '%';
-          const noteText =
-            j === 1
-              ? isBottom
-                ? '底圆离视平线更远、开口比顶圆更圆。先以十字轴定水平长轴，沿半对角线约七成处（此视角 ' + pct + '）切角，前半弧略宽于后半弧。'
-                : '顶圆比底圆更靠近视平线，开口明显更扁（近扁远圆）。沿半对角线约七成处（此视角 ' + pct + '）切角，确保长轴水平。'
-              : '顺八个切点连贯走弧，左右两端要圆润转弯、与竖边光滑相切，切忌画尖成橄榄核（另一组切角约 ' + pct + '）。';
-          label(paper.width / 2, j === 1 ? 973 : 1004, noteText);
+          const pair = j === 1 ? '右上、左下' : '右下、左上';
+          label(paper.width / 2, j === 1 ? 973 : 1004,
+            pair + ' · 从框心取半对角线的 ' + (fraction * 100).toFixed(1) + '%');
         }
         pencil([center, ct], { ...guide, color: P.teal, width: 1.55, fadeAfter: step + 0.95, fadeTo: 0 }, 0.62);
         dotAt(ct, 'marks', P.teal, step + 0.95);
@@ -760,6 +763,8 @@
     if (Math.abs(cam.eyeY - column.h) < 1e-7)
       pencil([rails[0][1], rails[1][1]], { layer: 'final', color: P.graphite, width: 1.85, fadeAfter: null });
     else ink(ring(column, true), solids, { width: 1.85, alpha: 0.86 });
+
+    if (structureOnly) return ops;
 
     // Step 17: 真人素描三大面五大调子（衬底背景 + 蹭灰过渡底调 + 密集随形/交叉排线 + 实虚落地投影）
     step = 17;
@@ -1051,8 +1056,8 @@
     return ops;
   }
 
-  function build(params, pierce) {
-    if (pierce) return buildClassroomCross(params);
+  function build(params, pierce, options) {
+    if (pierce) return buildClassroomCross(params, options);
     const { cam, groups, solids } = scene(params, pierce);
     const proj = cam.project,
       eye = cam.camPos,
@@ -1376,13 +1381,17 @@
       for (let i = 0; i < 4; i++) pencil([shape.rect[i], shape.rect[(i + 1) % 4]], style, 0.7);
       for (const p of points) dotAt(p);
     }
+    ops.ellipses = { 10: measured[1], 11: measured[0] };
+    ops.notes = [];
     for (const [i, shape] of measured.reverse().entries()) {
       step = 10 + i;
+      ops.notes[step] = [{ at: step, text: ellipseGuide(shape, i === 1, cam.eyeY) }];
       const { rect, center, cuts, points } = shape;
       if (!cuts) {
         pencil(rect.slice(0, 2), guide);
         continue;
       }
+      for (const axis of shape.axes) pencil(axis, { ...guide, dash: [5, 4], fadeTo: 0 }, .72);
       for (const p of points) dotAt(p);
       for (let j = 0; j < 2; j++) pencil([rect[j], rect[j + 2]], { ...guide, dash: [6, 4], fadeTo: 0 });
       dotAt(center, 'marks', P.graphiteMid);
@@ -1504,7 +1513,7 @@
       id: pierce ? 'cone-cross' : 'still-life',
       title: pierce ? '柱锥穿插 · 实景素描' : '几何静物 · 从整体到局部',
       desc: pierce
-        ? '窗边画室实景：先完成全部关键点定位（第 1–5 步），再分块起稿、割圆、找穿插交线，最后顺高窗来光铺排线明暗与投影。'
+        ? '先量比例、找切点，再画出穿插处的交线。最后分六步铺明暗，观察窗光下的投影。'
         : '左边是托住圆锥的长方体，右边是圆柱。先比较整体比例，再逐件找形。',
       isPerspective: true,
       paper,
@@ -1537,7 +1546,7 @@
         ['shade', '明暗排线与投影', P.graphiteSoft],
       ].map(([id, label, color]) => ({ id, label, color })),
       seconds: 4.6,
-      build: (params) => build(params, pierce),
+      build: (params, options) => build(params, pierce, options),
     };
   }
   const study = {

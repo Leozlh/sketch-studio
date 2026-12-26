@@ -1,0 +1,79 @@
+// Each row pairs two independent teaching milestones. The 2D drawing is
+// constructed from the original lesson, never traced from the rendered model.
+window.StudyComparison = (() => {
+  const pairs = {
+    pepper: [
+      ['定比例', 2, 2, '用圆柱的宽度比果身的高度。落到纸上，先框住最高点、最低点和左右最宽处。'],
+      ['找果瓣', 4, 3, '看每组球的球心怎样向果底靠拢。画面上只取能说明果瓣起伏的几组大小圆。'],
+      ['切外形', 7, 4, '先把视线沿外缘走一圈。用短直线切掉球与球之间多余的角，注意果肩和果底的宽窄。'],
+      ['连轮廓', 11, 5, '果肩圆，果底略收。沿相邻圆的外缘把直线接成弧，在前后果瓣交叠处加重一笔。']
+    ],
+    face: [
+      ['定朝向', 1, 1, '先看颅球的大小。纸上的小圆标出头部侧面，它的位置告诉你脸朝向哪一边。'],
+      ['接下颌', 3, 3, '下颌块从颅球前下方接出。对照耳前和下巴的位置，先用直线概括下颌的转折。'],
+      ['排五官', 6, 4, '眼球、鼻锥和口部横柱都贴着面部转。画出面中线，再比较远近两侧五官的宽度。'],
+      ['收轮廓', 12, 5, '从额角沿颧骨走到下巴，找轮廓改变方向的位置。画眉眼和嘴角时，记住它们包在曲面上。']
+    ]
+  };
+
+  function setup(currentStep, openLesson) {
+    const dialog = document.getElementById('comparison');
+    const preview = document.getElementById('comparison-preview');
+    const button = document.getElementById('compare-studies');
+    const controls = dialog.querySelector('.model-switch');
+    const [solid, flat] = [...dialog.querySelectorAll('canvas')].map(c => c.getContext('2d'));
+    const openSolid = document.getElementById('open-solid');
+    const openFlat = document.getElementById('open-flat');
+    const sheet = document.createElement('canvas');
+    sheet.width = SketchEngine.WIDTH;
+    sheet.height = SketchEngine.HEIGHT;
+    const ctx = sheet.getContext('2d');
+    let lesson, strokes;
+
+    function sketch(target, step) {
+      SketchEngine.renderFrame(ctx, strokes, step, {}, {});
+      const size = target.canvas.width;
+      target.drawImage(sheet, (sheet.width - sheet.height) / 2, 0, sheet.height, sheet.height,
+        0, 0, size, size);
+    }
+
+    function select(item) {
+      lesson = item;
+      const available = !!pairs[lesson.id];
+      preview.hidden = !lesson.spheres;
+      button.hidden = !available || !!lesson.spheres;
+      if (!available) return;
+      // Long marginal captions belong to the full lesson, not the square proof.
+      strokes = OrganicLessons[lesson.id].build().filter(op => op.type !== 'label');
+      if (lesson.spheres) sketch(preview.querySelector('canvas').getContext('2d'), 5);
+    }
+
+    function show(index) {
+      const [, modelStep, paperStep, tip] = pairs[lesson.id][index];
+      [...controls.children].forEach((b, i) => b.setAttribute('aria-pressed', String(index === i)));
+      SphereStudies.thumb(solid, SphereStudies.models[lesson.id], modelStep - 1);
+      sketch(flat, paperStep);
+      dialog.querySelector('p').textContent = tip;
+      openSolid.textContent = '看三维第 ' + modelStep + ' 步';
+      openFlat.textContent = '看二维第 ' + paperStep + ' 步';
+      openSolid.onclick = () => { dialog.close(); openLesson(lesson.id, false, modelStep); };
+      openFlat.onclick = () => { dialog.close(); openLesson(lesson.id, true, paperStep); };
+    }
+
+    button.onclick = preview.onclick = () => {
+      const step = currentStep();
+      const stages = pairs[lesson.id];
+      controls.replaceChildren(...stages.map(([title], i) => {
+        const b = document.createElement('button');
+        b.textContent = title;
+        b.onclick = () => show(i);
+        return b;
+      }));
+      const index = stages.findIndex(pair => pair[lesson.spheres ? 1 : 2] >= step);
+      show(index < 0 ? stages.length - 1 : index);
+      dialog.showModal();
+    };
+    return { select };
+  }
+  return { setup };
+})();

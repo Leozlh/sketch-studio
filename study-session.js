@@ -1,0 +1,95 @@
+// Save only learning state. Links are a separate, explicit snapshot of a
+// chapter, never a serialized copy of the visitor's local storage.
+window.StudySession = (() => {
+  'use strict';
+  const key = 'sketch-studio.v1';
+  const modes = ['quick', 'guided', 'full'];
+  const speeds = [.35, .5, .65, 1, 1.5, 2];
+  const finite = (n, fallback, min, max) =>
+    Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  const names = Object.keys({ ...OrganicLessons, ...GeoLessons, ...StudioLessons });
+  const known = id => names.includes(id);
+  const slot = (id, flat) => flat ? id + '-2d' : id;
+
+  let data = {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed;
+  } catch { /* Private windows may block storage. Continue in memory. */ }
+
+  function route(hash) {
+    const query = new URLSearchParams(hash.slice(1));
+    const id = query.get('lesson');
+    if (!known(id)) return null;
+    const result = { id, flat: query.get('mode') === '2d' && !!SphereStudies.models[id] };
+    const step = Number(query.get('step'));
+    if (Number.isSafeInteger(step) && step >= 1) result.step = step;
+    if (modes.includes(query.get('pace'))) result.pace = query.get('pace');
+    for (const field of ['yawDeg', 'eyeY', 'dist', 'yaw', 'pitch', 'spread']) {
+      const value = query.get(field);
+      if (value?.trim() && Number.isFinite(Number(value))) result[field] = Number(value);
+    }
+    return result;
+  }
+
+  function link(lesson, step, camera, pace) {
+    const q = new URLSearchParams({ lesson: lesson.id, step });
+    if (lesson.spheres) {
+      for (const name of ['yaw', 'pitch', 'spread']) q.set(name, +SphereStudies.pose[name].toFixed(4));
+    } else if (SphereStudies.models[lesson.id]) q.set('mode', '2d');
+    if (lesson.isPerspective) {
+      for (const name of ['yawDeg', 'eyeY', 'dist']) q.set(name, +camera[name].toFixed(3));
+    }
+    if (lesson.id === 'cone-cross') q.set('pace', pace);
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = q;
+    return location.protocol === 'file:' ? 'index.html#' + q : url.href;
+  }
+
+  function last() {
+    const id = known(data.id) ? data.id : 'pepper';
+    return { id, flat: !!data[id]?.flat && !!SphereStudies.models[id] };
+  }
+  function read(id, flat = !!data[id]?.flat) {
+    flat = !!flat && !!SphereStudies.models[id];
+    const saved = data[slot(id, flat)] || {};
+    return {
+      id, flat, mark: saved.mark, camera: saved.camera, pose: saved.pose,
+      pace: modes.includes(saved.pace) ? saved.pace : 'guided',
+      speed: speeds.includes(saved.speed) ? saved.speed : id === 'cone-cross' ? 1 : .65,
+      stop: data.stop === true
+    };
+  }
+  function save(lesson, mark, camera, pace, speed, stop) {
+    const id = lesson.id;
+    const flat = !lesson.spheres && !!SphereStudies.models[id];
+    data.id = id;
+    data.stop = stop;
+    data[slot(id, flat)] = {
+      mark, pace, speed, camera: lesson.isPerspective ? { ...camera } : undefined,
+      pose: lesson.spheres ? { ...SphereStudies.pose } : undefined
+    };
+    if (SphereStudies.models[id]) data[id] = { ...data[id], flat };
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* Use the in-memory copy. */ }
+  }
+
+  function cameraFor(lesson, value) {
+    const limits = lesson.cameraLimits || {};
+    const defaults = lesson.defaultCam;
+    return {
+      yawDeg: finite(value?.yawDeg, defaults.yawDeg, limits.minYaw ?? 15, limits.yaw ?? 75),
+      eyeY: finite(value?.eyeY, defaults.eyeY, limits.minEye ?? 1.35, limits.eye ?? 4.4),
+      dist: finite(value?.dist, defaults.dist, limits.minDist ?? 7.2, limits.dist ?? 18)
+    };
+  }
+
+  function restorePose(lesson, value) {
+    SphereStudies.reset(lesson);
+    const pose = SphereStudies.pose;
+    pose.yaw = finite(value?.yaw, pose.yaw, -1e4, 1e4);
+    pose.pitch = finite(value?.pitch, pose.pitch, -1.45, 1.45);
+    pose.spread = finite(value?.spread, 0, 0, 1);
+  }
+  return { route, link, last, read, save, cameraFor, restorePose };
+})();

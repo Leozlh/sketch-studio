@@ -78,7 +78,7 @@ window.SphereStudies = (() => {
   }
   // Rings run counterclockwise from +Z toward +X, rows from bottom to top.
   // Use the same grid throughout a morph, including at the longitudinal seam.
-  function surface(cols,rows,at,color){
+  function surface(cols,rows,at,color,gloss=0){
     const p=points,stride=cols*6;
     for(let j=0,i=0;j<=rows;j++)for(let k=0;k<cols;k++,i+=6){
       const [x,y,z,tint=1]=at(k*2*PI/cols,j/rows);
@@ -97,8 +97,19 @@ window.SphereStudies = (() => {
       const vx=p[d]-p[c],vy=p[c+1]-p[d+1],vz=p[d+2]-p[c+2];
       const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
       const len=sqrt(x*x+y*y+z*z)||1;
-      const light=p[i+3]*(.59+.46*max(0,(-.48*x+.68*y+.55*z)/len)+.06*max(0,-y/len));
-      for(let n=0;n<3;n++)p[i+3+n]=color[n]*light;
+      // A broad upper-left window, cool fill and a warm reflection from
+      // below. Reflections follow the surface normal as the model rotates.
+      const nx=x/len,ny=y/len,nz=z/len,tint=p[i+3];
+      const incidence=-.48*nx+.68*ny+.55*nz;
+      const key=.5*(incidence+sqrt(incidence*incidence+.032));
+      const light=.44+.60*key+.06*max(0,ny);
+      const bounce=max(0,-ny)*(.13-.07*key);
+      const rim=(1-clamp(nz))**3*max(0,nx*.8+ny*.2);
+      const spec=max(0,-.273*nx+.386*ny+.88*nz);
+      const windowLight=gloss*(31*spec**12+98*spec**115);
+      p[i+3]=tint*(color[0]*(light+bounce)+rim*29+windowLight);
+      p[i+4]=tint*(color[1]*(light+.82*bounce)+rim*34+windowLight);
+      p[i+5]=tint*(color[2]*(light+.68*bounce)+rim*44+10*(1-key)+windowLight*.93);
     }
     for(let j=0,i=0;j<rows;j++)for(let k=0;k<cols;k++,i+=6){
       const b=k===cols-1?i-stride+6:i+6;
@@ -147,7 +158,7 @@ window.SphereStudies = (() => {
     return list;
   }
   const solids={pepper:parts('pepper'),face:parts('face')};
-  const clay=[235,211,184], green=[121,169,77], calyx=[86,130,58], stalk=[100,144,65];
+  const clay=[232,209,183], green=[100,161,65], calyx=[77,126,52], stalk=[119,153,63];
   const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
   const isBody=(id,p)=>p.group<(id==='pepper'?4:2);
 
@@ -248,11 +259,18 @@ window.SphereStudies = (() => {
       const join=smooth((time-7-.48*(1-t))/.49);
       let X=x,Y=y,Z=z,tone=1;
       if(id==='pepper'){
+        // The shoulders rise unequally. Grooves soften through the belly
+        // and draw in at the blossom end instead of cutting straight slots.
+        const radius=fruitRings[Math.round(t*rows)][0];
         const seam=(2*c*s)**6;
-        const r=fruitRings[Math.round(t*rows)][0]*(1+.214*(1-.27*(2*c*s)**4)-.132*seam);
-        X=mix(x,r*s,grooves);Z=mix(z,r*c,grooves);
-        Y+=.064*s+(.09+.053*grooves-.10*grooves*seam)*Math.tanh(y*4);
-        tone-=grooves*.135*seam;
+        const turn=.043*sin(y*2.4)+.018*s;
+        const lobe=1+.023*s+.012*c+.012*cos(3*a+y*2);
+        const r=radius*(1.19-.055*(2*c*s)**4-(.11+.062*y*y)*seam)*lobe;
+        X=mix(x,r*(s+c*turn),grooves);
+        Z=mix(z,r*(c-s*turn),grooves);
+        const pole=min(1,radius*3);
+        Y+=pole*(.061*s-.029*c+(.09+.05*grooves-.118*grooves*seam)*Math.tanh(y*4));
+        tone-=grooves*(.21*seam+.28*bell(radius/.43)*smooth(y*3));
       }else if(c>0){
         const u=abs(x),eye=(u-.326)/.195;
         const weight=smooth(c*3);
@@ -261,22 +279,27 @@ window.SphereStudies = (() => {
         const w=.103+.046*smooth((.19-y)/.45);
         relief+=nose*(.192*bell(x/w)*bell((y+.074)/.31)+.112*bell(x/.133)*bell((y+.185)/.108)
           +.104*bell((u-.133)/.072)*bell((y+.234)/.064));
-        tone-=nose*.29*bell((u-.105)/.045)*bell((y+.262)/.021);
+        relief+=nose*(.036*bell(x/.046)*bell((y+.254)/.055)
+          -.028*bell((u-.108)/.052)*bell((y+.26)/.035));
+        tone-=nose*(.39*bell((u-.103)/.045)*bell((y+.26)/.024)+.11*bell((y+.28)/.034)*bell(u/.17));
         // Shallow orbit with a continuous lid. No Boolean holes or floating eyes.
         const lid=.04+.041*eye*eye+.012*eye,brow=.247-.049*eye*eye+.018*eye;
         const span=smooth((1.14-abs(eye))/.32);
         relief+=eyes*bell(eye*.76)*(-.071*bell((y-.096)/.152)+.08*bell((y-.068)/.079)+.052*bell((y-brow)/.091));
-        tone-=eyes*span*(.69*bell((y-lid)/.014)+.36*bell((y-brow)/.026));
+        relief+=eyes*span*(.014*bell((y-lid-.022)/.031)-.012*bell((y-lid+.009)/.021));
+        tone-=eyes*span*(.52*bell((y-lid)/.017)+.33*bell((y-brow)/.027));
         const line=-.488+.027*(u/.26)**2-.009*bell(x/.045);
         const lips=mouth*bell((x/.237)**2);
         relief+=lips*(.058*bell((y-line-.032)/.029)+.065*bell((y-line+.048)/.044)
           -.027*bell((y+.615)/.045)+.034*bell((y+.785)/.097));
-        tone-=lips*(.43*bell((y-line)/.014)+.116*bell((y-line-.03)/.041));
+        relief+=mouth*(.014*bell((u-.042)/.026)*bell((y+.375)/.073)
+          -.016*bell((u-.226)/.038)*bell((y+.472)/.037));
+        tone-=lips*(.39*bell((y-line)/.017)+.12*bell((y-line-.03)/.041));
         Z+=weight*relief;
         tone=mix(1,tone,weight);
       }
       return [mix(start[0],X,join),mix(start[1],Y,join),mix(start[2],Z,join),tone];
-    },id==='pepper'?green:clay);
+    },id==='pepper'?green:clay,id==='pepper'?.88*grooves:.05*eyes);
   }
 
   // Bend the two stem segments about one shared centreline. The cone and
@@ -289,8 +312,9 @@ window.SphereStudies = (() => {
         return [mix(x,r*s,q),mix(y,.77+.39*t+.136*lip+.047*cos(5*a)*lip,q),mix(z,r*c,q)];
       }
       const u=p.roll?.5+.5*f:.5*f;
-      const r=(.137-.052*u)*cap*(1+.056*cos(6*a));
-      return [mix(x,.235*u*u+r*s,q),mix(y,1.052+.47*u-r*s*u*.65,q),mix(z,r*c,q)];
+      const rib=cos(7*a+.4*u);
+      const r=(.137-.052*u)*cap*(1+.062*rib);
+      return [mix(x,.235*u*u+r*s,q),mix(y,1.052+.47*u-r*s*u*.65,q),mix(z,r*c,q),1+q*(.055*rib-.08*(1-u))];
     }
     if(p.group===2){
       if(p.shape==='cylinder'){
@@ -299,9 +323,10 @@ window.SphereStudies = (() => {
       }
       const sign=Math.sign(p.x),v=p.y>0?.5+t*.5:t*.5;
       const angle=(v-.5)*PI,r=.158*cos(angle);
-      const inset=bell((v-.53)/.17)*max(0,sign*s);
-      return [mix(x,sign*.772+r*s*(1-.47*inset),q),mix(y,.012+.242*sin(angle),q),
-        mix(z,-.075+r*c-.06*sin(angle),q),1-.21*inset*q];
+      const fold=bell((v-.53)/.215)*max(0,sign*s);
+      const inset=fold*(.54+.43*bell((c-.19)/.45));
+      return [mix(x,sign*.772+r*s*(1-.46*inset),q),mix(y,.012+.242*sin(angle),q),
+        mix(z,-.075+r*c-.06*sin(angle),q),1-.30*inset*q];
     }
     if(p.group===3)return [x*(1-.17*q),y,z-q*(.21+.21*f)];
     if(p.group===4)return [x,y,z-.276*q];
@@ -327,7 +352,7 @@ window.SphereStudies = (() => {
       const x=p.x*offset+growth*(u*cr-b*sr),y=p.y*offset+growth*(u*sr+b*cr),z=p.z*offset+growth*(w*ct+v*st);
       if(core)return cut(id,x,y,z,clamp((time-6)/.81));
       return q?shapePart(p,id,a,t,x,y,z,f,cap,q):[x,y,z];
-    },color);
+    },color,id==='pepper' && !core?.19*q:0);
   }
 
   function raster(id,time,layers,spread){
@@ -401,7 +426,9 @@ window.SphereStudies = (() => {
     output.drawImage(sheet,0,0);
   }
   function thumb(ctx,model,i){
-    view(ctx,model,i+1,{},-.55,model.id==='pepper'?.34:.08,0,72,72,144);
+    const size=ctx.canvas.width;
+    ctx.clearRect(0,0,size,size);
+    view(ctx,model,i+1,{},-.55,model.id==='pepper'?.34:.08,0,size/2,size/2,size);
   }
   return {models,pose,reset,draw,thumb};
 })();

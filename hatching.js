@@ -73,6 +73,7 @@ window.Hatching = (() => {
     let state = 721;
     const random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296);
     const strokes = [];
+    let phase = 0;
 
     function emitRuns(runs, pressure, note, opts = {}) {
       if (!runs.length) return;
@@ -99,7 +100,7 @@ window.Hatching = (() => {
         const len = Math.hypot(b.x - a.x, b.y - a.y);
         strokes.push({
           id: 'tone-' + strokes.length,
-          step,
+          step, phase,
           layer: 'shade',
           type: 'polyline',
           points,
@@ -307,6 +308,7 @@ window.Hatching = (() => {
     // =========================================================================
     // STAGE 2: 统一铺暗部（暗面与反光统归暗部家族，反光绝不跳白！）
     // =========================================================================
+    phase = 1;
     const unifyNote = '统一铺暗部：把交界线、暗面和反光先归入同一暗部层次，反光绝不能亮过灰面。';
     pass(1, -38, 3.35, 0.56, 0.78, unifyNote, darkness, { width: 1.92 });
     coneFanPass(0.49, 0.80, unifyNote, 1.25, { reach: 125, width: 1.9 });
@@ -322,6 +324,7 @@ window.Hatching = (() => {
     // =========================================================================
     // STAGE 3: 从交界线向亮面柔和过渡出灰面（立出三大面，留住干净受光亮面）
     // =========================================================================
+    phase = 2;
     pass(
       1,
       -52,
@@ -373,6 +376,7 @@ window.Hatching = (() => {
     // =========================================================================
     // STAGE 4: 深入刻画互投影、加重交界线核心与前竖棱、卡实桌面着地接触缝
     // =========================================================================
+    phase = 3;
     for (const [id, angle, note] of [
       [2, -36, '深入刻画互投影：横柱挡住左上方的窗光，投影贴着锥面转折，靠近穿插口更实。'],
       [4, 22, '观察锥身落在横柱上的投影，沿柱面弧度转过去，交界处压实。'],
@@ -384,12 +388,14 @@ window.Hatching = (() => {
     }
 
     // Core-shadow & front-edge refinement (avoid outlining as a hard wire)
+    phase = 4;
     const accentNote = '局部加重明暗交界线最实的一带与底座前竖棱，向两侧放轻，避免画成死硬黑条。';
     pass(1, -106, 3.6, 0.74, 0.76, accentNote, darkness, { width: 1.85 });
     coneFanPass(0.76, 0.92, accentNote, 1.0, { reach: 112, width: 1.98 });
     pass(3, -78, 3.15, 0.76, 0.88, accentNote, darkness, { reach: 125, width: 1.95 });
 
     // Grounded tabletop cast shadow refinement: crisp dark contact seam fading softly outward
+    phase = 5;
     pass(
       0,
       -18,

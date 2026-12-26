@@ -466,6 +466,7 @@ window.Sighting = (() => {
       steps[7].tip = '分四段走弧，轻轻擦过八个切点（左右两端圆转不画尖）。由锥尖向底圆引光滑切线，背弧保留淡稿。';
       steps[9].short = '用四个极点定外框，再找斜切点';
       steps[9].tip = '先用外框对角线找框心。看右切点偏离框高的一半有多少，再沿半对角线取点。用短切线引导弧度，左右两端与柱身相切。';
+      steps[10].short = '单独找长轴，量顶圆开口';
       steps[10].tip = '顶圆和底圆分别定位。离视平线越近，开口越窄。平视时看到一条线，视点低于柱顶时看不到顶面。';
       steps[11].short = '检查相切，分清可见近弧与背弧';
       steps[16].title = '辨清遮挡，复勾结构线';
@@ -476,8 +477,8 @@ window.Sighting = (() => {
       short: '铺暗面、推灰调，再刻画互投影',
       tip: '先比较亮面和暗面，再顺形体叠出灰面与明暗交界线。保留暗部反光，沿锥面与柱面画出互投影，最后压实底脚。'
     });
-    return { ...source, steps, build(params) {
-      const original = source.build(params);
+    return { ...source, steps, build(params, { preview = false, tones } = {}) {
+      const original = source.build(params, { structureOnly: true });
       const sceneObj = S.scene(params, true);
       const projectedAll = sceneObj.groups.flat().map(sceneObj.cam.project);
       const allBounds = PE.screenBounds(projectedAll);
@@ -490,10 +491,7 @@ window.Sighting = (() => {
       const ops = locate(params, source.paper).filter(o => o.step < start);
       for (const op of original) {
         if (op.step < start || op.layer === 'shade') continue;
-        if (op.type === 'label') {
-          if (op.text.includes('%') && ops.length) ops.at(-1).note = op.text;
-          continue;
-        }
+        if (op.type === 'label') continue;
         ops.push(graphite(op, allBounds, depthRange));
       }
       const strokes = ops.flatMap(op => gestures(op, depthRange));
@@ -503,8 +501,9 @@ window.Sighting = (() => {
       for (const stroke of strokes) {
         if (stroke.layer === 'draft' || stroke.layer === 'marks') stroke.cleanup = strokes.cleanup;
       }
-      strokes.push(...Hatching.build(sceneObj, source.paper, steps.length - 1));
+      if (!preview) strokes.push(...(tones ?? Hatching.build(sceneObj, source.paper, steps.length - 1)));
       strokes.paper = source.paper;
+      strokes.ellipses = original.ellipses;
       return schedule(strokes, steps);
     }};
   }

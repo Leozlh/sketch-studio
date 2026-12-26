@@ -727,7 +727,7 @@
         ctx.save();
         for (const mask of op.masks) {
           ctx.beginPath();
-          ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+          ctx.rect(0, 0, ctx.canvas.width / (renderOpts.scale || 1), ctx.canvas.height / (renderOpts.scale || 1));
           ctx.moveTo(mask[0].x, mask[0].y);
           for (const p of mask.slice(1)) ctx.lineTo(p.x, p.y);
           ctx.closePath();
@@ -768,7 +768,7 @@
       // Intersect successive complements so overlapping masks stay opaque.
       for (const mask of op.masks || []) {
         ctx.beginPath();
-        ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.rect(0, 0, ctx.canvas.width / (renderOpts.scale || 1), ctx.canvas.height / (renderOpts.scale || 1));
         ctx.moveTo(mask[0].x, mask[0].y);
         for (const p of mask.slice(1)) ctx.lineTo(p.x, p.y);
         ctx.closePath();
@@ -932,16 +932,19 @@
   // shaded forms, and cold-pressed paper tooth breathes uniformly across all lead.
   const dryFrames = new WeakMap();
   function renderStudy(ctx, ops, time, layers, options) {
-    const { width, height } = ctx.canvas;
+    const scale = options.scale || 1;
+    const width = ctx.canvas.width / scale, height = ctx.canvas.height / scale;
     const realistic = !!options.realistic;
-    const key = JSON.stringify([realistic, layers, width, height]);
+    const key = JSON.stringify([realistic, layers, width, height, scale]);
     let cache = dryFrames.get(ctx);
     if (!cache || cache.ops !== ops || cache.key !== key || time < cache.time) {
       const makeLayer = () => {
         const c = document.createElement('canvas');
-        c.width = width;
-        c.height = height;
-        return c.getContext('2d');
+        c.width = ctx.canvas.width;
+        c.height = ctx.canvas.height;
+        const layer = c.getContext('2d');
+        layer.scale(scale, scale);
+        return layer;
       };
       const paper = getPaperCanvas(width, height, realistic);
       cache = {
@@ -978,7 +981,7 @@
     // 1) Faded construction underdrawing sits right on the paper, below final ink & tones
     ctx.save();
     ctx.globalAlpha = computeOpacity(ops.cleanup, time);
-    ctx.drawImage(cache.guides.canvas, 0, 0);
+    ctx.drawImage(cache.guides.canvas, 0, 0, width, height);
     ctx.restore();
 
     // 2) Structural contours softly integrate into tonal modeling during the shading pass
@@ -989,11 +992,11 @@
         : 1;
     ctx.save();
     ctx.globalAlpha = contourAlpha;
-    ctx.drawImage(cache.contours.canvas, 0, 0);
+    ctx.drawImage(cache.contours.canvas, 0, 0, width, height);
     ctx.restore();
 
     // 3) Layered physical graphite hatching
-    ctx.drawImage(cache.shade.canvas, 0, 0);
+    ctx.drawImage(cache.shade.canvas, 0, 0, width, height);
 
     // 4) Currently active stroke in flight
     const op = ops[cache.index];
@@ -1013,11 +1016,25 @@
   }
 
   // Render an entire frame of ops for a lesson at normalized stepFloat [0..numSteps]
-  function renderFrame(ctx, ops, stepFloat, visibleLayers, options) {
-    options = options || {};
+  function renderFrame(ctx, ops, stepFloat, visibleLayers, options = {}) {
+    const scale = options.scale || 1;
+    if (scale === 1) return renderSheet(ctx, ops, stepFloat, visibleLayers, options);
+    // Redraw the strokes into the target pixels, including each graphite
+    // layer. Keep the paper grain and all measurements in lesson coordinates.
+    ctx.save();
+    ctx.scale(scale, scale);
+    try {
+      return renderSheet(ctx, ops, stepFloat, visibleLayers, options);
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  function renderSheet(ctx, ops, stepFloat, visibleLayers, options) {
     if (ops.shadeSeconds && ctx.canvas.getContext && !options.isSvg)
       return renderStudy(ctx, ops, stepFloat, visibleLayers, options);
-    const { width, height } = ctx.canvas;
+    const scale = options.scale || 1;
+    const width = ctx.canvas.width / scale, height = ctx.canvas.height / scale;
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(getPaperCanvas(width, height, !!options.realistic), 0, 0);
 

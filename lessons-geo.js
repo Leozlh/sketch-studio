@@ -987,7 +987,7 @@
       { x: 0, y: 0, z: 1 },
       1.35,
     );
-    // Secondary smaller upper circle (closer to HL = flatter ellipse!)
+    // A second circle of equal radius, higher and closer to the horizon.
     const ccTop = PE.buildCuttingCircle(
       cam,
       { x: 0, y: 1.35, z: 0 },
@@ -1175,7 +1175,7 @@
       y: Math.min(638, Math.max(ccBot.sqCorners[2].y, ccBot.sqCorners[3].y) + 28),
       align: 'center',
       color: P.red,
-      text: '② 对角线定中心（略偏后）→ 过中心得 4 切点',
+      text: '② 对角线交点为圆心投影，过此点找 4 个切点',
     });
 
     // Step 2: Cut the 4 corners -> inscribed-tangent octagon (割圆法切角)
@@ -1386,7 +1386,7 @@
     'geo-combo': {
       id: 'geo-combo',
       title: '几何组合与两点透视',
-      desc: '内置实时 3D→2D 两点透视数学引擎。从取景框出发，一步步完成定位、割圆法圆柱、十字穿插体与相贯交线。可拖动滑块或画布实时改变视角。',
+      desc: '从取景框开始，给圆柱割圆，再画方柱穿插。拖动画纸，观察同一组棱线如何收向灭点。',
       isPerspective: true,
       defaultCam: { yawDeg: 40, eyeY: 3.15, dist: 11.4 },
       layers: [
@@ -1429,7 +1429,7 @@
     'cut-circle': {
       id: 'cut-circle',
       title: '割圆法画圆与椭圆专题',
-      desc: '放大演示“方中切圆”的标准步骤：为什么透视圆心比几何中心偏后？为什么椭圆两端不能画尖？拖动视平线高度可实时感受圆面扁平度变化。',
+      desc: '在透视方框里找切点，比较圆心的投影与椭圆中心。拖动视平线高度，观察上下两个圆的开口变化。',
       isPerspective: true,
       defaultCam: { yawDeg: 36, eyeY: 2.55, dist: 10.6 },
       layers: [
@@ -1462,7 +1462,7 @@
         {
           title: '视平线对比（上下两圆）',
           short: '离视平线越近，椭圆越扁',
-          tip: '上方圆面与下方圆面在 3D 中完全等大，但因为上方圆更靠近视平线 HL，在画面上明显更扁。试着拖动右侧“视平线高度”滑块直接观察变化！',
+          tip: '两个圆在空间里一样大。上圆更靠近视平线，开口更窄。把视平线高度降到 1.35，看看上圆如何收成一条线。',
         },
       ],
       build: buildCutCircleFocusOps,

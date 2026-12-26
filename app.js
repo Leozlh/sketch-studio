@@ -1,591 +1,638 @@
-/**
- * Sketch Animation Studio Controller
- * - Smooth rAF timeline playback with step ticks & speed control
- * - Direct canvas drag for live 2-point perspective rotation & horizon height
- * - Layer visibility toggles, keyboard shortcuts, PNG & SVG export
- */
+// The player owns the clock. Drawing, camera work and thumbnails consume
+// a snapshot of that clock, never advance it independently.
 (function () {
   'use strict';
-
-  const SE = window.SketchEngine;
-  const studio = window.SphereStudies;
-  const mode = document.getElementById('switch-mode');
-  const split = document.getElementById('split-balls');
-  const resetView = document.getElementById('reset-view');
-  const tools = document.querySelector('.sphere-tools');
-  const ALL_LESSONS = Object.assign({}, window.OrganicLessons, window.GeoLessons, window.StudioLessons);
-
-  ALL_LESSONS['cone-cross'] = Sighting.lesson(ALL_LESSONS['cone-cross']);
-
-  // DOM refs
-  const canvas = document.getElementById('sketch-canvas');
+  const byId = id => document.getElementById(id);
+  const all = selector => [...document.querySelectorAll(selector)];
+  const lessons = { ...OrganicLessons, ...GeoLessons, ...StudioLessons };
+  lessons['cone-cross'] = Sighting.lesson(lessons['cone-cross']);
+  const desk = StudyDesk;
+  const session = StudySession;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const canvas = byId('sketch-canvas');
   const ctx = canvas.getContext('2d');
-  const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
-  const dragHint = document.getElementById('drag-hint');
-
-  const btnPlay = document.getElementById('btn-play');
-  const iconPlay = btnPlay.querySelector('.icon-play');
-  const iconPause = btnPlay.querySelector('.icon-pause');
-  const btnPrev = document.getElementById('btn-prev');
-  const btnNext = document.getElementById('btn-next');
-  const btnReplay = document.getElementById('btn-replay');
-  const timeline = document.getElementById('timeline');
-  const timelineTicks = document.getElementById('timeline-ticks');
-  const stepReadout = document.getElementById('step-readout');
-  const speedSelect = document.getElementById('speed-select');
-
-  const lessonTitle = document.getElementById('lesson-title');
-  const lessonDesc = document.getElementById('lesson-desc');
-  const stopEach = document.getElementById('step-stop');
-  let stopAt = Infinity;
-  const stepList = document.getElementById('step-list');
-  const layerList = document.getElementById('layer-list');
-  const perspPanel = document.getElementById('perspective-panel');
-  const btnResetCam = document.getElementById('btn-reset-cam');
-  const ctrlYaw = document.getElementById('ctrl-yaw');
-  const ctrlEye = document.getElementById('ctrl-eye');
-  const ctrlDist = document.getElementById('ctrl-dist');
-  const valYaw = document.getElementById('val-yaw');
-  const valEye = document.getElementById('val-eye');
-  const valDist = document.getElementById('val-dist');
-  const tipTitle = document.getElementById('tip-title');
-  const tipBody = document.getElementById('tip-body');
-
-  const btnExportPng = document.getElementById('btn-export-png');
-  const btnExportSvg = document.getElementById('btn-export-svg');
-
-  // Only scale the CSS box. Keep the drawing buffer and export coordinates intact.
   const board = canvas.closest('.board-area');
-  const controls = ['.topbar', '.pencil-legend', '.transport'].map(selector => document.querySelector(selector));
-  const controlObserver = new ResizeObserver(() => {
-    const height = controls.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
-    board.style.setProperty('--controls-height', Math.ceil(height) + 'px');
-  });
-  controls.forEach(el => controlObserver.observe(el, { box: 'border-box' }));
-
-  // State
-  let currentLesson = ALL_LESSONS.pepper;
-  let camParams = { yawDeg: 40, eyeY: 3.15, dist: 11.4 };
-  let ops = [];
-  let visibleLayers = {};
-  let stepFloat = 0; // continuous [0..numSteps]
-  let playing = false;
-  let speed = Number(speedSelect.value);
-  let rafId = null;
-  let lastTs = 0;
-  let lastActiveStep = -1;
-  const openModel = document.getElementById('open-model');
-  const classroom = window.Classroom.setup(board, drawCurrentFrame);
-  const showModel = window.ModelView.setup();
-  openModel.addEventListener('click', () => {
+  const classroom = Classroom.setup(board, changeRoom);
+  const showModel = ModelView.setup();
+  const comparisons = StudyComparison.setup(() => {
     pause();
-    showModel(camParams, currentLesson.id === 'cone-cross');
+    return active + 1;
+  }, (id, flat, step) => {
+    loadLesson(id, { flat, step });
+    desk.returnToPaper();
   });
-  const SECONDS_PER_STEP = 2.65;
+  const btnPlay = byId('btn-play');
+  const timeline = byId('timeline');
+  const stopEach = byId('step-stop');
+  const speedSelect = byId('speed-select');
+  const steps = byId('step-list');
+  const layerList = byId('layer-list');
+  const mode = byId('switch-mode');
+  const split = byId('split-balls');
+  const fields = { yawDeg: byId('ctrl-yaw'), eyeY: byId('ctrl-eye'), dist: byId('ctrl-dist') };
+  const paceButtons = all('[data-pace]');
 
-  function numSteps() {
-    return currentLesson.steps.length;
+  let lesson, camera, ops, plan, layers, pace, speed;
+  let playing = false, elapsed = 0, stopAt = Infinity, lastTime, animation;
+  let active = -1, lastSave = 0, pending = false, initial;
+  let drag, cameraFrame, settleTimer;
+
+  function save() {
+    if (!plan || initial) return;
+    session.save(lesson, plan.bookmark(elapsed), camera, pace, speed, stopEach.checked);
+    lastSave = performance.now();
   }
 
-  // Allocate slider space by drawing time. Observations pause the drawing clock.
-  let ticks = [];
-  function durationAt(i) {
-    return Math.max(currentLesson.steps[i]?.seconds || currentLesson.seconds || SECONDS_PER_STEP,
-      classroom.seconds(i));
+  function status(busy) {
+    pending = busy;
+    board.setAttribute('aria-busy', String(busy));
+    byId('render-status').hidden = !busy || lesson.id !== 'cone-cross';
+    for (const el of all('.transport button, #timeline, #speed-select, #repeat-step, #btn-share, #btn-export, #open-model, [data-pace]'))
+      el.disabled = busy;
+    steps.inert = layerList.inert = busy;
   }
 
-  function sliderPosition(step) {
-    const i = Math.min(Math.floor(step), numSteps() - 1);
-    return ticks[i] + (ticks[i + 1] - ticks[i]) * (step - i);
+  function syncCamera() {
+    for (const [key, input] of Object.entries(fields)) input.value = camera[key];
+    byId('val-yaw').textContent = Math.round(camera.yawDeg) + '°';
+    byId('val-eye').textContent = camera.eyeY.toFixed(2);
+    byId('val-dist').textContent = camera.dist.toFixed(1);
   }
 
-  function rebuildOps() {
-    ops = currentLesson.isPerspective ? currentLesson.build(camParams) : currentLesson.build();
-    classroom.prepare(currentLesson.id, camParams, ops);
-    StudyDesk.preview(currentLesson, ops, camParams);
-    ticks = [0];
-    currentLesson.steps.forEach((_, i) => ticks.push(ticks[i] + (ops.shadeSeconds ? durationAt(i) : 1)));
-    timeline.max = ops.shadeSeconds ? '100000' : '1000';
-    ticks = ticks.map(t => t / ticks.at(-1) * Number(timeline.max));
-    timelineTicks.innerHTML = '';
-    for (const position of ticks.slice(1, -1)) {
+  function configureCamera() {
+    const bounds = lesson.cameraLimits || {};
+    fields.yawDeg.min = bounds.minYaw ?? 15;
+    fields.yawDeg.max = bounds.yaw ?? 75;
+    fields.eyeY.min = bounds.minEye ?? 1.35;
+    fields.eyeY.max = bounds.eye ?? 4.4;
+    fields.dist.min = bounds.minDist ?? 7.2;
+    fields.dist.max = bounds.dist ?? 18;
+    syncCamera();
+  }
+
+  function syncDuration() {
+    byId('duration').textContent = Playback.clock(Math.ceil(plan.total / speed - 1e-6));
+    if (lesson.id !== 'cone-cross') return;
+    for (const btn of paceButtons) {
+      const preset = btn.dataset.pace;
+      const seconds = Playback.plan(lesson, ops, preset, classroom.looks()).total;
+      btn.setAttribute('aria-pressed', String(preset === pace));
+      btn.querySelector('small').textContent = Playback.clock(Math.ceil(seconds / speed - 1e-6));
+    }
+  }
+
+  function updatePlan(mark) {
+    plan = Playback.plan(lesson, ops, pace, classroom.looks());
+    elapsed = mark ? plan.restore(mark) : 0;
+    stopAt = Infinity;
+    active = -1;
+    syncDuration();
+    byId('timeline-ticks').replaceChildren(...plan.chapters.slice(1).map(ch => {
       const tick = document.createElement('span');
       tick.className = 'timeline-tick';
-      tick.style.left = position / Number(timeline.max) * 100 + '%';
-      timelineTicks.appendChild(tick);
-    }
+      tick.style.left = ch.start / plan.total * 100 + '%';
+      return tick;
+    }));
   }
 
-  function syncPlayButton() {
-    iconPlay.toggleAttribute('hidden', playing);
-    iconPause.toggleAttribute('hidden', !playing);
-    btnPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
-  }
-
-  function syncCamReadouts() {
-    ctrlYaw.value = String(Math.round(camParams.yawDeg));
-    ctrlEye.value = camParams.eyeY.toFixed(2);
-    ctrlDist.value = camParams.dist.toFixed(1);
-    valYaw.textContent = `${Math.round(camParams.yawDeg)}°`;
-    valEye.textContent = camParams.eyeY.toFixed(2);
-    valDist.textContent = camParams.dist.toFixed(1);
-  }
-
-  function activeStepIndex() {
-    const n = numSteps();
-    if (stepFloat >= n) return n - 1;
-    return Math.max(0, Math.ceil(stepFloat) - 1);
-  }
-
-  function updateStepUI(force) {
-    const n = numSteps();
-    const idx = activeStepIndex();
-    timeline.value = String(Math.round(sliderPosition(stepFloat)));
-    timeline.style.setProperty('--played', (100 * timeline.value / timeline.max) + '%');
-    stepReadout.textContent = `步骤 ${idx + 1} / ${n}`;
-
-    const note = ops.notes?.[idx]?.findLast(entry => entry.at <= stepFloat);
-    if (note && tipBody.textContent !== note.text) tipBody.textContent = note.text;
-    if (force || idx !== lastActiveStep || stepFloat === n) {
-      lastActiveStep = idx;
-      const items = stepList.querySelectorAll('.step-item');
-      items.forEach((btn, i) => {
-        btn.classList.toggle('is-active', i === idx);
-        btn.classList.toggle('is-done', i < idx || stepFloat === n);
-      });
-      const selected = items[idx]?.parentElement;
-      if (selected) {
-        const dy = selected.getBoundingClientRect().top - stepList.getBoundingClientRect().top;
-        if (dy < 0 || dy + selected.offsetHeight > stepList.clientHeight)
-          stepList.scrollTop += dy - stepList.clientHeight / 3;
-      }
-      const stepMeta = currentLesson.steps[idx];
-      if (stepMeta) {
-        tipTitle.textContent = `第 ${idx + 1} 步 · ${stepMeta.title}`;
-        tipBody.textContent = note?.text || stepMeta.tip;
-      }
-    }
-  }
-
-  function drawCurrentFrame() {
-    const realistic = classroom.active();
-    const legend = document.querySelector('.pencil-legend');
-    if (legend) legend.classList.toggle('is-graphite', realistic);
-    if (currentLesson.spheres) {
-      classroom.move(false, 0, {}, null);
-      studio.draw(ctx, currentLesson, stepFloat, visibleLayers);
-      updateStepUI(false);
-      return;
-    }
-    const tip = SE.renderFrame(ctx, ops, stepFloat, visibleLayers, {
-      realistic,
-      showPencil: !realistic && playing && stepFloat < numSteps() - 0.01,
-    });
-    classroom.move(playing, stepFloat, visibleLayers, tip);
-    updateStepUI(false);
-  }
-
-  function buildSidebar() {
-    lessonTitle.textContent = currentLesson.title;
-    lessonDesc.textContent = currentLesson.desc;
-
-    // Steps list
-    stepList.scrollTop = 0;
-    stepList.innerHTML = '';
-    currentLesson.steps.forEach((st, i) => {
+  function renderList() {
+    const items = plan.chapters.map((ch, i) => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
-      btn.type = 'button';
       btn.className = 'step-item';
-      btn.innerHTML = `<span class="step-num">${i + 1}</span><span class="step-text"><span class="step-title"></span><span class="step-sub"></span></span>`;
-      btn.querySelector('.step-title').textContent = st.title;
-      btn.querySelector('.step-sub').textContent = st.short;
-      btn.addEventListener('click', () => jumpToStepEnd(i));
-      li.appendChild(btn);
-      stepList.appendChild(li);
+      btn.innerHTML = '<span class="step-num"></span><canvas width="144" height="144" aria-hidden="true"></canvas>' +
+        '<span class="step-text"><span class="step-title"></span><span class="step-sub"></span></span>';
+      btn.querySelector('.step-num').textContent = i + 1;
+      btn.querySelector('.step-title').textContent = ch.title;
+      btn.querySelector('.step-sub').textContent = ch.short;
+      btn.onclick = () => {
+        seek(plan.chapters[i].end);
+        desk.returnToPaper();
+      };
+      li.append(btn);
+      return li;
     });
+    steps.replaceChildren(...items);
+  }
 
-    // Layer toggles
-    layerList.innerHTML = '';
-    currentLesson.layers.forEach((layer) => {
+  function layerControls() {
+    layers = {};
+    layerList.replaceChildren(...lesson.layers.map(layer => {
       const label = document.createElement('label');
       label.className = 'layer-toggle';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
-      cb.checked = visibleLayers[layer.id] !== false;
-      cb.addEventListener('change', () => {
-        if (currentLesson.spheres) pause(false);
-        visibleLayers[layer.id] = cb.checked;
-        drawCurrentFrame();
-      });
+      cb.checked = layers[layer.id] = layer.defaultOn !== false;
+      cb.onchange = () => {
+        if (lesson.spheres) pause(false);
+        layers[layer.id] = cb.checked;
+        draw();
+      };
       const dot = document.createElement('span');
       dot.className = 'layer-dot';
       dot.style.background = layer.color;
-      const text = document.createElement('span');
-      text.textContent = layer.label;
-      label.appendChild(cb);
-      label.appendChild(dot);
-      label.appendChild(text);
-      layerList.appendChild(label);
-    });
-
-    // Perspective panel visibility
-    perspPanel.hidden = !currentLesson.isPerspective;
-    dragHint.hidden = !currentLesson.isPerspective;
-    canvas.classList.toggle('is-draggable', !!(currentLesson.isPerspective || currentLesson.spheres));
+      label.append(cb, dot, document.createTextNode(layer.label));
+      return label;
+    }));
   }
 
-  function loadLesson(id, options) {
-    options = options || {};
-    const lesson = (!options.flat && studio.models[id]) || ALL_LESSONS[id];
-    if (!lesson) return;
-    if (dragging) endDrag({ pointerId: dragStart.id });
-    currentLesson = lesson;
-    StudyDesk.select(id);
-    mode.hidden = !studio.models[id];
-    mode.textContent = lesson.spheres ? '二维画法' : '三维拆解';
-    btnExportSvg.title = lesson.spheres ? "导出当前三维视图（SVG 内嵌 PNG）" : "导出 SVG（矢量笔触与文字，内嵌纸纹）";
-    tools.hidden = !lesson.spheres;
-    board.classList.toggle('sphere-view', !!lesson.spheres);
-    if (lesson.spheres) {
-      studio.reset(lesson);
-      split.value = '0';
-    }
-    classroom.resetGaze();
-    openModel.hidden = !lesson.paper;
-    const paper = lesson.paper || { width: SE.WIDTH, height: SE.HEIGHT };
-    if (canvas.width !== paper.width || canvas.height !== paper.height) {
-      canvas.width = paper.width;
-      canvas.height = paper.height;
-    }
-    board.style.setProperty('--paper-ratio', paper.width / paper.height);
-    board.classList.toggle('portrait', paper.height > paper.width);
-    document.querySelector('.inspector').scrollTop = 0;
-    stopAt = Infinity;
-
-    tabBtns.forEach((b) => {
-      const active = b.dataset.lesson === id;
-      b.classList.toggle('is-active', active);
-      b.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-
-    if (lesson.isPerspective && lesson.defaultCam) {
-      ctrlYaw.min = String(lesson.cameraLimits?.minYaw ?? 15);
-      ctrlYaw.max = String(lesson.cameraLimits?.yaw ?? 75);
-      ctrlDist.min = String(lesson.cameraLimits?.minDist ?? 7.2);
-      ctrlDist.max = String(lesson.cameraLimits?.dist ?? 18);
-      ctrlEye.min = String(lesson.cameraLimits?.minEye ?? 1.35);
-      ctrlEye.max = String(lesson.cameraLimits?.eye ?? 4.4);
-      camParams = Object.assign({}, lesson.defaultCam);
-      syncCamReadouts();
-    }
-
-    visibleLayers = {};
-    lesson.layers.forEach((l) => {
-      visibleLayers[l.id] = l.defaultOn !== false;
-    });
-
-    rebuildOps();
-    buildSidebar();
-    lastActiveStep = -1;
-
-    if (options.showComplete) {
-      stepFloat = numSteps();
-      pause();
-    } else {
-      stepFloat = 0;
-      play();
-    }
-    updateStepUI(true);
-    drawCurrentFrame();
+  function showTime() {
+    const now = elapsed === plan.total ? byId('duration').textContent : Playback.clock(elapsed / speed);
+    const left = '剩余 ' + Playback.clock(Math.ceil((plan.total - elapsed) / speed - 1e-6));
+    if (byId('elapsed').textContent !== now) byId('elapsed').textContent = now;
+    if (byId('remaining').textContent !== left) byId('remaining').textContent = left;
+    timeline.value = Math.round(elapsed / plan.total * timeline.max);
+    timeline.style.setProperty('--played', elapsed / plan.total * 100 + '%');
+    timeline.setAttribute('aria-valuetext', byId('step-readout').textContent + '，' + now + '，' + left);
   }
 
-  function loop(ts) {
-    if (!playing) return;
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min(0.08, (ts - lastTs) / 1000);
-    lastTs = ts;
-
-    const boundary = Math.min(stopAt, stopEach.checked ? Math.floor(stepFloat) + 1 : Infinity);
-    const duration = durationAt(Math.floor(stepFloat));
-    stepFloat = classroom.advance(stepFloat, dt * speed, duration);
-    if (stepFloat >= boundary) {
-      stepFloat = boundary;
-      stopAt = Infinity;
-      pause();
-      return;
+  function showStep({ index, position }) {
+    const ch = plan.chapters[index];
+    if (active !== index) {
+      active = index;
+      byId('step-readout').textContent = '步骤 ' + (index + 1) + ' / ' + plan.chapters.length;
+      desk.ellipse(ops.ellipses?.[ch.source]);
+      byId('tip-title').textContent = '第 ' + (index + 1) + ' 步 · ' + ch.title;
+      [...steps.children].forEach((item, i) => {
+        const btn = item.firstChild;
+        if (i === index) btn.setAttribute('aria-current', 'step');
+        else btn.removeAttribute('aria-current');
+        btn.classList.toggle('is-done', i < index);
+      });
+      const selected = steps.children[index];
+      const dy = selected.getBoundingClientRect().top - steps.getBoundingClientRect().top;
+      if (dy < 0 || dy + selected.offsetHeight > steps.clientHeight)
+        steps.scrollTop += dy - steps.clientHeight / 3;
     }
-    if (stepFloat >= numSteps()) {
-      stepFloat = numSteps();
-      playing = false;
-      syncPlayButton();
-      drawCurrentFrame();
-      rafId = null;
-      return;
-    }
-
-    drawCurrentFrame();
-    rafId = requestAnimationFrame(loop);
+    const note = ops.notes?.[ch.source]?.findLast(entry => entry.at >= ch.from && entry.at < ch.to && entry.at <= position);
+    const text = note?.text || ch.tip;
+    if (byId('tip-body').textContent !== text) byId('tip-body').textContent = text;
+    showTime();
   }
 
-  // A hidden component or an exploded view is a paused inspection.
-  // Restore the intact form before advancing the sculpting clock.
-  function resumeSculpture() {
-    if (!currentLesson.spheres) return;
-    studio.pose.spread = 0;
-    split.value = '0';
-    layerList.querySelectorAll('input').forEach((input, i) => {
-      input.checked = true;
-      visibleLayers[currentLesson.layers[i].id] = true;
-    });
+  function draw() {
+    if (pending || !plan) return;
+    const frame = plan.sample(elapsed);
+    if (lesson.spheres) SphereStudies.draw(ctx, lesson, frame.position, layers);
+    else {
+      const tip = SketchEngine.renderFrame(ctx, ops, frame.position, layers, {
+        realistic: lesson.id === 'cone-cross',
+        showPencil: !classroom.active() && playing && !reduced.matches && pace !== 'quick'
+      });
+      classroom.move(playing && pace !== 'quick', frame.position, layers, tip, frame.glance);
+    }
+    showStep(frame);
   }
 
-  function play() {
-    resumeSculpture();
-    if (stepFloat >= numSteps()) {
-      classroom.resetGaze();
-      stepFloat = 0;
-    }
-    playing = true;
-    lastTs = 0;
-    syncPlayButton();
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = requestAnimationFrame(loop);
+  function syncPlay() {
+    btnPlay.querySelector('.icon-play').toggleAttribute('hidden', playing);
+    btnPlay.querySelector('.icon-pause').toggleAttribute('hidden', !playing);
+    btnPlay.setAttribute('aria-label', playing ? '暂停' : '播放');
   }
 
   function pause(redraw = true) {
     playing = false;
-    syncPlayButton();
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
+    cancelAnimationFrame(animation);
+    syncPlay();
+    if (redraw) {
+      draw();
+      save();
     }
-    if (redraw) drawCurrentFrame();
   }
 
-  function togglePlay() {
-    if (playing) pause();
-    else play();
+  function loop(timestamp) {
+    if (!playing) return;
+    const dt = lastTime == null ? 0 : Math.min(.25, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+    const next = stopEach.checked ? plan.chapters.find(c => c.end > elapsed)?.end : null;
+    const boundary = Math.min(stopAt, next ?? plan.total);
+    elapsed = Math.min(boundary, elapsed + dt * speed);
+    if (elapsed >= boundary) {
+      stopAt = Infinity;
+      pause();
+      return;
+    }
+    draw();
+    if (timestamp - lastSave > 3000) save();
+    animation = requestAnimationFrame(loop);
   }
 
-  function seek(value) {
+  // A split model or hidden solid is a paused inspection. Resume with the
+  // intact model so every phase of the sculpture remains visible.
+  function resumeSculpture() {
+    if (!lesson.spheres) return;
+    SphereStudies.pose.spread = 0;
+    split.value = 0;
+    layerList.querySelectorAll('input').forEach((input, i) => {
+      input.checked = layers[lesson.layers[i].id] = true;
+    });
+  }
+
+  function play() {
+    if (pending) return;
     resumeSculpture();
-    classroom.resetGaze(value);
+    if (elapsed >= plan.total) elapsed = 0;
+    playing = true;
+    lastTime = null;
+    syncPlay();
+    cancelAnimationFrame(animation);
+    animation = requestAnimationFrame(loop);
+  }
+
+  function seek(seconds) {
+    if (pending) return;
+    resumeSculpture();
+    elapsed = Math.max(0, Math.min(seconds, plan.total));
     stopAt = Infinity;
-    pause(false);
-    stepFloat = Math.max(0, Math.min(value, numSteps()));
-    lastActiveStep = -1;
-    drawCurrentFrame();
+    pause();
   }
-
-  function jumpToStepEnd(idx) {
-    seek(idx + 1);
-  }
-  function prevStep() {
-    seek(Math.ceil(stepFloat) - 1);
-  }
-  function nextStep() {
-    seek(Math.floor(stepFloat) + 1);
-  }
-
+  const togglePlay = () => playing ? pause() : play();
+  const previous = () => seek(plan.chapters[active].start);
+  const next = () => seek(plan.chapters.find(c => c.end > elapsed)?.end ?? plan.total);
   function replay() {
-    classroom.resetGaze();
     stopAt = Infinity;
-    stepFloat = 0;
-    lastActiveStep = -1;
+    elapsed = 0;
     play();
   }
-
-  // Wire controls
-  tabBtns.forEach((btn) => {
-    btn.addEventListener('click', () => loadLesson(btn.dataset.lesson));
-  });
-
-  document.querySelectorAll('[data-practice]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      loadLesson(btn.dataset.practice);
-      document.querySelector('.inspector').scrollTop = 0;
-    }),
-  );
-  document.getElementById('repeat-step').addEventListener('click', () => {
-    const idx = activeStepIndex();
-    classroom.resetGaze(idx);
-    stepFloat = idx + 1e-8;
-    stopAt = idx + 1;
+  byId('repeat-step').onclick = () => {
+    const ch = plan.chapters[active];
+    elapsed = ch.start;
+    stopAt = ch.end;
     play();
-  });
-  btnPlay.addEventListener('click', togglePlay);
-  btnPrev.addEventListener('click', prevStep);
-  btnNext.addEventListener('click', nextStep);
-  btnReplay.addEventListener('click', replay);
-
-  timeline.addEventListener('input', () => {
+    desk.returnToPaper();
+  };
+  btnPlay.onclick = togglePlay;
+  byId('btn-prev').onclick = previous;
+  byId('btn-next').onclick = next;
+  byId('btn-replay').onclick = replay;
+  stopEach.onchange = save;
+  timeline.oninput = () => {
     const value = Number(timeline.value);
-    const tick = ticks.findIndex(t => Math.round(t) === value);
-    if (tick >= 0) return seek(tick);
-    const i = ticks.findIndex(t => t > value) - 1;
-    seek(i + (value - ticks[i]) / (ticks[i + 1] - ticks[i]));
-  });
-
-  speedSelect.addEventListener('change', () => {
-    speed = Number(speedSelect.value) || 1.0;
-  });
-
-  // Perspective sliders
-  function onCamInput() {
-    camParams.yawDeg = Number(ctrlYaw.value);
-    camParams.eyeY = Number(ctrlEye.value);
-    camParams.dist = Number(ctrlDist.value);
-    syncCamReadouts();
-    rebuildOps();
-    drawCurrentFrame();
-  }
-  ctrlYaw.addEventListener('input', onCamInput);
-  ctrlEye.addEventListener('input', onCamInput);
-  ctrlDist.addEventListener('input', onCamInput);
-
-  btnResetCam.addEventListener('click', () => {
-    if (!currentLesson.defaultCam) return;
-    camParams = Object.assign({}, currentLesson.defaultCam);
-    syncCamReadouts();
-    rebuildOps();
-    drawCurrentFrame();
-  });
-
-  mode.onclick = () => loadLesson(currentLesson.id, {flat: !!currentLesson.spheres});
-  split.oninput = () => {
-    pause(false);
-    studio.pose.spread = Number(split.value) / 100;
-    drawCurrentFrame();
+    const tick = plan.chapters.find(ch => Math.round(ch.end / plan.total * timeline.max) === value);
+    seek(tick?.end ?? value / timeline.max * plan.total);
   };
-  resetView.onclick = () => {
-    studio.reset(currentLesson);
-    split.value = '0';
-    drawCurrentFrame();
+  speedSelect.onchange = () => {
+    speed = Number(speedSelect.value);
+    syncDuration();
+    showTime();
+    save();
   };
+  paceButtons.forEach(btn => btn.onclick = () => {
+    if (pace === btn.dataset.pace) return;
+    pace = btn.dataset.pace;
+    updatePlan(plan.bookmark(elapsed));
+    draw();
+    save();
+  });
 
-  // Direct canvas dragging for perspective lessons
-  let cameraFrame = null;
-  function flushCamera() {
-    if (cameraFrame === null) return;
+  // Commit the camera and its matching schedule, notes and classroom image
+  // together. Preserve the learner's phase even if its stroke count changes.
+  function prepare() {
+    clearTimeout(settleTimer);
     cancelAnimationFrame(cameraFrame);
     cameraFrame = null;
-    if (!currentLesson.spheres) {
-      syncCamReadouts();
-      rebuildOps();
-    }
-    drawCurrentFrame();
+    const mark = plan?.bookmark(elapsed);
+    const count = plan?.chapters.length;
+    status(true);
+    StudyRenderer.prepare(lesson, camera, classroom.active(), (strokes, plaster) => {
+      ops = strokes;
+      classroom.prepare(ops, plaster);
+      updatePlan(initial?.mark || mark);
+      if (initial || count !== plan.chapters.length) renderList();
+      const opening = initial;
+      initial = null;
+      status(false);
+      if (opening?.step) elapsed = plan.chapters[Math.min(opening.step, plan.chapters.length) - 1].end;
+      else if (opening && !opening.mark && reduced.matches) elapsed = plan.total;
+      draw();
+      desk.preview(lesson, ops, camera, plan.chapters);
+      if (opening && !opening.step && !opening.mark && !reduced.matches && !document.hidden) play();
+      save();
+    });
   }
-  let dragging = false;
-  let dragStart = null;
-  let dragCamStart = null;
 
-  canvas.addEventListener('pointerdown', (e) => {
-    if (dragging || e.button !== 0 || !(currentLesson.isPerspective || currentLesson.spheres)) return;
-    dragging = true;
-    dragStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    if (currentLesson.spheres) pause(false);
-    dragCamStart = Object.assign({}, currentLesson.spheres ? studio.pose : camParams);
-    canvas.classList.add('is-dragging');
+  function changeRoom() {
+    pause(false);
+    desk.zoom(0);
+    prepare();
+  }
+
+  function loadLesson(id, options = {}) {
+    const state = session.read(id, options.flat);
+    const lessonToLoad = (!state.flat && SphereStudies.models[id]) || lessons[id];
+    if (!lessonToLoad) return;
+    pause(false);
+    save();
+    StudyRenderer.cancel();
+    clearTimeout(settleTimer);
+    cancelAnimationFrame(cameraFrame);
+    cameraFrame = null;
+    clearDrag();
+    lesson = lessonToLoad;
+    plan = ops = null;
+    elapsed = 0;
+    active = -1;
+    pace = options.pace || state.pace;
+    speed = state.speed;
+    speedSelect.value = String(speed);
+    stopEach.checked = state.stop;
+    initial = { step: options.step, mark: options.shared ? null : state.mark };
+    desk.select(id);
+    classroom.select(id);
+    mode.hidden = !SphereStudies.models[id];
+    comparisons.select(lesson);
+    mode.textContent = lesson.spheres ? '二维画法' : '三维拆解';
+    document.querySelector('.sphere-tools').hidden = !lesson.spheres;
+    document.querySelector('.presets').hidden = id !== 'cone-cross';
+    board.classList.toggle('sphere-view', !!lesson.spheres);
+    byId('open-model').hidden = !lesson.paper;
+    byId('perspective-panel').hidden = !lesson.isPerspective;
+    byId('drag-hint').hidden = !lesson.isPerspective && !lesson.spheres;
+    byId('drag-hint').textContent = lesson.spheres ? '拖动旋转模型' : '拖动画纸调整视角';
+    canvas.classList.toggle('is-draggable', !!(lesson.isPerspective || lesson.spheres));
+    canvas.setAttribute('aria-label', lesson.title + '，' +
+      (lesson.isPerspective || lesson.spheres ? '方向键旋转，放大后平移' : '放大后用方向键平移'));
+    if (lesson.spheres) {
+      session.restorePose(lesson, options.shared ? options : state.pose);
+      split.value = Math.round(SphereStudies.pose.spread * 100);
+    }
+    camera = lesson.isPerspective ? session.cameraFor(lesson, options.shared ? options : state.camera) : null;
+    if (camera) configureCamera();
+    const paper = lesson.paper || { width: SketchEngine.WIDTH, height: SketchEngine.HEIGHT };
+    canvas.width = paper.width;
+    canvas.height = paper.height;
+    board.style.setProperty('--paper-ratio', paper.width / paper.height);
+    board.classList.toggle('portrait', paper.height > paper.width);
+    document.querySelector('.inspector').scrollTop = 0;
+    document.title = lesson.title + ' · 素描结构动画工坊';
+    byId('lesson-title').textContent = lesson.title;
+    byId('lesson-desc').textContent = lesson.desc;
+    steps.replaceChildren();
+    steps.scrollTop = 0;
+    byId('tip-title').textContent = '准备画纸';
+    desk.ellipse(null);
+    byId('tip-body').textContent = '';
+    layerControls();
+    prepare();
+  }
+
+  function openRoute() {
+    const route = session.route(location.hash);
+    if (route) {
+      // A shared chapter takes precedence once. Subsequent reloads resume
+      // practice rather than jumping back to the originally shared step.
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+      loadLesson(route.id, { ...route, shared: true });
+    } else if (!lesson) {
+      const last = session.last();
+      loadLesson(last.id, last);
+    }
+  }
+
+  desk.bindTabs(loadLesson);
+  mode.onclick = () => {
+    loadLesson(lesson.id, { flat: !!lesson.spheres });
+    desk.returnToPaper();
+  };
+  byId('open-model').onclick = () => {
+    pause();
+    showModel(camera, lesson.id === 'cone-cross');
+  };
+  split.oninput = () => {
+    pause(false);
+    SphereStudies.pose.spread = Number(split.value) / 100;
+    draw();
+    save();
+  };
+  byId('reset-view').onclick = () => {
+    SphereStudies.reset(lesson);
+    split.value = 0;
+    draw();
+    save();
+  };
+
+  function previewCamera() {
+    cameraFrame = null;
+    if (!camera) return draw();
+    syncCamera();
+    if (!plan) return;
+    // During a gesture the light integrator, hand animation and previews
+    // stay off the input path. Rebuild only the projected construction.
+    const preview = lesson.build(camera, { preview: true });
+    const position = plan.sample(elapsed).position;
+    const source = plan.chapters[active].source;
+    if (preview.ellipses?.[source]) {
+      desk.ellipse(preview.ellipses[source]);
+      byId('tip-body').textContent = preview.notes[source][0].text;
+    }
+    SketchEngine.renderFrame(ctx, preview, position, layers, { realistic: false });
+  }
+
+  function changeCamera(value) {
+    if (!camera) return;
+    if (!pending) {
+      pause();
+      desk.cancelPreview();
+      status(true);
+    }
+    StudyRenderer.cancel();
+    camera = session.cameraFor(lesson, value);
+    cameraFrame ??= requestAnimationFrame(previewCamera);
+    clearTimeout(settleTimer);
+    if (!drag) settleTimer = setTimeout(prepare, 130);
+  }
+  for (const [key, input] of Object.entries(fields)) {
+    input.oninput = () => changeCamera({ ...camera, [key]: Number(input.value) });
+    input.onchange = () => {
+      if (pending) {
+        syncCamera();
+        prepare();
+      }
+    };
+  }
+  byId('btn-reset-cam').onclick = () => {
+    changeCamera(lesson.defaultCam);
+    syncCamera();
+    prepare();
+  };
+
+  function rotate(pose, dx, dy) {
+    if (lesson.spheres) {
+      SphereStudies.pose.yaw = pose.yaw + dx * 6 / canvas.clientWidth;
+      SphereStudies.pose.pitch = Math.max(-1.45, Math.min(1.45, pose.pitch + dy * 4 / canvas.clientWidth));
+      cameraFrame ??= requestAnimationFrame(previewCamera);
+    } else if (camera) {
+      changeCamera({ ...pose, yawDeg: pose.yawDeg + dx * .14, eyeY: pose.eyeY - dy * .008 });
+    }
+  }
+  canvas.onpointerdown = e => {
+    if (drag || e.button !== 0 || !e.isPrimary || initial || !(camera || lesson.spheres || desk.zoomed())) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pose: { ...(camera || SphereStudies.pose) } };
     canvas.setPointerCapture(e.pointerId);
-  });
-
-  canvas.addEventListener('pointermove', (e) => {
-    if (!dragging || e.pointerId !== dragStart.id) return;
-    const dx = e.clientX - dragStart.x;
-    const dy = e.clientY - dragStart.y;
-    if (currentLesson.spheres) {
-      studio.pose.yaw = dragCamStart.yaw + dx * 6 / canvas.clientWidth;
-      studio.pose.pitch = Math.max(-1.45, Math.min(1.45, dragCamStart.pitch + dy * 4 / canvas.clientWidth));
-      cameraFrame ??= requestAnimationFrame(flushCamera);
-      return;
+  };
+  canvas.onpointermove = e => {
+    if (e.pointerId !== drag?.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 3) return;
+      if (!desk.zoomed() && e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
+      drag.moved = true;
+      canvas.classList.add('is-dragging');
+      if (lesson.spheres) pause(false);
     }
-    camParams.yawDeg = Math.max(
-      Number(ctrlYaw.min),
-      Math.min(Number(ctrlYaw.max), dragCamStart.yawDeg + dx * 0.14),
-    );
-    camParams.eyeY = Math.max(
-      Number(ctrlEye.min),
-      Math.min(Number(ctrlEye.max), dragCamStart.eyeY - dy * 0.008),
-    );
-    cameraFrame ??= requestAnimationFrame(flushCamera);
-  });
-
-  function endDrag(e) {
-    if (!dragging || e.pointerId !== dragStart.id) return;
-    flushCamera();
-    dragging = false;
+    if (desk.zoomed()) {
+      desk.pan(dx, dy);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    } else rotate(drag.pose, dx, dy);
+  };
+  function clearDrag() {
+    if (!drag) return;
+    const id = drag.id;
+    drag = null;
     canvas.classList.remove('is-dragging');
-    try {
-      canvas.releasePointerCapture(e.pointerId);
-    } catch (_) {}
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('lostpointercapture', endDrag);
+  function endDrag(e) {
+    if (e.pointerId !== drag?.id) return;
+    clearDrag();
+    if (pending) {
+      syncCamera();
+      prepare();
+    } else save();
+  }
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endDrag;
 
-  // Keyboard shortcuts
-  document.addEventListener('keydown', (e) => {
-    if (document.getElementById('model-view').open) return;
-    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    if (e.target.closest('input,select,textarea,[contenteditable]')) return;
-    if (e.code === 'Space' && e.target.closest('button')) return;
-    if (e.repeat && (e.code === 'Space' || e.code === 'KeyR')) {
+  // Leave native keyboard behavior intact in controls, tabs and dialogs.
+  document.addEventListener('keydown', e => {
+    if (pending || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (document.querySelector('dialog[open]') || e.target.closest('input,select,textarea,button,[contenteditable]')) return;
+    const key = e.key.toLowerCase();
+    const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+    if (e.target === canvas && arrows[key] && (desk.zoomed() || camera || lesson.spheres)) {
       e.preventDefault();
+      const [x, y] = arrows[key];
+      if (desk.zoomed()) desk.pan(x * 24, y * 24);
+      else {
+        if (lesson.spheres) pause(false);
+        rotate(camera || { ...SphereStudies.pose }, x * 15, y * 15);
+        if (lesson.spheres) save();
+      }
       return;
     }
-    if (e.code === 'Space') {
-      e.preventDefault();
-      togglePlay();
-    } else if (e.code === 'ArrowLeft') {
-      e.preventDefault();
-      prevStep();
-    } else if (e.code === 'ArrowRight') {
-      e.preventDefault();
-      nextStep();
-    } else if (e.key === 'r' || e.key === 'R') {
-      replay();
-    }
+    const shortcuts = {
+      ' ': togglePlay, arrowleft: previous, arrowright: next, r: replay,
+      f: () => document.querySelector('.study-focus').click(),
+      '+': () => desk.zoom(1), '=': () => desk.zoom(1), '-': () => desk.zoom(-1), '0': () => desk.zoom(0)
+    };
+    if (!Object.hasOwn(shortcuts, key)) return;
+    e.preventDefault();
+    if (e.repeat && [' ', 'r', 'f'].includes(key)) return;
+    shortcuts[key]();
   });
 
-  // Export PNG / SVG
-  function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  all('dialog:not(#model-view) [data-close]').forEach(btn => btn.onclick = () => btn.closest('dialog').close());
+  byId('btn-help').onclick = () => {
+    pause();
+    byId('help').showModal();
+  };
+  byId('btn-share').onclick = () => {
+    pause();
+    byId('share-description').textContent = lesson.title + ' · 第 ' + (active + 1) + ' 步。' +
+      (location.protocol === 'file:' ? '这是相对路径，对方需要同一份课程文件。' :
+        ['localhost','127.0.0.1','[::1]'].includes(location.hostname) ? '这是本机预览地址，发布到网站后可分享给其他人。' :
+          '打开链接将看到这一步的完成画面。');
+    byId('share-link').value = session.link(lesson, active + 1, camera, pace);
+    byId('copy-link').textContent = '复制链接';
+    byId('share-dialog').showModal();
+    byId('share-link').select();
+  };
+  byId('copy-link').onclick = async () => {
+    const link = byId('share-link');
+    try {
+      await navigator.clipboard.writeText(link.value);
+      byId('copy-link').textContent = '已复制';
+    } catch {
+      link.focus();
+      link.select();
+      byId('copy-link').textContent = '链接已选中，请手动复制';
+    }
+  };
+
+  let noticeTimer;
+  function notify(text) {
+    clearTimeout(noticeTimer);
+    const notice = byId('notice');
+    notice.textContent = text;
+    notice.hidden = !text;
+    if (text) noticeTimer = setTimeout(() => { notice.hidden = true; }, 4000);
   }
 
-  btnExportPng.addEventListener('click', () => {
-    const name = `${currentLesson.id}-step${activeStepIndex() + 1}.png`;
-    const snapshot = document.createElement('canvas');
-    snapshot.width = canvas.width;
-    snapshot.height = canvas.height;
-    if (currentLesson.spheres) snapshot.getContext('2d').drawImage(canvas, 0, 0);
-    else SE.renderFrame(snapshot.getContext('2d'), ops, stepFloat, visibleLayers, {
-      realistic: classroom.active(),
-      showPencil: false,
-    });
-    snapshot.toBlob((blob) => {
-      if (blob) downloadBlob(blob, name);
-    }, 'image/png');
-  });
+  function download(blob, filename) {
+    if (!blob) return notify('未能生成图片，请重试或选择其他格式。');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  }
+  byId('btn-export').onclick = () => {
+    pause();
+    const scale = lesson.spheres ? 1 : 2;
+    byId('export-description').textContent = lesson.title + ' · 第 ' + (active + 1) + ' 步。保留可见图层，导出完整画纸。';
+    byId('btn-export-png').lastElementChild.textContent = canvas.width * scale + ' × ' + canvas.height * scale +
+      (lesson.spheres ? ' 像素，当前三维视图' : ' 像素，双倍尺寸画稿');
+    byId('btn-export-svg').lastElementChild.textContent = lesson.spheres ?
+      '内嵌 PNG 位图，无法单独编辑轮廓' : '可编辑的矢量笔触，内嵌纸纹位图';
+    byId('export-dialog').showModal();
+  };
+  byId('btn-export-png').onclick = async () => {
+    byId('export-dialog').close();
+    const name = lesson.id + '-step' + (active + 1) + '.png';
+    const scale = lesson.spheres ? 1 : 2;
+    const width = canvas.width * scale, height = canvas.height * scale;
+    notify('正在生成 PNG…');
+    try {
+      // Keep a snapshot independent of the live canvas. Offscreen encoding
+      // does not have to wait for an idle frame from a paused player.
+      const sheet = typeof OffscreenCanvas !== 'undefined' && OffscreenCanvas.prototype.convertToBlob
+        ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+      sheet.width = width;
+      sheet.height = height;
+      const out = sheet.getContext('2d');
+      if (lesson.spheres) out.drawImage(canvas, 0, 0);
+      else SketchEngine.renderFrame(out, ops, plan.sample(elapsed).position, layers,
+        { scale, realistic: lesson.id === 'cone-cross' });
+      const blob = sheet.convertToBlob ? await sheet.convertToBlob({ type: 'image/png' }) :
+        await new Promise(resolve => sheet.toBlob(resolve, 'image/png'));
+      notify('');
+      download(blob, name);
+    } catch {
+      download(null);
+    }
+  };
+  byId('btn-export-svg').onclick = () => {
+    byId('export-dialog').close();
+    const size = 'width="' + canvas.width + '" height="' + canvas.height + '"';
+    const svg = lesson.spheres
+      ? '<svg xmlns="http://www.w3.org/2000/svg" ' + size + '><image ' + size + ' href="' + canvas.toDataURL() + '"/></svg>'
+      : SketchEngine.exportSVG(ops, plan.sample(elapsed).position, layers, lesson.title,
+        { realistic: lesson.id === 'cone-cross' });
+    download(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), lesson.id + '-step' + (active + 1) + '.svg');
+  };
 
-  btnExportSvg.addEventListener('click', () => {
-    const svg = currentLesson.spheres
-      ? `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700"><image width="1120" height="700" href="${canvas.toDataURL()}"/></svg>`
-      : SE.exportSVG(ops, stepFloat, visibleLayers, currentLesson.title, {
-      realistic: classroom.active(),
-    });
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    downloadBlob(blob, `${currentLesson.id}-step${activeStepIndex() + 1}.svg`);
+  reduced.addEventListener('change', () => {
+    if (pending) return;
+    pause(false);
+    updatePlan(plan.bookmark(elapsed));
+    draw();
   });
-
-  // Respect prefers-reduced-motion: show completed initial composition unless user clicks play
-  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  loadLesson('pepper', { showComplete: prefersReduced });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+  });
+  window.addEventListener('pagehide', save);
+  window.addEventListener('hashchange', openRoute);
+  openRoute();
 })();

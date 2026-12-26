@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>素描结构动画工坊</title>
+  <title>素描结构动画工坊 · 互动素描课</title>
+  <meta name="description" content="跟着一笔一画学素描。从青椒和头像的基本体，到几何静物、两点透视和柱锥穿插。可旋转模型、逐步跟画、保存画稿。" />
+  <meta name="theme-color" content="#24493e" />
+  <link rel="icon" href="pencil.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="study-desk.css" />
 </head>
@@ -12,35 +15,38 @@
     <!-- Top bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <img src="pencil.svg" alt="" width="32" height="32" />
         <span class="brand-title">素描结构动画工坊</span>
       </div>
 
       <nav class="lesson-tabs" role="tablist" aria-label="课程切换">
-        <button class="tab-btn is-active" role="tab" aria-selected="true" data-lesson="pepper">
-          <span class="tab-kind">概括</span>青椒
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="face">
-          <span class="tab-kind">概括</span>人脸
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="still-life">
-          <span class="tab-kind">起稿</span>几何静物
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-lesson="cone-cross">
-          <span class="tab-kind">进阶</span>柱锥穿插
-        </button>
+        <button class="tab-btn" role="tab" id="tab-pepper" aria-controls="workspace" data-lesson="pepper">青椒</button>
+        <button class="tab-btn" role="tab" id="tab-face" aria-controls="workspace" data-lesson="face">人脸</button>
+        <button class="tab-btn" role="tab" id="tab-still-life" aria-controls="workspace" data-lesson="still-life">几何静物</button>
+        <button class="tab-btn" role="tab" id="tab-cone-cross" aria-controls="workspace" data-lesson="cone-cross">柱锥穿插</button>
+        <button class="tab-btn" role="tab" id="tab-geo-combo" aria-controls="workspace" data-lesson="geo-combo">方柱穿插</button>
+        <button class="tab-btn" role="tab" id="tab-cut-circle" aria-controls="workspace" data-lesson="cut-circle">割圆法</button>
       </nav>
 
       <div class="topbar-actions">
-        <button class="ghost-btn" id="btn-export-png" title="导出当前画面为高清 PNG">导出 PNG</button>
-        <button class="ghost-btn" id="btn-export-svg" title="导出 SVG（矢量笔触与文字，内嵌纸纹）">导出 SVG</button>
+        <button id="btn-help" class="action" title="使用帮助与快捷键" aria-label="使用帮助">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .5-1 2.2m0 3h.01"/></svg>
+        </button>
+        <button id="btn-share" class="action" title="复制本步链接" aria-label="分享本步">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10.5 6-4m-6 7 6 4"/></svg>
+          <span>分享</span>
+        </button>
+        <button id="btn-export" class="action primary" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          导出
+        </button>
       </div>
     </header>
 
     <!-- Main workspace -->
-    <main class="workspace">
+    <main class="workspace" role="tabpanel" id="workspace" tabindex="0">
       <!-- Drawing sheet hero -->
-      <section class="board-area" aria-label="画纸演示区">
+      <section class="board-area" aria-label="画纸演示区" tabindex="-1">
         <div class="study-pair">
           <button class="study-reference" type="button" title="打开可旋转的三维模型">
             <canvas width="800" height="1060" aria-hidden="true"></canvas>
@@ -56,27 +62,39 @@
             <div class="easel">
               <div class="tape tape-tl" aria-hidden="true"></div>
               <div class="tape tape-tr" aria-hidden="true"></div>
-              <canvas id="sketch-canvas" width="1120" height="700"></canvas>
+              <canvas id="sketch-canvas" width="1120" height="700" aria-describedby="tip-body" tabindex="0">请使用支持画布的浏览器查看素描演示。</canvas>
               <div id="drawing-hand" aria-hidden="true" hidden></div>
             </div>
-            <div class="sheet-overlay-hint" id="drag-hint" hidden>拖拽画布可旋转视角 / 调整视平线</div>
+            <button type="button" id="comparison-preview" aria-label="打开二维与三维画法对照" aria-haspopup="dialog" hidden>
+              <canvas width="300" height="300" aria-hidden="true"></canvas>
+              <span>画法对照 <b aria-hidden="true">↗</b></span>
+            </button>
+            <span id="render-status" role="status" hidden>正在计算光影…</span>
           </div>
         </div>
-        <div class="pencil-legend" aria-label="线条色标">
+        <div class="pencil-legend">
           <div class="sphere-tools" hidden>
-            <span>拖动旋转</span>
             <label>合拢 <input type="range" min="0" max="100" value="0" id="split-balls" aria-label="拆开基本形体"> 拆开</label>
             <button id="reset-view" type="button">复位</button>
           </div>
-          <button type="button" class="study-focus" aria-pressed="false">
-            <svg viewBox="0 0 20 20" width="15" height="15" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
+          <button type="button" id="classroom-toggle" hidden>只看画纸</button>
+          <button id="compare-studies" aria-haspopup="dialog" hidden>画法对照 ↗</button>
+          <span id="drag-hint" hidden>拖动画纸调整视角</span>
+          <div class="legend" aria-label="线条色标">
+            <span class="legend-item"><i class="swatch swatch-blue"></i>取景/定位/割圆</span>
+            <span class="legend-item"><i class="swatch swatch-teal"></i>灭点/透视线</span>
+            <span class="legend-item"><i class="swatch swatch-red"></i>穿插/中轴/切点</span>
+            <span class="legend-item"><i class="swatch swatch-graphite"></i>主结构线</span>
+          </div>
+          <div class="zoom-tools" role="group" aria-label="画纸缩放">
+            <button id="zoom-out" aria-label="缩小画纸" title="缩小画纸 (−)">−</button>
+            <button id="zoom-reset" aria-label="恢复原大" title="恢复原大 (0)">100%</button>
+            <button id="zoom-in" aria-label="放大画纸" title="放大画纸 (+)">+</button>
+          </div>
+          <button type="button" class="study-focus" aria-pressed="false" aria-label="专注画纸" title="专注画纸 (F)">
+            <svg viewBox="0 0 20 20" width="16" height="16" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
             <span>专注画纸</span>
           </button>
-          <button type="button" class="ghost-btn" id="classroom-toggle" hidden>只看画纸</button>
-          <span class="legend-item"><i class="swatch swatch-blue"></i>取景/定位/割圆</span>
-          <span class="legend-item"><i class="swatch swatch-teal"></i>灭点/透视线</span>
-          <span class="legend-item"><i class="swatch swatch-red"></i>穿插/中轴/切点</span>
-          <span class="legend-item"><i class="swatch swatch-graphite"></i>主结构线</span>
         </div>
 
         <!-- Transport / Scrubber -->
@@ -110,12 +128,18 @@
           </div>
 
           <div class="timeline-wrap">
-            <input type="range" id="timeline" min="0" max="1000" value="0" aria-label="动画进度" />
-            <div class="timeline-ticks" id="timeline-ticks" aria-hidden="true"></div>
+            <div class="timeline-caption">
+              <span id="step-readout"></span>
+              <span class="timecode"><span id="elapsed">00:00</span> / <span id="duration"></span></span>
+              <span id="remaining"></span>
+            </div>
+            <div class="timeline-track">
+              <input type="range" id="timeline" min="0" max="100000" value="0" aria-label="动画进度" />
+              <div class="timeline-ticks" id="timeline-ticks" aria-hidden="true"></div>
+            </div>
           </div>
 
           <div class="transport-meta">
-            <span class="step-readout" id="step-readout">步骤 1 / 6</span>
             <select id="speed-select" aria-label="播放速度">
               <option value="0.35">0.35×</option>
               <option value="0.5">0.5×</option>
@@ -130,30 +154,38 @@
 
       <!-- Side panel -->
       <aside class="inspector" aria-label="步骤说明与参数控制">
-        <div class="inspector-section">
+        <div class="inspector-section intro">
           <div class="section-label-row">
             <h2 class="lesson-heading" id="lesson-title">青椒：基本图形概括</h2>
             <button id="switch-mode" class="ghost-btn" hidden>二维画法</button>
             <button id="open-model" class="ghost-btn" hidden>看 3D 模型</button>
           </div>
           <p class="lesson-lead" id="lesson-desc"></p>
+          <div class="presets" role="group" aria-label="课程节奏" hidden>
+            <button data-pace="quick">快速演示<small></small></button>
+            <button data-pace="guided">分步跟画<small></small></button>
+            <button data-pace="full">完整写生<small></small></button>
+          </div>
         </div>
 
         <div class="inspector-section tip-card" id="current-tip">
-          <div class="tip-title" id="tip-title">本步要点</div>
+          <div class="section-label-row">
+            <h3 class="tip-title" id="tip-title" aria-live="polite">本步要点</h3>
+            <button class="text-btn" id="repeat-step">重看本步</button>
+          </div>
+          <canvas id="ellipse-guide" width="600" height="216" hidden aria-label="当前视角的椭圆长轴、外框对角线与切点"></canvas>
           <p class="tip-body" id="tip-body"></p>
         </div>
         <div class="inspector-section">
-          <div class="section-label-row"><span class="section-label">绘画步骤</span>
+          <div class="section-label-row"><h3 class="section-label">绘画步骤</h3>
             <label class="layer-toggle"><input id="step-stop" type="checkbox">每步停笔</label>
-            <button class="text-btn" id="repeat-step">重看本步</button>
           </div>
           <ol class="step-list" id="step-list"></ol>
         </div>
 
         <div class="inspector-section" id="perspective-panel" hidden>
           <div class="section-label-row">
-            <span class="section-label">两点透视参数</span>
+            <h3 class="section-label">两点透视参数</h3>
             <button class="text-btn" id="btn-reset-cam">复位</button>
           </div>
 
@@ -172,19 +204,72 @@
         </div>
 
         <div class="inspector-section">
-          <div class="section-label">图层显隐</div>
+          <h3 class="section-label">图层显隐</h3>
           <div class="layer-list" id="layer-list"></div>
         </div>
 
-        <details class="extra-lessons">
-          <summary>补充练习</summary>
-          <button class="text-btn" data-practice="geo-combo">方柱穿插</button>
-          <button class="text-btn" data-practice="cut-circle">单独练习割圆</button>
-        </details>
       </aside>
     </main>
   </div>
 
+  <dialog id="comparison" aria-labelledby="comparison-title">
+    <div class="section-label-row">
+      <h2 id="comparison-title">从体块到画纸</h2>
+      <button class="close" aria-label="关闭" data-close>×</button>
+    </div>
+    <div class="model-switch" role="group" aria-label="对照阶段"></div>
+    <div class="comparison-pair">
+      <figure>
+        <canvas width="560" height="560" aria-label="三维体块示范"></canvas>
+        <figcaption>三维拆解</figcaption>
+      </figure>
+      <figure>
+        <canvas width="560" height="560" aria-label="二维画法示范"></canvas>
+        <figcaption>二维画法</figcaption>
+      </figure>
+    </div>
+    <p aria-live="polite"></p>
+    <div class="comparison-actions">
+      <button id="open-solid" class="ghost-btn"></button>
+      <button id="open-flat" class="action primary"></button>
+    </div>
+  </dialog>
+  <dialog id="export-dialog" aria-labelledby="export-title">
+    <div class="section-label-row">
+      <h2 id="export-title">导出当前画稿</h2>
+      <button class="close" aria-label="关闭" data-close>×</button>
+    </div>
+    <p id="export-description"></p>
+    <button id="btn-export-png" class="file-option"><b>PNG</b><span></span></button>
+    <button id="btn-export-svg" class="file-option"><b>SVG</b><span></span></button>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="section-label-row">
+      <h2 id="help-title">跟着动画画一遍</h2>
+      <button class="close" aria-label="关闭" data-close>×</button>
+    </div>
+    <p>点步骤看这一笔画完的样子，点“重看本步”只播放这一段。想边看边画，勾选“每步停笔”。</p>
+    <p>拖动三维模型或透视画纸可以换角度。放大画纸后，拖动改为平移。点百分比恢复原大。在画室里先点“只看画纸”即可放大。</p>
+    <p>学习进度保存在本浏览器。分享链接会打开当前步骤的完成画面，包含视角，不含本地学习记录。</p>
+    <dl class="shortcuts">
+      <dt>播放 / 暂停</dt><dd><kbd>空格</kbd></dd>
+      <dt>上一步 / 下一步</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+      <dt>从头重播 / 专注画纸</dt><dd><kbd>R</kbd> <kbd>F</kbd></dd>
+      <dt>缩放 / 恢复原大</dt><dd><kbd>−</kbd> <kbd>+</kbd> <kbd>0</kbd></dd>
+      <dt>选中画纸时旋转或平移</dt><dd>方向键</dd>
+    </dl>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <div class="section-label-row">
+      <h2 id="share-title">分享本步</h2>
+      <button class="close" aria-label="关闭" data-close>×</button>
+    </div>
+    <p id="share-description"></p>
+    <input readonly id="share-link" aria-label="本步链接" />
+    <button class="action primary" id="copy-link">复制链接</button>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <noscript>请开启 JavaScript 来播放素描演示。</noscript>
   <dialog id="model-view" aria-labelledby="model-title">
     <div class="section-label-row">
       <h2 id="model-title" class="lesson-heading">静物模型</h2>
@@ -209,7 +294,11 @@
   <script src="classroom.js"></script>
   <script src="sighting.js"></script>
   <script src="sphere-studies.js"></script>
+  <script src="playback.js"></script>
+  <script src="study-renderer.js"></script>
+  <script src="study-session.js"></script>
   <script src="study-desk.js"></script>
+  <script src="study-comparison.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
