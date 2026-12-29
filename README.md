@@ -98,7 +98,7 @@ Download **`Sketch-Studio-Standalone.html`** (one self-contained HTML file with 
 ## Controls & Exports
 
 - **Playback**: `Space` Play / Pause · `←` / `→` Previous / Next step · `R` Replay · `F` Paper-only focus mode · `G` Cycle proportion grid (`Off` / `Thirds` / `Crosshair`)
-- **Zoom & Pan**: Two-finger pinch on touchscreens, `Ctrl/⌘ + wheel`, or `+` / `-` / `0`; when focused on the canvas, arrow keys orbit the 3D view or pan when zoomed
+- **Zoom & Pan**: Pinch or use `Ctrl/⌘ + wheel` to zoom around the pointer. Tap 拖动平移 to switch from panning to rotation while zoomed. Arrow keys follow the active tool on a focused canvas. Use `+` / `-` / `0` to zoom in, zoom out or reset.
 - **Mobile**: Defaults to full-width paper view; tap `+` to zoom, drag to pan, tap the percentage readout to reset
 - **Exports**:
   - 2D studies: **2× resolution PNG** and **vector SVG** (with embedded procedural paper texture)

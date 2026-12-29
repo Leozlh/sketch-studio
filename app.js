@@ -318,6 +318,7 @@
   }
 
   function changeRoom() {
+    cancelGesture();
     pause(false);
     desk.zoom(0);
     prepare();
@@ -333,7 +334,7 @@
     clearTimeout(settleTimer);
     cancelAnimationFrame(cameraFrame);
     cameraFrame = null;
-    clearDrag();
+    cancelGesture();
     lesson = lessonToLoad;
     plan = ops = null;
     elapsed = 0;
@@ -353,7 +354,7 @@
     board.classList.toggle('sphere-view', !!lesson.spheres);
     byId('open-model').hidden = !lesson.paper;
     byId('perspective-panel').hidden = !lesson.isPerspective;
-    byId('drag-hint').hidden = !lesson.isPerspective && !lesson.spheres;
+    byId('drag-mode').hidden = byId('drag-hint').hidden = !lesson.isPerspective && !lesson.spheres;
     byId('drag-hint').textContent = lesson.spheres ? '拖动旋转模型' : '拖动画纸调整视角';
     canvas.classList.toggle('is-draggable', !!(lesson.isPerspective || lesson.spheres));
     canvas.setAttribute('aria-label', lesson.title + '，' +
@@ -466,13 +467,13 @@
     prepare();
   };
 
-  function rotate(pose, dx, dy) {
+  function rotate(pose, dx, dy, width) {
     if (lesson.spheres) {
-      SphereStudies.pose.yaw = pose.yaw + dx * 6 / canvas.clientWidth;
-      SphereStudies.pose.pitch = Math.max(-1.45, Math.min(1.45, pose.pitch + dy * 4 / canvas.clientWidth));
+      SphereStudies.pose.yaw = pose.yaw + dx * 6 / width;
+      SphereStudies.pose.pitch = Math.max(-1.45, Math.min(1.45, pose.pitch + dy * 4 / width));
       cameraFrame ??= requestAnimationFrame(previewCamera);
     } else if (camera) {
-      changeCamera({ ...pose, yawDeg: pose.yawDeg + dx * .14, eyeY: pose.eyeY - dy * .008 });
+      changeCamera({ ...pose, yawDeg: pose.yawDeg + dx * 100 / width, eyeY: pose.eyeY - dy * 5.6 / width });
     }
   }
   const pointers = new Map();
@@ -485,30 +486,39 @@
       my: (a.y + b.y) / 2
     };
   }
+  function beginPinch() {
+    const { dist, mx, my } = pinchStats();
+    pinch = { dist, origin: desk.anchor(mx, my) };
+  }
+  function beginDrag(id, point, pan) {
+    drag = {
+      id, ...point, pan, width: canvas.getBoundingClientRect().width,
+      pose: { ...(camera || SphereStudies.pose) }
+    };
+  }
   canvas.onpointerdown = e => {
     if (e.button !== 0 || initial) return;
-    if (e.pointerType === 'touch') {
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 2 && !classroom.active()) {
-        clearDrag();
-        pinch = { ...pinchStats(), scale: desk.currentScale() };
-        try { canvas.setPointerCapture(e.pointerId); } catch {}
-        return;
+    const point = { x: e.clientX, y: e.clientY };
+    if (e.pointerType === 'touch' && !classroom.active()) {
+      pointers.set(e.pointerId, point);
+      canvas.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) {
+        // Both contacts must stay captured when rotation gives way to zoom.
+        finishDrag();
+        beginPinch();
       }
+      if (pointers.size > 1) return;
     }
     if (drag || pinch || !e.isPrimary || !(camera || lesson.spheres || desk.zoomed())) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pose: { ...(camera || SphereStudies.pose) } };
+    beginDrag(e.pointerId, point, desk.panning());
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = e => {
     if (pointers.has(e.pointerId)) {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinch && pointers.size >= 2) {
-        const now = pinchStats();
-        desk.zoomTo(pinch.scale * now.dist / pinch.dist);
-        desk.pan(now.mx - pinch.mx, now.my - pinch.my);
-        pinch.mx = now.mx;
-        pinch.my = now.my;
+      if (pinch) {
+        const { dist, mx, my } = pinchStats();
+        desk.zoomTo(pinch.origin.scale * dist / pinch.dist, pinch.origin, mx, my);
         return;
       }
     }
@@ -519,30 +529,47 @@
       if (!desk.zoomed() && e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
       drag.moved = true;
       canvas.classList.add('is-dragging');
-      if (lesson.spheres) pause(false);
+      if (!drag.pan && lesson.spheres) pause(false);
     }
-    if (desk.zoomed()) {
+    if (drag.pan) {
       desk.pan(dx, dy);
       drag.x = e.clientX;
       drag.y = e.clientY;
-    } else rotate(drag.pose, dx, dy);
+    } else rotate(drag.pose, dx, dy, drag.width);
   };
   function clearDrag() {
-    if (!drag) return;
-    const id = drag.id;
     drag = null;
     canvas.classList.remove('is-dragging');
-    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
-  function endDrag(e) {
-    pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinch = null;
-    if (e.pointerId !== drag?.id) return;
+  function cancelGesture() {
+    const ids = new Set(pointers.keys());
+    if (drag) ids.add(drag.id);
+    pointers.clear();
+    pinch = null;
     clearDrag();
+    for (const id of ids) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
+  function finishDrag() {
+    if (!drag) return;
+    const changed = drag.moved && !drag.pan;
+    clearDrag();
+    if (!changed) return;
     if (pending) {
       syncCamera();
       prepare();
     } else save();
+  }
+  function endDrag(e) {
+    if (pointers.delete(e.pointerId) && pinch) {
+      if (pointers.size >= 2) return beginPinch();
+      pinch = null;
+      if (pointers.size && desk.zoomed()) {
+        const [id, point] = pointers.entries().next().value;
+        beginDrag(id, point, true);
+      }
+      return;
+    }
+    if (e.pointerId === drag?.id) finishDrag();
   }
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endDrag;
 
@@ -555,10 +582,10 @@
     if (e.target === canvas && arrows[key] && (desk.zoomed() || camera || lesson.spheres)) {
       e.preventDefault();
       const [x, y] = arrows[key];
-      if (desk.zoomed()) desk.pan(x * 24, y * 24);
+      if (desk.panning()) desk.pan(x * 24, y * 24);
       else {
         if (lesson.spheres) pause(false);
-        rotate(camera || { ...SphereStudies.pose }, x * 15, y * 15);
+        rotate(camera || { ...SphereStudies.pose }, x * 15, y * 15, 720);
         if (lesson.spheres) save();
       }
       return;

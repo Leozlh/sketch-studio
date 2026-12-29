@@ -57,6 +57,124 @@ async function checkNoOverflow(page, label) {
   assert(info.sw <= info.vw + 1, `${label}: horizontal overflow ${info.sw} > ${info.vw}`);
 }
 
+async function checkLabels(page) {
+  await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = SketchEngine.LABEL_FONT;
+    for (const id of ['cut-circle', 'geo-combo']) {
+      for (const yawDeg of [15, 30, 45, 60, 75]) for (const eyeY of [1.35, 2.55, 4.4]) for (const dist of [7.2, 18]) {
+        const ops = GeoLessons[id].build({ yawDeg, eyeY, dist });
+        const boxes = [];
+        if (id === 'cut-circle') {
+          boxes.push(PerspectiveEngine.screenBounds(ops.filter(o => o.id.startsWith('cc-sq-')).flatMap(o => o.points)));
+        }
+        for (const label of ops.filter(o => o.type === 'label')) {
+          const w = ctx.measureText(label.text).width;
+          const minX = label.x - (label.align === 'center' ? w / 2 : label.align === 'right' ? w : 0);
+          const maxX = minX + w, minY = label.y - 7, maxY = label.y + 7;
+          if (minX < 30 || maxX > 1090 || minY < 24 || maxY > 665 ||
+              boxes.some(b => minX < b.maxX && maxX > b.minX && minY < b.maxY && maxY > b.minY)) {
+            throw Error('Label overlap or clipping ' + [label.id, yawDeg, eyeY, dist]);
+          }
+          boxes.push({ minX, maxX, minY, maxY });
+        }
+      }
+    }
+  });
+}
+
+async function checkPaper(page) {
+  const state = await page.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const frame = rect('.easel'), paper = rect('#sketch-canvas'), grid = rect('#paper-grid');
+    return {
+      aligned: ['top','left','width','height'].every(k => Math.abs(paper[k] - grid[k]) < .1),
+      covered: paper.left <= frame.left + .1 && paper.right >= frame.right - .1 &&
+        paper.top <= frame.top + .1 && paper.bottom >= frame.bottom - .1,
+      u: (frame.left + frame.width / 2 - paper.left) / paper.width,
+      v: (frame.top + frame.height / 2 - paper.top) / paper.height
+    };
+  });
+  assert(state.aligned && state.covered, JSON.stringify(state));
+  return state;
+}
+
+async function checkPosition(page) {
+  await page.click('#grid-toggle');
+  const canvas = page.locator('#sketch-canvas');
+  const start = await canvas.boundingBox();
+  const x = Math.round(start.x + start.width * .72), y = Math.round(start.y + start.height * .27);
+  await canvas.dispatchEvent('wheel', { clientX: x, clientY: y, deltaY: -120, ctrlKey: true, cancelable: true });
+  const enlarged = await canvas.boundingBox();
+  assert(enlarged.width > start.width);
+  for (const [key, dimension, point] of [['x','width',x], ['y','height',y]]) {
+    const fraction = (point - start[key]) / start[dimension];
+    assert(Math.abs(enlarged[key] + fraction * enlarged[dimension] - point) < .1, 'wheel anchor drift');
+  }
+  const before = await checkPaper(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.click('.study-focus');
+  const after = await checkPaper(page);
+  assert(Math.hypot(before.u - after.u, before.v - after.v) < .001, 'resize changed paper center');
+  const yaw = () => page.evaluate(() => SphereStudies.pose.yaw);
+  const original = await yaw();
+  const drag = async dx => {
+    const r = await page.locator('.easel').boundingBox();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2 + dx, r.y + r.height / 2);
+    await page.mouse.up();
+  };
+  await drag(600);
+  assert.equal(await yaw(), original);
+  const edge = await checkPaper(page);
+  assert(edge.u < after.u);
+  await page.click('#drag-mode');
+  await drag(-45);
+  assert.notEqual(await yaw(), original);
+  assert.deepEqual(await checkPaper(page), edge);
+  await page.click('#zoom-reset');
+  assert.equal(await page.textContent('#zoom-reset'), '100%');
+  assert.equal(await page.getAttribute('#drag-mode','aria-pressed'), 'false');
+  await page.click('.study-focus');
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+async function checkTouch(browser, url) {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(url + '/#lesson=pepper&step=5');
+    await waitIdle(page);
+    await page.click('#grid-toggle');
+    const input = await page.context().newCDPSession(page);
+    const touch = (type, ...points) => input.send('Input.dispatchTouchEvent', {
+      type, touchPoints: points.map(([id,x,y]) => ({ id, x, y }))
+    });
+    const canvas = page.locator('#sketch-canvas');
+    const start = await canvas.boundingBox();
+    const y = Math.round(start.y + start.height * .36);
+    await touch('touchStart', [1,90,y]);
+    await touch('touchStart', [1,90,y], [2,190,y]);
+    await touch('touchMove', [1,70,y], [2,250,y]);
+    const enlarged = await canvas.boundingBox();
+    assert(Math.abs(enlarged.width / start.width - 1.8) < .01, 'two contacts must stay captured');
+    assert(Math.abs(enlarged.x + (140 - start.x) * 1.8 - 160) < 1, 'pinch midpoint drift');
+    assert(Math.abs(enlarged.y + (y - start.y) * 1.8 - y) < 1, 'pinch height drift');
+    await touch('touchEnd', [2,250,y]);
+    await touch('touchMove', [1,90,y]);
+    await touch('touchEnd');
+    assert(Math.abs((await canvas.boundingBox()).x - enlarged.x - 20) < 1, 'remaining finger should pan');
+    await checkPaper(page);
+    for (const [width,height] of [[844,390],[568,320],[320,640]]) {
+      await page.setViewportSize({ width, height });
+      await checkNoOverflow(page, 'touch:' + width);
+      await checkPaper(page);
+      const bar = await page.locator('.transport').boundingBox();
+      assert(bar.y + bar.height <= height + 1, 'playback outside viewport at ' + width);
+    }
+  } finally { await page.close(); }
+}
+
 (async () => {
   const { server, baseUrl } = await startServer();
   const chromeBin = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
@@ -101,21 +219,16 @@ async function checkNoOverflow(page, label) {
     // Test reference grid cycling + Ctrl+wheel zoom
     await page.click('#grid-toggle');
     assert.equal(await page.textContent('#grid-toggle'), '九宫格');
-    assert.equal(await page.evaluate(() => document.getElementById('paper-grid').hidden), false);
+    assert.equal(await page.evaluate(() => document.getElementById('paper-grid').hasAttribute('hidden')), false);
     await page.click('#grid-toggle');
     assert.equal(await page.textContent('#grid-toggle'), '十字线');
     await page.click('#grid-toggle');
     assert.equal(await page.textContent('#grid-toggle'), '网格');
-    assert.equal(await page.evaluate(() => document.getElementById('paper-grid').hidden), true);
+    assert.equal(await page.evaluate(() => document.getElementById('paper-grid').hasAttribute('hidden')), true);
 
-    await page.evaluate(() => {
-      const c = document.getElementById('sketch-canvas');
-      c.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, cancelable: true }));
-    });
-    const zoomText = await page.textContent('#zoom-reset');
-    assert(parseInt(zoomText, 10) > 100, 'Ctrl+wheel should zoom in, got ' + zoomText);
-    await page.click('#zoom-reset');
-    assert.equal(await page.textContent('#zoom-reset'), '100%');
+    await checkLabels(page);
+    await checkPosition(page);
+    await checkTouch(browser, baseUrl);
 
     // Test deep link reload stability + PNG/SVG exports
     await page.goto(baseUrl + '/#lesson=cone-cross&step=10&dist=12');

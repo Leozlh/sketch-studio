@@ -40,10 +40,8 @@ window.StudyDesk = (() => {
     const height = controls.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0);
     board.style.setProperty('--controls-height', Math.ceil(height) + 'px');
     board.style.setProperty('--header-height', header.offsetHeight + 'px');
-    transform();
   });
   controls.forEach(el => observer.observe(el, { box: 'border-box' }));
-  observer.observe(canvas);
 
   function returnToPaper() {
     if (!matchMedia('(max-width:980px)').matches) return;
@@ -79,30 +77,59 @@ window.StudyDesk = (() => {
     { id: 'thirds', label: '九宫格', svg: '<line x1="33.333" y1="0" x2="33.333" y2="100"/><line x1="66.667" y1="0" x2="66.667" y2="100"/><line x1="0" y1="33.333" x2="100" y2="33.333"/><line x1="0" y1="66.667" x2="100" y2="66.667"/>' },
     { id: 'cross', label: '十字线', svg: '<line class="axis" x1="50" y1="0" x2="50" y2="100"/><line class="axis" x1="0" y1="50" x2="100" y2="50"/><line x1="25" y1="0" x2="25" y2="100"/><line x1="75" y1="0" x2="75" y2="100"/><line x1="0" y1="25" x2="100" y2="25"/><line x1="0" y1="75" x2="100" y2="75"/>' }
   ];
-  let scale = 1, x = 0, y = 0, gridIndex = 0;
-  const zoomed = () => scale > 1.001;
-  const currentScale = () => scale;
+  const easel = canvas.closest('.easel');
+  const dragMode = document.getElementById('drag-mode');
+  // Offsets are fractions of the unscaled sheet. CSS percentages preserve
+  // the same paper point at viewport center through resize and focus changes.
+  let scale = 1, x = 0, y = 0, gridIndex = 0, rotateDetail = false;
+  const zoomed = () => scale > 1;
+  const panning = () => zoomed() && !rotateDetail;
+  function updateMode() {
+    dragMode.setAttribute('aria-pressed', String(rotateDetail));
+    dragMode.textContent = rotateDetail ? '拖动旋转' : '拖动平移';
+    dragMode.title = rotateDetail ? '切换为平移画纸' : '切换为旋转视角';
+  }
+  dragMode.onclick = () => {
+    rotateDetail = !rotateDetail;
+    updateMode();
+  };
   function transform() {
-    const limit = (offset, size) => {
-      const edge = size * (scale - 1) / 2;
-      return Math.max(-edge, Math.min(edge, offset));
-    };
-    x = limit(x, canvas.clientWidth);
-    y = limit(y, canvas.clientHeight);
-    const tx = zoomed() ? 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' : '';
-    canvas.style.transform = tx;
-    if (gridOverlay) gridOverlay.style.transform = tx;
+    const edge = (scale - 1) / 2;
+    x = Math.max(-edge, Math.min(edge, x));
+    y = Math.max(-edge, Math.min(edge, y));
+    const tx = zoomed() ? `translate(${100*x}%, ${100*y}%) scale(${scale})` : '';
+    canvas.style.transform = gridOverlay.style.transform = tx;
     canvas.classList.toggle('is-zoomed', zoomed());
+    board.classList.toggle('detail', zoomed());
     zoomReset.textContent = Math.round(scale * 100) + '%';
     zoomOut.disabled = !zoomed();
     zoomIn.disabled = scale >= levels.at(-1) - 1e-4;
   }
-  function zoomTo(nextScale) {
-    if (board.classList.contains('classroom')) nextScale = 1;
-    const old = scale;
-    scale = Math.max(1, Math.min(levels.at(-1), nextScale));
-    if (scale <= 1.01) { scale = 1; x = 0; y = 0; }
-    else { x *= scale / old; y *= scale / old; }
+  function localPoint(clientX, clientY) {
+    const rect = easel.getBoundingClientRect();
+    return { x: (clientX - rect.left) / rect.width - .5, y: (clientY - rect.top) / rect.height - .5 };
+  }
+  // Capture the original point once, even when a pinch briefly hits an edge.
+  function anchor(clientX, clientY) {
+    const point = localPoint(clientX, clientY);
+    return { scale, x: (point.x - x) / scale, y: (point.y - y) / scale };
+  }
+  function zoomTo(nextScale, origin, clientX, clientY) {
+    const previous = scale;
+    scale = board.classList.contains('classroom') ? 1 : Math.max(1, Math.min(levels.at(-1), nextScale));
+    if (scale <= 1.005) {
+      scale = 1;
+      x = y = 0;
+      rotateDetail = false;
+      updateMode();
+    } else if (origin) {
+      const point = localPoint(clientX, clientY);
+      x = point.x - origin.x * scale;
+      y = point.y - origin.y * scale;
+    } else {
+      x *= scale / previous;
+      y *= scale / previous;
+    }
     transform();
   }
   function zoom(delta) {
@@ -113,15 +140,16 @@ window.StudyDesk = (() => {
     zoomTo(next);
   }
   function pan(dx, dy) {
-    x += dx;
-    y += dy;
+    const rect = easel.getBoundingClientRect();
+    x += dx / rect.width;
+    y += dy / rect.height;
     transform();
   }
   function cycleGrid() {
     gridIndex = (gridIndex + 1) % gridModes.length;
     const mode = gridModes[gridIndex];
     gridOverlay.innerHTML = mode.svg;
-    gridOverlay.hidden = !mode.svg;
+    gridOverlay.toggleAttribute('hidden', !mode.svg);
     gridToggle.textContent = mode.label;
     gridToggle.setAttribute('aria-pressed', String(gridIndex > 0));
   }
@@ -133,9 +161,10 @@ window.StudyDesk = (() => {
     if (board.classList.contains('classroom')) return;
     if (!(e.ctrlKey || e.metaKey || zoomed())) return;
     e.preventDefault();
-    const dy = Math.max(-60, Math.min(60, e.deltaY));
-    const factor = Math.exp(-dy * (e.ctrlKey ? 0.005 : 0.003));
-    zoomTo(scale * factor);
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? easel.clientHeight : 1;
+    const dy = Math.max(-60, Math.min(60, e.deltaY * unit));
+    const factor = Math.exp(-dy * (e.ctrlKey || e.metaKey ? 0.005 : 0.003));
+    zoomTo(scale * factor, anchor(e.clientX, e.clientY), e.clientX, e.clientY);
   }, { passive: false });
 
   let timer;
@@ -252,5 +281,5 @@ window.StudyDesk = (() => {
     }
   }
 
-  return { select, ellipse, preview, cancelPreview, bindTabs, returnToPaper, zoom, zoomTo, currentScale, zoomed, pan, cycleGrid };
+  return { select, ellipse, preview, cancelPreview, bindTabs, returnToPaper, zoom, zoomTo, anchor, panning, zoomed, pan, cycleGrid };
 })();

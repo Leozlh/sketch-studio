@@ -13,45 +13,60 @@
   // ===========================================================================
   // Lesson 2A: 几何组合全流程（两点透视 + 穿插体 + 割圆圆柱）
   // ===========================================================================
+  // Only animate the visible part of a ray. A distant vanishing point
+  // determines its slope, never the time spent drawing outside the paper.
+  function rayEnd(start, vp) {
+    const x = Math.max(24, Math.min(1096, vp.x));
+    if (x === vp.x) return { x2: x, y2: vp.y };
+    const t = (x - start.x) / (vp.x - start.x);
+    return { x2: x, y2: start.y + t * (vp.y - start.y) };
+  }
+
+  function addStroke(ops, op) {
+    if (op.type === 'line') {
+      const dx = op.x2 - op.x1, dy = op.y2 - op.y1;
+      if (Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0) {
+        op = { ...op, x1: op.x2, y1: op.y2, x2: op.x1, y2: op.y1 };
+      }
+    }
+    ops.push(op);
+  }
+
   let measure;
-  function layoutLabels(ops, solids = []) {
+  function layoutLabels(ops, solids) {
     if (typeof document === 'undefined') return ops;
     measure ||= document.createElement('canvas').getContext('2d');
     measure.font = global.SketchEngine.LABEL_FONT;
-    const occupied = [];
-    for (const label of ops.filter((o) => o.type === 'label')) {
-      const w = measure.measureText(label.text).width;
+    const occupied = [...solids];
+    for (const label of ops.filter(o => o.type === 'label')) {
+      const w = Math.ceil(measure.measureText(label.text).width);
       const shift = label.align === 'center' ? w / 2 : label.align === 'right' ? w : 0;
-      let x = Math.max(32, Math.min(1088 - w, label.x - shift));
-      // Keep horizon text close to its line by moving it sideways first.
-      if (label.layer === 'perspective') {
-        const free = [x, 40, 1080 - w].find(
-          (left) =>
-            !solids.some(
-              (b) =>
-                left + w + 6 > b.minX && left < b.maxX + 6 && label.y > b.minY - 14 && label.y < b.maxY + 14,
-            ),
-        );
-        if (free !== undefined) x = free;
+      const left = label.x - shift;
+      // In (left, centerY) space, expand each obstacle by the text size
+      // and halo. The nearest feasible point lies on an edge or corner,
+      // or keeps one or both of the original coordinates.
+      const blocks = occupied.map(b => ({
+        l: b.minX - w - 8, r: b.maxX + 8, t: b.minY - 15, b: b.maxY + 15
+      }));
+      const xs = [left, 32, 1088 - w, ...blocks.flatMap(r => [r.l, r.r])];
+      const ys = [label.y, 36, 640, ...blocks.flatMap(r => [r.t, r.b])];
+      const weight = label.layer === 'perspective' ? 4 : 1;
+      let best = Infinity, x, y;
+      for (const u of xs) for (const v of ys) {
+        if (u < 32 || u + w > 1088 || v < 36 || v > 640) continue;
+        const cost = (u - left) ** 2 + weight * (v - label.y) ** 2;
+        if (cost >= best || blocks.some(r => u > r.l && u < r.r && v > r.t && v < r.b)) continue;
+        best = cost;
+        x = u;
+        y = v;
       }
-      const base = Math.max(36, Math.min(639, label.y));
-      for (let i = 0; i < 60; i++) {
-        const y = base + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 21;
-        if (solids.some((b) => x + w + 6 > b.minX && x < b.maxX + 6 && y > b.minY - 14 && y < b.maxY + 14))
-          continue;
-        if (
-          y < 36 ||
-          y > 640 ||
-          occupied.some((b) => Math.abs(b.y - y) < 19 && b.x < x + w + 6 && x < b.x + b.w + 6)
-        )
-          continue;
-        occupied.push({ x, y, w });
-        label.x = x + shift;
-        label.y = y;
-        if (label.id === 'gc-seam-lbl') {
-          ops.find((o) => o.id === 'gc-seam-leader').points[1] = { x: label.x + 18, y: y + 10 };
-        }
-        break;
+      if (!Number.isFinite(best)) continue;
+      occupied.push({ minX: x, maxX: x + w, minY: y - 7, maxY: y + 7 });
+      label.x = x + shift;
+      label.y = y;
+      if (label.id === 'gc-seam-lbl') {
+        const leader = ops.find(o => o.id === 'gc-seam-leader');
+        leader.points[1] = { x: Math.max(x, Math.min(x + w, leader.points[0].x)), y: y + (leader.points[0].y > y ? 10 : -10) };
       }
     }
     return ops;
@@ -59,15 +74,7 @@
 
   function buildGeoComboOps(camParams) {
     const ops = [];
-    const push = (op) => {
-      if (op.type === 'line') {
-        const dx = op.x2 - op.x1, dy = op.y2 - op.y1;
-        if (Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0) {
-          op = { ...op, x1: op.x2, y1: op.y2, x2: op.x1, y2: op.y1 };
-        }
-      }
-      ops.push(op);
-    };
+    const push = op => addStroke(ops, op);
     const pushRect = (base) => {
       const { x, y, w, h, t0 = 0, t1 = 1, id, ...style } = base;
       const dt = (t1 - t0) / 4;
@@ -136,8 +143,8 @@
 
     // Clamp visible VP marker coordinates to sheet edges so off-sheet VPs show clean directional cue
     const vpOnSheet = (vp) => {
-      const clampedX = Math.max(46, Math.min(1074, vp.x));
-      const isClamped = Math.abs(clampedX - vp.x) > 1;
+      const clampedX = Math.max(24, Math.min(1096, vp.x));
+      const isClamped = clampedX !== vp.x;
       return { x: clampedX, y: vp.y, isClamped, real: vp };
     };
     const vpLVis = vpOnSheet(cam.vpL);
@@ -653,8 +660,7 @@
           type: 'line',
           x1: nearPt.x,
           y1: nearPt.y,
-          x2: targetVP.x,
-          y2: targetVP.y,
+          ...rayEnd(nearPt, targetVP),
           color: P.teal,
           width: 0.85,
           alpha: 0.34,
@@ -681,8 +687,7 @@
         type: 'line',
         x1: r.pt.x,
         y1: r.pt.y,
-        x2: r.vp.x,
-        y2: r.vp.y,
+        ...rayEnd(r.pt, r.vp),
         color: P.teal,
         width: 0.78,
         alpha: 0.28,
@@ -966,15 +971,7 @@
   // ===========================================================================
   function buildCutCircleFocusOps(camParams) {
     const ops = [];
-    const push = (op) => {
-      if (op.type === 'line') {
-        const dx = op.x2 - op.x1, dy = op.y2 - op.y1;
-        if (Math.abs(dy) >= Math.abs(dx) * 0.35 ? dy < 0 : dx < 0) {
-          op = { ...op, x1: op.x2, y1: op.y2, x2: op.x1, y2: op.y1 };
-        }
-      }
-      ops.push(op);
-    };
+    const push = op => addStroke(ops, op);
 
     // Fit the nearest bottom corner while keeping the horizon and both VPs coherent.
     const angle = (camParams.yawDeg * Math.PI) / 180;
@@ -1066,8 +1063,7 @@
         type: 'line',
         x1: pt.x,
         y1: pt.y,
-        x2: vp.x,
-        y2: vp.y,
+        ...rayEnd(pt, vp),
         color: P.teal,
         width: 0.85,
         alpha: 0.32,
@@ -1389,7 +1385,7 @@
       text: '⑤ 近 HL → 更扁',
     });
 
-    return layoutLabels(ops);
+    return layoutLabels(ops, [PE.screenBounds(ccBot.sqCorners.concat(ccTop.sqCorners))]);
   }
 
   global.GeoLessons = {

@@ -95,6 +95,7 @@
           <button type="button" id="classroom-toggle" hidden>只看画纸</button>
           <button id="compare-studies" aria-haspopup="dialog" hidden>画法对照 ↗</button>
           <span id="drag-hint" hidden>拖动画纸调整视角</span>
+          <button type="button" id="drag-mode" aria-pressed="false" aria-label="放大后拖动旋转视角">拖动平移</button>
           <div class="legend" aria-label="线条色标">
             <span class="legend-item"><i class="swatch swatch-blue"></i>取景/定位/割圆</span>
             <span class="legend-item"><i class="swatch swatch-teal"></i>灭点/透视线</span>
@@ -265,7 +266,7 @@
       <button class="close" aria-label="关闭" data-close>×</button>
     </div>
     <p>点步骤看这一笔画完的样子，点“重看本步”只播放这一段。想边看边画，勾选“每步停笔”。</p>
-    <p>拖动三维模型或透视画纸可以换角度。支持双指捏合、Ctrl/⌘+滚轮或加减号缩放画纸，放大后拖动改为平移，点百分比恢复原大。在画室里先点“只看画纸”即可放大。</p>
+    <p>拖动三维模型或透视画纸可以换角度。双指捏合或按住 Ctrl/⌘ 滚轮，围绕指尖或鼠标缩放。放大后拖动平移，点“拖动平移”可切换为旋转，再点一次切回。点百分比恢复全图。在画室里先点“只看画纸”即可放大。</p>
     <p>学习进度保存在本浏览器。分享链接会打开当前步骤的完成画面，包含视角，不含本地学习记录。</p>
     <dl class="shortcuts">
       <dt>播放 / 暂停</dt><dd><kbd>空格</kbd></dd>

@@ -54,6 +54,11 @@ for (let yawDeg = 15; yawDeg <= 75; yawDeg++) {
         }
       }
       for (const op of ops) {
+        if (op.id.startsWith('gc-vp-v-ray-') || op.id.startsWith('gc-vp-c-')) {
+          const aligned = [cam.vpL, cam.vpR].some(vp =>
+            Math.abs((op.x1 - vp.x) * (op.y2 - vp.y) - (op.x2 - vp.x) * (op.y1 - vp.y)) < 1e-7);
+          assert(aligned, op.id + ' lost its vanishing point');
+        }
         const edge = /^gc-(near|pillar|far)-(\d+)-\d+$/.exec(op.id);
         const seam = /^gc-seam-([lr])(\d)$/.exec(op.id);
         if (!edge && !seam) continue;
@@ -87,6 +92,10 @@ for (let yawDeg = 15; yawDeg <= 75; yawDeg++) {
       if (eyeY === 1.88) assert.equal(rim, undefined);
       else assert.equal(rim.layer, eyeY > 1.88 ? 'final' : 'hidden');
       for (const op of [...ops, ...GeoLessons['cut-circle'].build(params)]) {
+        if (op.type === 'line') {
+          for (const x of [op.x1, op.x2]) assert(x >= 16 && x <= 1104, op.id);
+          for (const y of [op.y1, op.y2]) assert(y >= 16 && y <= 684, op.id);
+        }
         for (const p of op.within || op.points || [])
           assert.ok(p.x >= 16 && p.x <= 1104 && p.y >= 16 && p.y <= 684, op.id);
       }
