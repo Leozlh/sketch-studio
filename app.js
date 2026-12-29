@@ -48,7 +48,7 @@
     pending = busy;
     board.setAttribute('aria-busy', String(busy));
     byId('render-status').hidden = !busy || lesson.id !== 'cone-cross';
-    for (const el of all('.transport button, #timeline, #speed-select, #repeat-step, #btn-share, #btn-export, #open-model, [data-pace]'))
+    for (const el of all('.transport button, #timeline, #speed-select, #repeat-step, #practice-open, #btn-share, #btn-export, #open-model, [data-pace]'))
       el.disabled = busy;
     steps.inert = layerList.inert = busy;
   }
@@ -326,6 +326,7 @@
   }
 
   function loadLesson(id, options = {}) {
+    if (byId('practice').open) byId('practice').close();
     const state = session.read(id, options.flat, options.carve);
     const lessonToLoad = state.carve ? (state.flat ? PepperCarving.drawing : PepperCarving.model)
       : (!state.flat && SphereStudies.models[id]) || lessons[id];
@@ -405,6 +406,13 @@
     }
   }
 
+  const openPractice = Practice.setup();
+  byId('practice-open').onclick = () => {
+    if (pending || !plan) return;
+    pause();
+    cancelGesture();
+    openPractice(lesson,ops,camera,plan.sample(elapsed).position,layers);
+  };
   desk.bindTabs(loadLesson);
   for (const btn of all('[data-method]')) btn.onclick = () => {
     const carve = btn.dataset.method === 'subtract';
@@ -632,7 +640,7 @@
     const shortcuts = {
       ' ': togglePlay, arrowleft: previous, arrowright: next, r: replay,
       f: () => document.querySelector('.study-focus').click(),
-      g: () => desk.cycleGrid(),
+      g: () => desk.cycleGrid(), p: () => byId('practice-open').click(),
       '+': () => desk.zoom(1), '=': () => desk.zoom(1), '-': () => desk.zoom(-1), '0': () => desk.zoom(0)
     };
     if (!Object.hasOwn(shortcuts, key)) return;

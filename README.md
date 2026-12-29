@@ -34,6 +34,7 @@ Traditional drawing tutorials split spatial understanding across two disconnecte
 | **Camera-Coupled Perspective Engine** | Drag the sheet or sliders (`yaw`, `eye height`, `distance`) to recompute vanishing points, tangent cuts, projected ellipse major axes vs. bounding diagonals, and cast shadows in real time |
 | **Seated Studio Mode & Web Worker Shading** | Full-seat classroom observation pauses, sighting hand with thumb-span measurement, grip switching (overhand vs. detail), and 6 seekable tonal hatching phases offloaded to a Web Worker |
 | **Practice-First Playback & Drafting Tools** | Pause-every-step (`每步停笔`), repeat-current-step (`重看本步`), 3 pacing presets (`2:30` / `10:00` / full study), rule-of-thirds & crosshair proportion grid (`G`), pinch & wheel zoom/pan, layer toggles, and local progress persistence |
+| **Point Placement** | Press `P` on the sheet to copy reference landmarks, reconstruct a perspective square or transfer a point from the pepper's plan view to its 3D cross section. Drag or use the arrows to adjust, then press Enter to check. |
 | **High-Res Exports & Shareable Deep Links** | Export 2× high-resolution PNGs, editable vector SVGs with procedural paper tooth, and camera-preserving chapter URLs (`#lesson=cone-cross&step=10&dist=12`) |
 
 ---
@@ -132,6 +133,7 @@ node scripts/e2e.js
 | [`hatching.js`](hatching.js) · [`sighting.js`](sighting.js) · [`classroom.js`](classroom.js) | Directional tonal hatching, thumb-span sighting poses & seated studio hand choreography |
 | [`sphere-studies.js`](sphere-studies.js) · [`study-comparison.js`](study-comparison.js) | Progressive 3D organic sculpting (`pepper`, `face`) and 3D↔2D milestone pairing |
 | [`pepper-carving.js`](pepper-carving.js) | Supporting planes, live horizontal mesh sections, coplanar landmarks and 2D negative-space exercises |
+| [`practice.js`](practice.js) | Reference crops, projection drills and point feedback. Each four-point round reports the mean first-attempt distance as a percentage of sheet width. Closing the dialog clears attempts. |
 | [`playback.js`](playback.js) · [`study-session.js`](study-session.js) · [`study-renderer.js`](study-renderer.js) | Unified chapter clock, pacing presets, `localStorage`/hash state & Web Worker orchestration |
 
 ---

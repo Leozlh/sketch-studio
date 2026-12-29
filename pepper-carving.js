@@ -199,6 +199,17 @@ window.PepperCarving = (() => {
     ctx.restore();
   }
 
+  // Keep the lesson and its exercises on the same visibility rule. A
+  // continuous angular phase avoids restarting dashes at every mesh edge.
+  function projectSection(segments, project) {
+    return segments.map(segment => {
+      const [a,b] = segment;
+      const m = a.map((v,i) => (v+b[i])/2);
+      const hidden = segment.back || project(m).hidden;
+      return { a:project(a), b:project(b), hidden, gap:hidden && sin(Math.atan2(m[0],m[2])*54)<0 };
+    });
+  }
+
   function guides(ctx, mesh, points, pose, layers, project, time) {
     const [right,left,top,bottom,front,back] = mesh.bounds;
     const box = [];
@@ -269,16 +280,11 @@ window.PepperCarving = (() => {
       ctx.beginPath();
       for (const [a,b] of segments) line(plan(a),plan(b));
       ctx.stroke();
-      const projected = segments.map(segment => {
-        const [a,b] = segment;
-        const m = a.map((v,i) => (v+b[i])/2);
-        return { a: project(a), b: project(b), hidden: segment.back || project(m).hidden, angle: Math.atan2(m[0],m[2]) };
-      });
-      // The rear arc uses a common dash phase across triangle boundaries.
+      const projected = projectSection(segments,project);
       for (const hidden of [true,false]) {
         ctx.beginPath();
         for (const seg of projected) {
-          if (seg.hidden !== hidden || (hidden && sin(seg.angle*54)<0)) continue;
+          if (seg.hidden !== hidden || seg.gap) continue;
           line(seg.a,seg.b);
         }
         ctx.globalAlpha = hidden ? .58 : 1;
@@ -383,5 +389,5 @@ window.PepperCarving = (() => {
       ['加减法对照','同一轮廓，两种找形顺序','看左边的叠圆和右边的折线。先用圆检查体积，再用轮廓外的空白检查位置，最后加上明暗。']
     ].map(([title,short,tip]) => ({title,short,tip}))
   };
-  return { model, drawing, prepare, sample, section, landmarks, guides, distance, sliceHeight, levelPitch };
+  return { model, drawing, prepare, sample, section, landmarks, guides, projectSection, distance, sliceHeight, levelPitch };
 })();

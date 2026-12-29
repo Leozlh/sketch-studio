@@ -205,6 +205,10 @@
         </div>
         <div class="inspector-section">
           <div class="section-label-row"><h3 class="section-label">绘画步骤</h3>
+            <button type="button" id="practice-open" aria-haspopup="dialog" title="落点练习 (P)">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 0v6m0 8v6M0 10h6m8 0h6"/><circle cx="10" cy="10" r="1" fill="currentColor"/></svg>
+              落点练习
+            </button>
             <label class="layer-toggle"><input id="step-stop" type="checkbox">每步停笔</label>
           </div>
           <ol class="step-list" id="step-list"></ol>
@@ -239,6 +243,51 @@
     </main>
   </div>
 
+  <dialog id="practice" aria-labelledby="practice-title">
+    <div class="section-label-row">
+      <h2 id="practice-title">落点练习</h2>
+      <button class="close" aria-label="退出练习" data-close>×</button>
+    </div>
+    <div class="practice-tools">
+      <div class="model-switch" role="group" aria-label="练习类型">
+        <button data-drill="copy">对照定位</button>
+        <button data-drill="slice" hidden>截面还原</button>
+        <button data-drill="construct">透视推点</button>
+      </div>
+      <label class="layer-toggle"><input id="practice-grid" type="checkbox">辅助格</label>
+    </div>
+    <div id="practice-header" aria-live="polite">
+      <strong id="practice-count"></strong>
+      <strong id="practice-question"></strong>
+      <p id="practice-instruction"></p>
+    </div>
+    <div class="practice-sheets">
+      <div id="practice-example">
+        <canvas width="960" height="960" aria-hidden="true"></canvas>
+        <svg viewBox="0 0 600 600" aria-label="范画上的目标点" role="img"></svg>
+      </div>
+      <div class="practice-answer">
+        <canvas width="960" height="960" hidden aria-hidden="true"></canvas>
+        <svg id="practice-paper" tabindex="0" role="application" aria-label="落点纸，点击或用方向键移动，回车核对" aria-describedby="practice-instruction"></svg>
+      </div>
+    </div>
+    <div class="practice-feedback">
+      <strong id="practice-result" role="status"></strong>
+      <span id="practice-note"></span>
+      <div id="practice-nudge" role="group" aria-label="微调落点" hidden>
+        微调
+        <button data-move="ArrowLeft" aria-label="向左微调">←</button>
+        <button data-move="ArrowRight" aria-label="向右微调">→</button>
+        <button data-move="ArrowUp" aria-label="向上微调">↑</button>
+        <button data-move="ArrowDown" aria-label="向下微调">↓</button>
+      </div>
+    </div>
+    <div class="practice-actions">
+      <button id="practice-hint" class="text-btn">看提示</button>
+      <button id="practice-retry" class="ghost-btn" disabled>重新落点</button>
+      <button id="practice-submit" class="action primary" disabled>核对位置</button>
+    </div>
+  </dialog>
   <dialog id="comparison" aria-labelledby="comparison-title">
     <div class="section-label-row">
       <h2 id="comparison-title">从体块到画纸</h2>
@@ -280,6 +329,7 @@
     <p>学习进度保存在本浏览器。分享链接会打开当前步骤的完成画面，包含视角，不含本地学习记录。</p>
     <dl class="shortcuts">
       <dt>播放 / 暂停</dt><dd><kbd>空格</kbd></dd>
+      <dt>打开落点练习</dt><dd><kbd>P</kbd></dd>
       <dt>上一步 / 下一步</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
       <dt>从头重播 / 专注画纸</dt><dd><kbd>R</kbd> <kbd>F</kbd></dd>
       <dt>切换参考网格</dt><dd><kbd>G</kbd></dd>
@@ -328,6 +378,7 @@
   <script src="study-session.js"></script>
   <script src="study-desk.js"></script>
   <script src="study-comparison.js"></script>
+  <script src="practice.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

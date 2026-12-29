@@ -208,6 +208,80 @@ async function checkCarving(page, baseUrl) {
   await page.setViewportSize({width:1440,height:900});
 }
 
+async function checkPractice(page,baseUrl) {
+  await page.goto(baseUrl+'/#lesson=pepper&method=subtract&projection=perspective&slice=0.68&step=6');
+  await waitIdle(page);
+  const frame = () => page.locator('#sketch-canvas').evaluate(c=>c.toDataURL());
+  const initial = await frame();
+  const time = await page.inputValue('#timeline');
+  await page.locator('#sketch-canvas').focus();
+  await page.keyboard.press('p');
+  const dialog = page.locator('#practice'), paper = page.locator('#practice-paper');
+  const guess = () => paper.locator('[data-guess]').evaluate(g=>{
+    const {e,f} = g.transform.baseVal.getItem(0).matrix;
+    return [e,f];
+  });
+  const fits = async () => {
+    const dimensions = await dialog.evaluate(d=>[d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]);
+    assert(dimensions.every(n=>n<=1),'practice overflow '+dimensions+' at '+JSON.stringify(page.viewportSize()));
+  };
+  assert.equal(await dialog.getAttribute('data-drill'),'slice');
+  assert(await page.isDisabled('#practice-submit'));
+  const box = await paper.boundingBox();
+  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.4);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width*.25,box.y+box.height*.75,{steps:4});
+  await page.mouse.up();
+  const [x,y] = await guess();
+  assert(Math.abs(x-150)<2 && Math.abs(y-450)<2);
+  assert.deepEqual(await paper.boundingBox(),box,'first placement must not move the sheet');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowUp');
+  assert.deepEqual(await guess(),[x+1,y-15]);
+  await page.check('#practice-grid');
+  await page.click('button[data-drill="construct"]');
+  assert(await page.isDisabled('#practice-submit'));
+  await page.click('button[data-drill="slice"]');
+  await page.setViewportSize({width:390,height:844});
+  assert.deepEqual(await guess(),[x+1,y-15]);
+  await paper.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await paper.getAttribute('aria-disabled'),'true');
+  assert.equal(await paper.locator('path').count(),3);
+  await fits();
+  await page.click('#practice-retry');
+  assert(await page.isDisabled('#practice-submit'));
+  await page.click('button[data-drill="construct"]');
+  for (const [i,[width,height]] of [[390,844],[568,320],[320,568],[844,390]].entries()) {
+    await page.setViewportSize({width,height});
+    assert.equal(await page.textContent('#practice-count'),(i+1)+' / 4');
+    await page.click('#practice-hint');
+    await fits();
+    const rect = await paper.boundingBox();
+    const {x:tx,y:ty} = await page.evaluate(i=>Practice.construction().tasks[i],i);
+    await page.mouse.click(rect.x+rect.width*tx/900,rect.y+rect.height*ty/560);
+    const [px,py] = await guess();
+    assert(Math.hypot(px-tx,py-ty)<.1,'wrong paper coordinates at '+width);
+    await page.keyboard.press('Enter');
+    assert.match(await page.textContent('#practice-result'),/吻合/);
+    await fits();
+    if (i===3) assert.match(await page.textContent('#practice-note'),/四点都已对齐/);
+    await page.click('#practice-submit');
+  }
+  assert.equal(await page.textContent('#practice-count'),'1 / 4');
+  await page.click('button[data-drill="copy"]');
+  await page.setViewportSize({width:320,height:568});
+  await paper.click();
+  await page.click('#practice-submit');
+  assert(await page.isVisible('.practice-answer canvas'));
+  await fits();
+  await page.setViewportSize({width:1440,height:900});
+  await page.keyboard.press('Escape');
+  await waitIdle(page);
+  assert.equal(await page.inputValue('#timeline'),time);
+  assert.equal(await frame(),initial,'practice changed current lesson');
+}
+
 async function checkTouch(browser, url) {
   const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   try {
@@ -233,6 +307,19 @@ async function checkTouch(browser, url) {
     await touch('touchEnd');
     assert(Math.abs((await canvas.boundingBox()).x - enlarged.x - 20) < 1, 'remaining finger should pan');
     await checkPaper(page);
+    await page.tap('#practice-open');
+    const paper = page.locator('#practice-paper');
+    const paperBox = await paper.boundingBox();
+    await paper.tap();
+    const guess = paper.locator('[data-guess]');
+    assert(await guess.isVisible());
+    assert.deepEqual(await paper.boundingBox(),paperBox,'mobile nudge controls moved the answer paper');
+    const startX = await guess.evaluate(g=>g.transform.baseVal.getItem(0).matrix.e);
+    await page.tap('[data-move="ArrowRight"]');
+    assert.equal(await guess.evaluate(g=>g.transform.baseVal.getItem(0).matrix.e),startX+2);
+    await page.tap('#practice-submit');
+    assert.equal(await paper.getAttribute('aria-disabled'),'true');
+    await page.tap('#practice [data-close]');
     for (const [width,height] of [[844,390],[568,320],[320,640]]) {
       await page.setViewportSize({ width, height });
       await checkNoOverflow(page, 'touch:' + width);
@@ -270,6 +357,11 @@ async function checkTouch(browser, url) {
       await page.click(`[data-lesson="${id}"]`);
       await waitIdle(page);
       await checkNoOverflow(page, 'desktop:' + id);
+      await page.click('#practice-open');
+      assert.equal(await page.getAttribute('#practice','data-drill'),'copy');
+      assert(await page.isVisible('#practice-example canvas'));
+      assert(!await page.isVisible('button[data-drill="slice"]'));
+      await page.keyboard.press('Escape');
     }
 
     // Test plaster monochrome toggle on pepper
@@ -298,6 +390,7 @@ async function checkTouch(browser, url) {
     await checkPosition(page);
     await checkTouch(browser, baseUrl);
     await checkCarving(page, baseUrl);
+    await checkPractice(page,baseUrl);
 
     // Test deep link reload stability + PNG/SVG exports
     await page.goto(baseUrl + '/#lesson=cone-cross&step=10&dist=12');
@@ -330,6 +423,9 @@ async function checkTouch(browser, url) {
       await page.goto(pathToFileURL(standalone).href + '#lesson=pepper&method=subtract&step=6&marks=1');
       await waitIdle(page);
       assert.equal(await page.textContent('#tip-title'), '第 6 步 · 刻出瓣沟');
+      await page.click('#practice-open');
+      assert.equal(await page.getAttribute('#practice','data-drill'),'slice');
+      await page.keyboard.press('Escape');
       await page.goto(pathToFileURL(standalone).href + '#lesson=cone-cross&step=10&dist=12');
       await waitIdle(page);
       assert.equal(await page.textContent('#step-readout'), '步骤 10 / 23');
@@ -340,7 +436,7 @@ async function checkTouch(browser, url) {
     assert.deepEqual(errors, [], 'Unexpected console/page errors: ' + errors.join('; '));
     assert.deepEqual(warnings, [], 'Unexpected console warnings: ' + warnings.join('; '));
     assert.deepEqual(failed, [], 'Failed network requests: ' + failed.join('; '));
-    console.log('E2E checks passed: 6 lessons, subtractive pepper, plaster mode, grid overlay, wheel zoom, exports, mobile & standalone HTML');
+    console.log('E2E checks passed: 6 lessons, subtractive pepper, placement exercises, plaster mode, grid overlay, wheel zoom, exports, mobile & standalone HTML');
   } finally {
     await browser.close();
     server.close();

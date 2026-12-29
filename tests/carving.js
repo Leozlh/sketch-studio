@@ -96,3 +96,35 @@ test('Leveling the eye collapses all four coplanar landmarks onto a single image
     }
   }
 });
+
+test('Plan and model guides meet each landmark, including occluded and eye-level slices', () => {
+  const { pose,sectionStudy } = SphereStudies;
+  const saved = {...pose};
+  Object.assign(pen,{ putImageData(){}, drawImage(){}, save(){}, restore(){} });
+  try {
+    for (const perspective of [false,true]) {
+      for (const [yaw,slice,time,pitch] of [[-.53,.5,6,.355],[.68,.28,2.5,-.18],[1.5,0,1,.82],[-2.9,1,4,null]]) {
+        Object.assign(pose,{ perspective,yaw,slice,pitch:pitch??PepperCarving.levelPitch({slice,perspective}) });
+        const study = sectionStudy(pen,time,600);
+        assert.equal(study.level,pitch===null);
+        assert.equal(study.viewLines.length,study.planLines.length);
+        assert(study.viewLines.some(s=>s.hidden && s.gap));
+        assert(study.viewLines.some(s=>!s.hidden && !s.gap));
+        if (pitch===null) {
+          for (const p of study.viewPoints) assert(Math.abs(p.y-study.viewPoints[0].y)<1e-8);
+        }
+        for (const view of ['plan','view']) {
+          const points = study[view+'Points'];
+          for (const [i,guide] of study.guides.entries()) {
+            const p = points[i];
+            assert(p.x>0 && p.x<600 && p.y>0 && p.y<600);
+            for (const [a,b] of guide[view]) {
+              assert(Math.abs((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x))<1e-7);
+              assert((p.x-a.x)*(p.x-b.x)+(p.y-a.y)*(p.y-b.y)<1e-6);
+            }
+          }
+        }
+      }
+    }
+  } finally { Object.assign(pose,saved); }
+});

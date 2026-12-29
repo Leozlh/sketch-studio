@@ -963,6 +963,15 @@
       text: '↖ 左上主光',
     });
 
+    ops.practice = {
+      bounds: overall,
+      points: [
+        [vBox.p[7], '立柱左前上角', '沿左前竖棱向上找顶角，再量它到画框上边的距离。'],
+        [beamParts.leftPart.p[7], '横梁左端前上角', '先比横梁伸出立柱的长度，再比它离柱顶的高度。'],
+        [vBox.p[2], '立柱右前下角', '沿竖直方向检查它与右前上角的对齐关系。'],
+        [cylBot.rightTangent, '圆柱右侧底部切点', '沿最右侧母线向下找它与底部椭圆的接点。']
+      ]
+    };
     return layoutLabels(ops, [vBounds, hBounds, PE.screenBounds(cylBot.circle.concat(cylTop.circle))]);
   }
 
@@ -1385,7 +1394,17 @@
       text: '⑤ 近 HL → 更扁',
     });
 
-    return layoutLabels(ops, [PE.screenBounds(ccBot.sqCorners.concat(ccTop.sqCorners))]);
+    const bounds = PE.screenBounds(ccBot.sqCorners.concat(ccTop.sqCorners));
+    ops.practice = {
+      bounds,
+      points: [
+        [ccBot.sqCorners[3], '底面方框近角', '比较近角到左右两边的距离，再看下方留白。'],
+        [ccBot.center, '底面圆心的投影', '用外框的两条对角线交叉检查。'],
+        [ccBot.midpoints[2], '底面前边切点', '先定位圆心，再沿透视中线找到前边上的切点。'],
+        [ccTop.rightTangent, '上圆最右点', '沿右侧母线向上找切点。视平线越接近上圆，椭圆越扁。']
+      ]
+    };
+    return layoutLabels(ops, [bounds]);
   }
 
   global.GeoLessons = {

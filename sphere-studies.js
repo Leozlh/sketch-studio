@@ -446,6 +446,33 @@ window.SphereStudies = (() => {
       return {x:x+dx*q*size/N,y:y+dy*q*size/N,hidden:z*q<visible-3};
     };
     PepperCarving.guides(ctx,mesh,vertices,{yaw,slice:pose.slice,marks:pose.marks},layers,project,time);
+    return {mesh,vertices,project};
+  }
+
+  // Snapshot the same mesh and projection as the lesson without drawing
+  // the answer. Resolve visibility now, before the next shared buffer draw.
+  function sectionStudy(ctx,time,size,layers={}){
+    const {yaw,pitch,slice,plaster,perspective}=pose;
+    ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
+    const {mesh,vertices,project}=carvedView(ctx,time,{box:false,section:false,stem:layers.stem},yaw,size/2,size/2,size,plaster,true);
+    const h=PepperCarving.sliceHeight(slice);
+    const paths=PepperCarving.section(mesh,vertices,h,project);
+    const corners=PepperCarving.landmarks(paths);
+    const [right,left,,,front,back]=mesh.bounds;
+    const frame=[[-left,h,-back],[right,h,-back],[right,h,front],[-left,h,front]];
+    const plan=([x,,z])=>({x:size/2+size*.25*(ca*x+sa*z),y:size/2+size*.25*(ca*z-sa*x)});
+    // Transfer the point along the two world directions, before projection.
+    // Screen-space interpolation would fail for the oblique perspective view.
+    const guides=corners.map(([x,,z])=>{
+      const lines=[[[-left,h,z],[right,h,z]],[[x,h,-back],[x,h,front]]];
+      return {plan:lines.map(line=>line.map(plan)),view:lines.map(line=>line.map(project))};
+    });
+    return {
+      guides,perspective,level:abs(pitch-PepperCarving.levelPitch(pose))<.0001,
+      planBox:frame.map(plan),viewBox:frame.map(project),planPoints:corners.map(plan),
+      viewPoints:corners.map(project),planLines:paths.map(edge=>edge.map(plan)),
+      viewLines:PepperCarving.projectSection(paths,project)
+    };
   }
 
   function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size,plaster=false,showGuides=false){
@@ -498,5 +525,5 @@ window.SphereStudies = (() => {
     ctx.clearRect(0,0,size,size);
     view(ctx,model,i+1,{},-.55,model.id==='pepper'?.34:.08,0,size/2,size/2,size);
   }
-  return {models,pose,reset,draw,thumb,carving};
+  return {models,pose,reset,draw,thumb,carving,sectionStudy};
 })();
