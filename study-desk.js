@@ -71,6 +71,7 @@ window.StudyDesk = (() => {
   const zoomReset = document.getElementById('zoom-reset');
   const gridToggle = document.getElementById('grid-toggle');
   const gridOverlay = document.getElementById('paper-grid');
+  const position = document.getElementById('paper-position');
   const levels = [1, 1.25, 1.5, 2, 2.5, 3];
   const gridModes = [
     { id: 'off', label: '网格', svg: '' },
@@ -84,6 +85,34 @@ window.StudyDesk = (() => {
   let scale = 1, x = 0, y = 0, gridIndex = 0, rotateDetail = false;
   const zoomed = () => scale > 1;
   const panning = () => zoomed() && !rotateDetail;
+  const measuring = () => gridModes[gridIndex].id === 'cross';
+  let measured;
+  function positionLabel() {
+    // Keep the readout on the opposite side of the visible intersection.
+    const v = measured ? .5+y+scale*(measured.v-.5) : .5;
+    position.classList.toggle('below',v<.35);
+  }
+  function measure(point) {
+    measured = point;
+    const u = (point?.u ?? .5)*100, v = (point?.v ?? .5)*100;
+    const [vertical,horizontal] = gridOverlay.querySelectorAll('.axis');
+    for (const key of ['x1','x2']) vertical.setAttribute(key,u);
+    for (const key of ['y1','y2']) horizontal.setAttribute(key,v);
+    position.textContent = point ? '左 '+u.toFixed(1)+'% · 上 '+v.toFixed(1)+'%' : '点画纸，用十字线量位置';
+    positionLabel();
+  }
+  function measureAt(e) {
+    // Native pointer offsets are in the canvas's local CSS coordinates.
+    // This also handles the tilted easel in classroom mode.
+    const style = getComputedStyle(canvas);
+    const u = e.offsetX/parseFloat(style.width), v = e.offsetY/parseFloat(style.height);
+    if (u>=0 && u<=1 && v>=0 && v<=1) measure({u,v});
+  }
+  function moveMeasure(dx,dy) {
+    if (!dx && !dy) return measure({u:.5,v:.5});
+    const limit = value => Math.max(0,Math.min(1,value));
+    measure({u:limit((measured?.u??.5)+dx/canvas.width),v:limit((measured?.v??.5)+dy/canvas.height)});
+  }
   function updateMode() {
     dragMode.setAttribute('aria-pressed', String(rotateDetail));
     dragMode.textContent = rotateDetail ? '拖动旋转' : '拖动平移';
@@ -99,6 +128,7 @@ window.StudyDesk = (() => {
     y = Math.max(-edge, Math.min(edge, y));
     const tx = zoomed() ? `translate(${100*x}%, ${100*y}%) scale(${scale})` : '';
     canvas.style.transform = gridOverlay.style.transform = tx;
+    if (measuring()) positionLabel();
     canvas.classList.toggle('is-zoomed', zoomed());
     board.classList.toggle('detail', zoomed());
     zoomReset.textContent = Math.round(scale * 100) + '%';
@@ -150,6 +180,8 @@ window.StudyDesk = (() => {
     const mode = gridModes[gridIndex];
     gridOverlay.innerHTML = mode.svg;
     gridOverlay.toggleAttribute('hidden', !mode.svg);
+    position.hidden = !measuring();
+    if (measuring()) measure(null);
     gridToggle.textContent = mode.label;
     gridToggle.setAttribute('aria-pressed', String(gridIndex > 0));
   }
@@ -173,6 +205,7 @@ window.StudyDesk = (() => {
   }
   function select(id) {
     cancelPreview();
+    if (measuring()) measure(null);
     setFocus(false);
     root.dataset.study = id;
     legend.forEach((node, i) => node.data = (keys[id] || standard)[i]);
@@ -333,5 +366,5 @@ window.StudyDesk = (() => {
     }
   }
 
-  return { select, ellipse, preview, cancelPreview, bindTabs, returnToPaper, zoom, zoomTo, anchor, panning, zoomed, pan, cycleGrid };
+  return { select, ellipse, preview, cancelPreview, bindTabs, returnToPaper, zoom, zoomTo, anchor, panning, zoomed, pan, cycleGrid, measuring, measureAt, moveMeasure };
 })();

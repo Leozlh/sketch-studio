@@ -99,6 +99,30 @@ async function checkPaper(page) {
   return state;
 }
 
+async function checkMeasuredPoint(page,u,v,touch=false) {
+  // A physical marker inherits the sheet transform, including the classroom
+  // perspective. Its screen position is independent of the input conversion.
+  const [x,y] = await page.locator('.easel').evaluate((easel,[u,v])=>{
+    const pin = document.createElement('i');
+    pin.style.cssText = 'position:absolute;width:0;height:0;left:'+u+'%;top:'+v+'%';
+    easel.append(pin);
+    pin.style.transformOrigin='0 0';
+    const c = easel.querySelector('canvas');
+    const m = new DOMMatrix(getComputedStyle(c).transform);
+    const p = new DOMPoint((u/100-.5)*c.offsetWidth,(v/100-.5)*c.offsetHeight);
+    const q = p.matrixTransform(m);
+    pin.style.transform='translate('+(q.x-p.x)+'px,'+(q.y-p.y)+'px)';
+    const bounds = pin.getBoundingClientRect();
+    pin.remove();
+    return [bounds.x,bounds.y];
+  },[u,v]);
+  if (touch) await page.touchscreen.tap(x,y);
+  else await page.mouse.click(x,y);
+  const pos = await page.locator('#paper-grid .axis').evaluateAll(([v,h])=>[+v.getAttribute('x1'),+h.getAttribute('y1')]);
+  assert(Math.hypot(pos[0]-u,pos[1]-v)<.35,'measuring on transformed sheet '+pos+' expected '+[u,v]);
+  assert(await page.isVisible('#paper-position'));
+}
+
 async function checkPosition(page) {
   await page.click('#grid-toggle');
   const canvas = page.locator('#sketch-canvas');
@@ -107,6 +131,9 @@ async function checkPosition(page) {
   await canvas.dispatchEvent('wheel', { clientX: x, clientY: y, deltaY: -120, ctrlKey: true, cancelable: true });
   const enlarged = await canvas.boundingBox();
   assert(enlarged.width > start.width);
+  await page.click('#grid-toggle');
+  await checkMeasuredPoint(page,55,38);
+  const mark = await page.textContent('#paper-position');
   for (const [key, dimension, point] of [['x','width',x], ['y','height',y]]) {
     const fraction = (point - start[key]) / start[dimension];
     assert(Math.abs(enlarged[key] + fraction * enlarged[dimension] - point) < .1, 'wheel anchor drift');
@@ -132,12 +159,20 @@ async function checkPosition(page) {
   await page.click('#drag-mode');
   await drag(-45);
   assert.notEqual(await yaw(), original);
+  assert.equal(await page.textContent('#paper-position'),mark,'drag moved the crosshair');
+  await canvas.focus();
+  await page.keyboard.press('Home');
+  assert.equal(await page.textContent('#paper-position'),'左 50.0% · 上 50.0%');
+  await page.keyboard.press('Shift+ArrowDown');
+  assert.equal(await page.textContent('#paper-position'),'左 50.0% · 上 50.1%');
   assert.deepEqual(await checkPaper(page), edge);
   await page.click('#zoom-reset');
   assert.equal(await page.textContent('#zoom-reset'), '100%');
   assert.equal(await page.getAttribute('#drag-mode','aria-pressed'), 'false');
   await page.click('.study-focus');
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.click('#grid-toggle');
+  assert(!await page.isVisible('#paper-position'));
 }
 
 async function checkCarving(page, baseUrl) {
@@ -328,6 +363,9 @@ async function checkTouch(browser, url) {
     await page.goto(url + '/#lesson=pepper&step=5');
     await waitIdle(page);
     await page.click('#grid-toggle');
+    await page.click('#grid-toggle');
+    await checkMeasuredPoint(page,24,77,true);
+    const mark = await page.textContent('#paper-position');
     const input = await page.context().newCDPSession(page);
     const touch = (type, ...points) => input.send('Input.dispatchTouchEvent', {
       type, touchPoints: points.map(([id,x,y]) => ({ id, x, y }))
@@ -345,6 +383,7 @@ async function checkTouch(browser, url) {
     await touch('touchEnd', [2,250,y]);
     await touch('touchMove', [1,90,y]);
     await touch('touchEnd');
+    assert.equal(await page.textContent('#paper-position'),mark,'pinch moved the crosshair');
     assert(Math.abs((await canvas.boundingBox()).x - enlarged.x - 20) < 1, 'remaining finger should pan');
     await checkPaper(page);
     await page.tap('#practice-open');
@@ -438,6 +477,9 @@ async function checkTouch(browser, url) {
     await waitIdle(page);
     assert.equal(await page.textContent('#step-readout'), '步骤 10 / 23');
     assert.equal(await page.textContent('#val-dist'), '12.0');
+    await page.click('#grid-toggle');
+    await page.click('#grid-toggle');
+    await checkMeasuredPoint(page,64,36);
     await page.reload();
     await waitIdle(page);
     assert.equal(await page.textContent('#step-readout'), '步骤 10 / 23');

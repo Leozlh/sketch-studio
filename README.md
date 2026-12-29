@@ -98,6 +98,8 @@ Download **`Sketch-Studio-Standalone.html`** (one self-contained HTML file with 
 
 ## Controls & Exports
 
+With the crosshair grid active, tap a point on the drawing to pause and measure its position from the left and top as percentages of the full sheet. Focus the paper and use Shift with the arrow keys to adjust the mark or Home to center it. The mark stays on the sheet through zooming and panning. It is excluded from exports.
+
 - **Playback**: `Space` Play / Pause · `←` / `→` Previous / Next step · `R` Replay · `F` Paper-only focus mode · `G` Cycle proportion grid (`Off` / `Thirds` / `Crosshair`)
 - **Zoom & Pan**: Pinch or use `Ctrl/⌘ + wheel` to zoom around the pointer. Tap 拖动平移 to switch from panning to rotation while zoomed. Arrow keys follow the active tool on a focused canvas. Use `+` / `-` / `0` to zoom in, zoom out or reset.
 - **Mobile**: Defaults to full-width paper view; tap `+` to zoom, drag to pan, tap the percentage readout to reset

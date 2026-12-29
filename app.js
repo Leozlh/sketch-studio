@@ -571,8 +571,9 @@
       }
       if (pointers.size > 1) return;
     }
-    if (drag || pinch || !e.isPrimary || !(camera || lesson.spheres || desk.zoomed())) return;
+    if (drag || pinch || !e.isPrimary || !(camera || lesson.spheres || desk.zoomed() || desk.measuring())) return;
     beginDrag(e.pointerId, point, desk.panning());
+    drag.canMeasure = desk.measuring();
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = e => {
@@ -585,6 +586,7 @@
       }
     }
     if (e.pointerId !== drag?.id) return;
+    if (!(camera || lesson.spheres || drag.pan)) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < 3) return;
@@ -631,7 +633,14 @@
       }
       return;
     }
-    if (e.pointerId === drag?.id) finishDrag();
+    if (e.pointerId === drag?.id) {
+      if (e.type==='pointerup' && drag.canMeasure && desk.measuring() && !drag.moved &&
+          Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3) {
+        desk.measureAt(e);
+        if (playing) pause();
+      }
+      finishDrag();
+    }
   }
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endDrag;
 
@@ -641,6 +650,12 @@
     if (document.querySelector('dialog[open]') || e.target.closest('input,select,textarea,button,[contenteditable]')) return;
     const key = e.key.toLowerCase();
     const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+    if (e.target===canvas && desk.measuring() && (key==='home' || (e.shiftKey && arrows[key]))) {
+      e.preventDefault();
+      if (playing) pause();
+      desk.moveMeasure(...(arrows[key] || [0,0]));
+      return;
+    }
     if (e.target === canvas && arrows[key] && (desk.zoomed() || camera || lesson.spheres)) {
       e.preventDefault();
       const [x, y] = arrows[key];

@@ -157,14 +157,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:
 }
 .paper-grid line {
   stroke: rgba(34, 96, 78, 0.34);
-  stroke-width: 0.35;
+  stroke-width: 0.75;
   vector-effect: non-scaling-stroke;
 }
-.paper-grid line.axis {
-  stroke: rgba(182, 64, 59, 0.42);
+.paper-grid line.axis, .classroom .paper-grid line.axis {
+  stroke: rgba(166, 52, 30, 0.8);
+  stroke-width: 1.15;
   stroke-dasharray: 4 3;
 }
 .classroom .paper-grid line { stroke: rgba(45, 58, 52, 0.32); }
+#paper-position {
+  position: absolute; z-index: 3; left: 8px; top: 8px; padding: 4px 8px;
+  border-radius: 4px; color: #7b2c1c; background: #fffdf3ee;
+  border: 1px solid #debba9; font-size: 12px; line-height: 1.35; font-variant-numeric: tabular-nums;
+  pointer-events: none; user-select: none; white-space: nowrap;
+}
+#paper-position.below { top: auto; bottom: 8px; }
+@media (max-width: 600px) {
+  #paper-position { left: 3px; top: 3px; font-size: 11px; padding: 2px 4px; }
+  #paper-position.below { bottom: 3px; }
+}
 #render-status, #notice {
   background: #1e302af2;
   color: white;
