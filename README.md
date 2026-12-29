@@ -44,7 +44,7 @@ Click any lesson below to jump straight into that view in the live workbench:
 
 | Lesson | Focus | Try This |
 | :--- | :--- | :--- |
-| [**青椒 · Bell Pepper**](https://leozlh.github.io/sketch-studio/#lesson=pepper&step=7) | 3D primitives → lobe sculpting → 2D contour | Drag to orbit the 3D solids, slide **合拢 / 拆开**, and open **画法对照** |
+| [**青椒 · Bell Pepper**](https://leozlh.github.io/sketch-studio/#lesson=pepper&step=7) | Additive and subtractive construction | Choose **减法 · 削外形** to carve a block. Move the section, enable **共面四点**, then press **平视截面** to align the eye with that plane. |
 | [**人脸 · Head & Features**](https://leozlh.github.io/sketch-studio/#lesson=face&step=12) | Cranial sphere, jaw block, and facial planes | Compare the 12-stage 3D sculpture against the 2D loomis-style block-in |
 | [**几何静物 · Geometric Still Life**](https://leozlh.github.io/sketch-studio/#lesson=still-life&step=14) | Multi-solid proportion & tangent points | Open the rotatable **3D 模型** dialog and inspect ground alignment |
 | [**柱锥穿插 · Cylinder-Cone Studio**](https://leozlh.github.io/sketch-studio/#lesson=cone-cross&step=10&dist=12) | Sighting, tilted ellipses & 6-stage shading | At step 10, move `dist` from `23` to `12` to watch the major axis tilt; steps 18–23 isolate tonal passes |
@@ -131,6 +131,7 @@ node scripts/e2e.js
 | [`still-life.js`](still-life.js) · [`model-view.js`](model-view.js) | Exact 3D geometric solids, projected ellipse axis solver & software z-buffer rasterizer |
 | [`hatching.js`](hatching.js) · [`sighting.js`](sighting.js) · [`classroom.js`](classroom.js) | Directional tonal hatching, thumb-span sighting poses & seated studio hand choreography |
 | [`sphere-studies.js`](sphere-studies.js) · [`study-comparison.js`](study-comparison.js) | Progressive 3D organic sculpting (`pepper`, `face`) and 3D↔2D milestone pairing |
+| [`pepper-carving.js`](pepper-carving.js) | Supporting planes, live horizontal mesh sections, coplanar landmarks and 2D negative-space exercises |
 | [`playback.js`](playback.js) · [`study-session.js`](study-session.js) · [`study-renderer.js`](study-renderer.js) | Unified chapter clock, pacing presets, `localStorage`/hash state & Web Worker orchestration |
 
 ---

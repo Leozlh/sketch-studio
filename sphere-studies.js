@@ -47,7 +47,7 @@ window.SphereStudies = (() => {
 
   const pose={};
   function reset(model){
-    Object.assign(pose,{yaw:model.id==='pepper'?-.53:-.62,pitch:model.id==='pepper'?.355:.055,spread:0});
+    Object.assign(pose,{yaw:model.id==='pepper'?-.53:-.62,pitch:model.id==='pepper'?.355:.055,spread:0,slice:.5,perspective:false,marks:false});
   }
   // Shared depth buffer. Shade vertices before interpolation so a change of
   // triangle at a pixel cannot switch the material of an entire patch.
@@ -57,7 +57,7 @@ window.SphereStudies = (() => {
   const pen=buffer.getContext('2d'),pixels=pen.createImageData(N,N);
   const depth=new Float64Array(N*N);
   const points=new Float64Array(240*170*6);
-  let ca,sa,cb,sb,scale,monochrome=false;
+  let ca,sa,cb,sb,scale,monochrome=false,focal=0;
   function triangle(a,b,c){
     const p=points,ax=p[a],ay=p[a+1],ux=p[b]-ax,uy=p[b+1]-ay,vx=p[c]-ax,vy=p[c+1]-ay;
     const det=ux*vy-uy*vx;
@@ -112,6 +112,14 @@ window.SphereStudies = (() => {
       p[i+3]=tint*(base[0]*(light+bounce)+rim*(monochrome?18:29)+windowLight);
       p[i+4]=tint*(base[1]*(light+(monochrome?.96:.82)*bounce)+rim*(monochrome?18:34)+windowLight);
       p[i+5]=tint*(base[2]*(light+(monochrome?.92:.68)*bounce)+rim*(monochrome?20:44)+(monochrome?4:10)*(1-key)+windowLight*.93);
+    }
+    // Shade in camera space first. z/(1-z/f) is affine in screen
+    // barycentrics (a scaled reciprocal depth), so occlusion remains exact.
+    if(focal)for(let i=0;i<(rows+1)*stride;i+=6){
+      const q=focal/(focal-p[i+2]);
+      p[i]=side+(p[i]-side)*q;
+      p[i+1]=side+(p[i+1]-side)*q;
+      p[i+2]*=q;
     }
     for(let j=0,i=0;j<rows;j++)for(let k=0;k<cols;k++,i+=6){
       const b=k===cols-1?i-stride+6:i+6;
@@ -252,6 +260,32 @@ window.SphereStudies = (() => {
     return skins[id]={cols,rows,vertices};
   }
 
+  function fruitPoint({x,y,z,s,c},a,row,grooves){
+    // The shoulders rise unequally. Grooves soften through the belly
+    // and draw in at the blossom end instead of cutting straight slots.
+    const radius=fruitRings[row][0];
+    const seam=(2*c*s)**6;
+    const turn=.043*sin(y*2.4)+.018*s;
+    const lobe=1+.023*s+.012*c+.012*cos(3*a+y*2);
+    const r=radius*(1.19-.055*(2*c*s)**4-(.11+.062*y*y)*seam)*lobe;
+    const X=mix(x,r*(s+c*turn),grooves);
+    const Z=mix(z,r*(c-s*turn),grooves);
+    const pole=min(1,radius*3);
+    const Y=y+pole*(.061*s-.029*c+(.09+.05*grooves-.118*grooves*seam)*Math.tanh(y*4));
+    const tone=1-grooves*(.21*seam+.28*bell(radius/.43)*smooth(y*3));
+    return [X,Y,Z,tone];
+  }
+
+  let carvingMesh;
+  function carving(){
+    if(!carvingMesh){
+      const {vertices,cols,rows}=skin('pepper');
+      const target=vertices.map((p,i)=>fruitPoint(p,(i%cols)*2*PI/cols,Math.floor(i/cols),1));
+      carvingMesh=PepperCarving.prepare(target,cols,rows);
+    }
+    return carvingMesh;
+  }
+
   function sculpt(id,time){
     const {cols,rows,vertices}=skin(id);
     const grooves=smooth(time-8),nose=smooth(time-9),eyes=smooth(time-10),mouth=smooth(time-11);
@@ -261,18 +295,7 @@ window.SphereStudies = (() => {
       const join=smooth((time-7-.48*(1-t))/.49);
       let X=x,Y=y,Z=z,tone=1;
       if(id==='pepper'){
-        // The shoulders rise unequally. Grooves soften through the belly
-        // and draw in at the blossom end instead of cutting straight slots.
-        const radius=fruitRings[Math.round(t*rows)][0];
-        const seam=(2*c*s)**6;
-        const turn=.043*sin(y*2.4)+.018*s;
-        const lobe=1+.023*s+.012*c+.012*cos(3*a+y*2);
-        const r=radius*(1.19-.055*(2*c*s)**4-(.11+.062*y*y)*seam)*lobe;
-        X=mix(x,r*(s+c*turn),grooves);
-        Z=mix(z,r*(c-s*turn),grooves);
-        const pole=min(1,radius*3);
-        Y+=pole*(.061*s-.029*c+(.09+.05*grooves-.118*grooves*seam)*Math.tanh(y*4));
-        tone-=grooves*(.21*seam+.28*bell(radius/.43)*smooth(y*3));
+        [X,Y,Z,tone]=fruitPoint(vertices[index-1],a,Math.round(t*rows),grooves);
       }else if(c>0){
         const u=abs(x),eye=(u-.318)/.19;
         const weight=smooth(c*3);
@@ -396,8 +419,38 @@ window.SphereStudies = (() => {
       for(let k=i;k<i+3;k++)data[k]=mix(a[k],b[k],amount);
     }
   }
-  function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size,plaster=false){
+  function carvedView(ctx,time,layers,yaw,x,y,size,plaster,showGuides){
+    const mesh=carving(),vertices=PepperCarving.sample(mesh,time);
+    // Fixed magnification fits the original block even when seen diagonally.
+    scale=.87*side/mesh.projectedRadius;
+    const distance=showGuides && pose.perspective ? PepperCarving.distance*scale : 0;
+    focal=distance;
+    pixels.data.fill(0);
+    depth.fill(-Infinity);
+    monochrome=plaster;
+    try{
+      let i=0;
+      surface(mesh.cols,mesh.rows,()=>vertices[i++],green,.88*smooth(time-5));
+      if(layers.stem!==false){
+        for(const p of solids.pepper)if(!isBody('pepper',p))renderPart('pepper',p,1,0,11);
+      }
+    }finally{monochrome=false;focal=0;}
+    pen.putImageData(pixels,0,0);
+    ctx.drawImage(buffer,x-size/2,y-size/2,size,size);
+    if(!showGuides)return;
+    const project=([u,v,w])=>{
+      const d=ca*w-sa*u,dx=(ca*u+sa*w)*scale,dy=(sb*d-cb*v)*scale;
+      const z=(sb*v+cb*d)*scale;
+      const q=distance?distance/(distance-z):1;
+      const visible=depth[Math.round(side+dy*q)*N+Math.round(side+dx*q)];
+      return {x:x+dx*q*size/N,y:y+dy*q*size/N,hidden:z*q<visible-3};
+    };
+    PepperCarving.guides(ctx,mesh,vertices,{yaw,slice:pose.slice,marks:pose.marks},layers,project,time);
+  }
+
+  function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size,plaster=false,showGuides=false){
     ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
+    if(model.carve)return carvedView(ctx,time,layers,yaw,x,y,size,plaster,showGuides);
     scale=193/(1+.56*spread);
     monochrome=!!plaster;
     try{
@@ -420,19 +473,21 @@ window.SphereStudies = (() => {
     const stamp=hidden?min(6,time):mix(time,min(6,time),smooth(pose.spread*2));
     const spread=time>6&&!hidden?max(0,pose.spread*2-1):pose.spread;
     const plaster=!!pose.plaster;
-    const key=[model.id,time,pose.yaw,pose.pitch,pose.spread,plaster,...model.layers.map(l=>layers[l.id]!==false)].join(',');
+    const key=[model.id,model.carve,pose.slice,pose.perspective,pose.marks,time,pose.yaw,pose.pitch,pose.spread,plaster,...model.layers.map(l=>layers[l.id]!==false)].join(',');
     if(key!==previous){
       SketchEngine.renderFrame(ctx,[],0,{},{});
       ctx.save();
       ctx.textAlign='center';
       ctx.fillStyle=model.id==='pepper'?'#285f4c':'#455d81';
       ctx.font='600 21px "PingFang SC", sans-serif';
-      const phase=inspection?'查看基本体':step<6?'组合':step===6?'切削':step===7?'融合':'塑形';
+      const phase=model.carve?(pose.perspective?'减法 · 透视':'减法 · 正投影'):inspection?'查看基本体':step<6?'组合':step===6?'切削':step===7?'融合':'塑形';
       ctx.fillText(inspection?phase:phase+'   /   '+current.title,560,63);
-      view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,340,620,plaster);
+      view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,model.carve?350:340,620,plaster,true);
       ctx.font='500 19px "PingFang SC", sans-serif';
       ctx.fillStyle='#42504d';
-      ctx.fillText(inspection?'合拢并打开全部图层，回到当前塑形进度':current.short,560,649);
+      const level=model.carve && layers.section!==false && abs(pose.pitch-PepperCarving.levelPitch(pose))<.0001;
+      const caption=level?'平视截面 · 等高点投影在同一直线上':current.short;
+      ctx.fillText(inspection?'合拢并打开全部图层，回到当前塑形进度':caption,560,649);
       ctx.restore();
       previous=key;
     }
@@ -443,5 +498,5 @@ window.SphereStudies = (() => {
     ctx.clearRect(0,0,size,size);
     view(ctx,model,i+1,{},-.55,model.id==='pepper'?.34:.08,0,size/2,size/2,size);
   }
-  return {models,pose,reset,draw,thumb};
+  return {models,pose,reset,draw,thumb,carving};
 })();

@@ -140,6 +140,74 @@ async function checkPosition(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+async function checkCarving(page, baseUrl) {
+  await page.goto(baseUrl + '/#lesson=pepper&step=8');
+  await waitIdle(page);
+  await page.click('[data-method="subtract"]');
+  await page.locator('.step-item').nth(3).click();
+  assert.equal(await page.textContent('#step-readout'), '步骤 4 / 6');
+  const canvas = page.locator('#sketch-canvas');
+  const frame = () => canvas.evaluate(c => c.toDataURL());
+  const initial = await frame();
+  await page.click('[data-projection="perspective"]');
+  assert.notEqual(await frame(), initial);
+  await page.click('#plane-marks');
+  await page.locator('#split-balls').fill('23');
+  await page.click('#level-slice');
+  const leveled = await frame();
+  assert(await page.evaluate(() => {
+    const p = SphereStudies.pose;
+    return p.slice === .23 && p.marks && p.perspective &&
+      Math.abs(Math.sin(p.pitch)*PepperCarving.distance-PepperCarving.sliceHeight(p.slice)) < 1e-8;
+  }));
+  await page.click('#btn-share');
+  const link = await page.inputValue('#share-link');
+  for (const param of ['method=subtract','marks=1','slice=0.23','projection=perspective']) assert(link.includes(param));
+  await page.keyboard.press('Escape');
+  await page.click('[data-method="add"]');
+  assert.equal(await page.textContent('#step-readout'), '步骤 8 / 11');
+  await page.click('[data-method="subtract"]');
+  assert.equal(await frame(), leveled);
+  await page.reload();
+  await waitIdle(page);
+  assert.equal(await frame(), leveled);
+  const section = page.locator('.layer-toggle').filter({ hasText: '水平截面' }).locator('input');
+  await section.uncheck();
+  assert(await page.isDisabled('#split-balls'));
+  await page.click('#btn-next');
+  assert(!(await section.isChecked()));
+  await section.check();
+  await page.click('#comparison-preview');
+  await page.locator('#comparison .model-switch button').filter({ hasText: '切肩部' }).click();
+  await page.click('#open-flat');
+  assert.equal(await page.textContent('#tip-title'), '第 2 步 · 切出两肩');
+  await page.click('#btn-export');
+  const [file] = await Promise.all([page.waitForEvent('download'),page.click('#btn-export-svg')]);
+  assert.equal(file.suggestedFilename(),'pepper-subtract-step2.svg');
+  const svg = fs.readFileSync(await file.path(),'utf8');
+  // The base64 paper texture can contain the literal substring 'NaN'.
+  assert(await page.evaluate(text => {
+    const doc = new DOMParser().parseFromString(text,'image/svg+xml');
+    doc.querySelector('image')?.remove();
+    return !doc.querySelector('parsererror') && doc.querySelector('path') !== null &&
+      doc.documentElement.textContent.includes('肩部留白') && !/NaN|Infinity/.test(doc.documentElement.outerHTML);
+  }, svg));
+  await page.click('#switch-mode');
+  assert.equal(await page.textContent('#step-readout'),'步骤 5 / 6');
+  await page.click('#switch-mode');
+  assert.equal(await page.textContent('#step-readout'),'步骤 2 / 6');
+  await page.goto(link);
+  await waitIdle(page);
+  assert.equal(await page.textContent('#step-readout'),'步骤 4 / 6');
+  assert.equal(await page.getAttribute('#plane-marks','aria-pressed'),'true');
+  for (const [width,height] of [[320,568],[390,844],[568,320],[844,390]]) {
+    await page.setViewportSize({ width, height });
+    await checkNoOverflow(page,'subtraction '+width);
+    assert(await page.locator('#pepper-view').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  }
+  await page.setViewportSize({width:1440,height:900});
+}
+
 async function checkTouch(browser, url) {
   const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   try {
@@ -191,7 +259,7 @@ async function checkTouch(browser, url) {
       if (m.type() === 'error') errors.push('console: ' + m.text());
       if (m.type() === 'warning') warnings.push('warning: ' + m.text());
     });
-    page.on('requestfailed', r => failed.push(r.url()));
+    page.on('requestfailed', r => failed.push(r.url() + ' ' + r.failure()?.errorText));
 
     // 1. Desktop 1440x900: all 6 lessons + new interactions
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -229,6 +297,7 @@ async function checkTouch(browser, url) {
     await checkLabels(page);
     await checkPosition(page);
     await checkTouch(browser, baseUrl);
+    await checkCarving(page, baseUrl);
 
     // Test deep link reload stability + PNG/SVG exports
     await page.goto(baseUrl + '/#lesson=cone-cross&step=10&dist=12');
@@ -258,6 +327,9 @@ async function checkTouch(browser, url) {
     const standalone = path.join(root, 'dist', 'Sketch-Studio-Standalone.html');
     if (fs.existsSync(standalone)) {
       await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(pathToFileURL(standalone).href + '#lesson=pepper&method=subtract&step=6&marks=1');
+      await waitIdle(page);
+      assert.equal(await page.textContent('#tip-title'), '第 6 步 · 刻出瓣沟');
       await page.goto(pathToFileURL(standalone).href + '#lesson=cone-cross&step=10&dist=12');
       await waitIdle(page);
       assert.equal(await page.textContent('#step-readout'), '步骤 10 / 23');
@@ -268,7 +340,7 @@ async function checkTouch(browser, url) {
     assert.deepEqual(errors, [], 'Unexpected console/page errors: ' + errors.join('; '));
     assert.deepEqual(warnings, [], 'Unexpected console warnings: ' + warnings.join('; '));
     assert.deepEqual(failed, [], 'Failed network requests: ' + failed.join('; '));
-    console.log('E2E checks passed: 6 lessons, plaster mode, grid overlay, wheel zoom, exports, mobile & standalone HTML');
+    console.log('E2E checks passed: 6 lessons, subtractive pepper, plaster mode, grid overlay, wheel zoom, exports, mobile & standalone HTML');
   } finally {
     await browser.close();
     server.close();

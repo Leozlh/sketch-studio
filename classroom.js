@@ -128,7 +128,9 @@ window.Classroom = (() => {
       changeView();
     };
     compact.addEventListener('change', () => {
-      if (preference === undefined) changeView();
+      // A new lesson can already reflect this breakpoint before the
+      // queued media event arrives. Keep its worker and camera intact.
+      if (preference === undefined && board.classList.contains('classroom') !== active()) changeView();
     });
 
     function prepare(ops, plaster) {

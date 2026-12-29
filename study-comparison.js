@@ -16,6 +16,13 @@ window.StudyComparison = (() => {
     ]
   };
 
+  const carvingPairs = [
+    ['定外框', 1, 1, '三维蓝框有深度，二维矩形量的是纸上的宽高。两边都把果柄留在果身范围以外。'],
+    ['切肩部', 4, 2, '肩部的斜面转到侧面还看得见。落到纸上，先比较上方两角空白的形状。'],
+    ['收果底', 3, 3, '降低水平截面，观察果底怎么收窄。纸上用两侧斜线控制底部宽度。'],
+    ['刻瓣沟', 6, 5, '外切线只能找到凸出的部分。回到果蒂和果底的凹口，找瓣沟从哪里开始。']
+  ];
+
   function setup(currentStep, openLesson) {
     const dialog = document.getElementById('comparison');
     const preview = document.getElementById('comparison-preview');
@@ -28,7 +35,7 @@ window.StudyComparison = (() => {
     sheet.width = SketchEngine.WIDTH;
     sheet.height = SketchEngine.HEIGHT;
     const ctx = sheet.getContext('2d');
-    let lesson, strokes, previewStrokes;
+    let lesson, strokes, previewStrokes, stages;
 
     function sketch(target, step, ops = strokes) {
       SketchEngine.renderFrame(ctx, ops, step, {}, {});
@@ -39,12 +46,13 @@ window.StudyComparison = (() => {
 
     function select(item) {
       lesson = item;
-      const available = !!pairs[lesson.id];
+      stages = lesson.carve ? carvingPairs : pairs[lesson.id];
+      const available = !!stages;
       preview.hidden = !lesson.spheres;
       button.hidden = !available || !!lesson.spheres;
       if (!available) return;
       // Long marginal captions belong to the full lesson, not the square proof.
-      strokes = OrganicLessons[lesson.id].build().filter(op => op.type !== 'label');
+      strokes = (lesson.carve ? PepperCarving.drawing : OrganicLessons[lesson.id]).build().filter(op => op.type !== 'label');
       previewStrokes = strokes.map(op => ({
         ...op,
         width: Math.max(2.6, (op.width || 1.4) * 1.8),
@@ -54,9 +62,9 @@ window.StudyComparison = (() => {
     }
 
     function show(index) {
-      const [, modelStep, paperStep, tip] = pairs[lesson.id][index];
+      const [, modelStep, paperStep, tip] = stages[index];
       [...controls.children].forEach((b, i) => b.setAttribute('aria-pressed', String(index === i)));
-      SphereStudies.thumb(solid, SphereStudies.models[lesson.id], modelStep - 1);
+      SphereStudies.thumb(solid, lesson.carve ? PepperCarving.model : SphereStudies.models[lesson.id], modelStep - 1);
       sketch(flat, paperStep);
       dialog.querySelector('p').textContent = tip;
       openSolid.textContent = '看三维第 ' + modelStep + ' 步';
@@ -67,15 +75,22 @@ window.StudyComparison = (() => {
 
     button.onclick = preview.onclick = () => {
       const step = currentStep();
-      const stages = pairs[lesson.id];
       controls.replaceChildren(...stages.map(([title], i) => {
         const b = document.createElement('button');
         b.textContent = title;
         b.onclick = () => show(i);
         return b;
       }));
-      const index = stages.findIndex(pair => pair[lesson.spheres ? 1 : 2] >= step);
-      show(index < 0 ? stages.length - 1 : index);
+      const key = lesson.spheres ? 1 : 2;
+      if (lesson.carve) {
+        // The carving cuts the bottom before the shoulders. The flat
+        // drawing does the opposite, so the two columns need not be sorted.
+        const nearest = stages.reduce((a,b) => Math.abs(b[key]-step) < Math.abs(a[key]-step) ? b : a);
+        show(stages.indexOf(nearest));
+      } else {
+        const index = stages.findIndex(pair => pair[key] >= step);
+        show(index < 0 ? stages.length - 1 : index);
+      }
       dialog.showModal();
     };
     return { select };

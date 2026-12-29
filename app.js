@@ -18,7 +18,7 @@
     pause();
     return active + 1;
   }, (id, flat, step) => {
-    loadLesson(id, { flat, step });
+    loadLesson(id, { flat, step, carve: lesson.carve });
     desk.returnToPaper();
   });
   const btnPlay = byId('btn-play');
@@ -127,6 +127,7 @@
       cb.onchange = () => {
         if (lesson.spheres) pause(false);
         layers[layer.id] = cb.checked;
+        if (layer.id === 'section') syncModelTools();
         draw();
       };
       const dot = document.createElement('span');
@@ -221,9 +222,9 @@
   // A split model or hidden solid is a paused inspection. Resume with the
   // intact model so every phase of the sculpture remains visible.
   function resumeSculpture() {
-    if (!lesson.spheres) return;
+    if (!lesson.spheres || lesson.carve) return;
     SphereStudies.pose.spread = 0;
-    split.value = 0;
+    syncModelTools();
     layerList.querySelectorAll('input').forEach((input, i) => {
       input.checked = layers[lesson.layers[i].id] = true;
     });
@@ -325,8 +326,9 @@
   }
 
   function loadLesson(id, options = {}) {
-    const state = session.read(id, options.flat);
-    const lessonToLoad = (!state.flat && SphereStudies.models[id]) || lessons[id];
+    const state = session.read(id, options.flat, options.carve);
+    const lessonToLoad = state.carve ? (state.flat ? PepperCarving.drawing : PepperCarving.model)
+      : (!state.flat && SphereStudies.models[id]) || lessons[id];
     if (!lessonToLoad) return;
     pause(false);
     save();
@@ -347,8 +349,12 @@
     desk.select(id);
     classroom.select(id);
     mode.hidden = !SphereStudies.models[id];
+    byId('pepper-view').hidden = !lesson.carve || !lesson.spheres;
+    byId('pepper-method').hidden = id !== 'pepper';
+    for (const btn of all('[data-method]'))
+      btn.setAttribute('aria-pressed', String((btn.dataset.method === 'subtract') === !!lesson.carve));
     comparisons.select(lesson);
-    mode.textContent = lesson.spheres ? '二维画法' : '三维拆解';
+    mode.textContent = lesson.spheres ? '二维画法' : lesson.carve ? '三维切形' : '三维拆解';
     document.querySelector('.sphere-tools').hidden = !lesson.spheres;
     document.querySelector('.presets').hidden = id !== 'cone-cross';
     board.classList.toggle('sphere-view', !!lesson.spheres);
@@ -361,7 +367,9 @@
       (lesson.isPerspective || lesson.spheres ? '方向键旋转，放大后平移' : '放大后用方向键平移'));
     if (lesson.spheres) {
       session.restorePose(lesson, options.shared ? options : state.pose);
-      split.value = Math.round(SphereStudies.pose.spread * 100);
+      byId('slider-start').textContent = lesson.carve ? '截面低' : '合拢';
+      byId('slider-end').textContent = lesson.carve ? '高' : '拆开';
+      split.setAttribute('aria-label', lesson.carve ? '水平截面高度' : '拆开基本形体');
       plasterMode.checked = !!SphereStudies.pose.plaster;
     }
     camera = lesson.isPerspective ? session.cameraFor(lesson, options.shared ? options : state.camera) : null;
@@ -381,6 +389,7 @@
     desk.ellipse(null);
     byId('tip-body').textContent = '';
     layerControls();
+    if (lesson.spheres) syncModelTools();
     prepare();
   }
 
@@ -397,17 +406,47 @@
   }
 
   desk.bindTabs(loadLesson);
+  for (const btn of all('[data-method]')) btn.onclick = () => {
+    const carve = btn.dataset.method === 'subtract';
+    if (carve === !!lesson.carve) return;
+    loadLesson('pepper', { carve, flat: !lesson.spheres });
+    desk.returnToPaper();
+  };
   mode.onclick = () => {
-    loadLesson(lesson.id, { flat: !!lesson.spheres });
+    loadLesson(lesson.id, { flat: !!lesson.spheres, carve: lesson.carve });
     desk.returnToPaper();
   };
   byId('open-model').onclick = () => {
     pause();
     showModel(camera, lesson.id === 'cone-cross');
   };
+  function inspectPepper(change) {
+    pause(false);
+    change(SphereStudies.pose);
+    syncModelTools();
+    draw();
+    save();
+    desk.returnToPaper();
+  }
+  for (const btn of all('[data-projection]')) btn.onclick = () => inspectPepper(pose => {
+    pose.perspective = btn.dataset.projection === 'perspective';
+  });
+  byId('plane-marks').onclick = () => inspectPepper(pose => { pose.marks = !pose.marks; });
+  byId('level-slice').onclick = () => inspectPepper(pose => { pose.pitch = PepperCarving.levelPitch(pose); });
+  function syncModelTools() {
+    const pose = SphereStudies.pose;
+    if (lesson.carve) {
+      byId('plane-marks').setAttribute('aria-pressed', String(pose.marks && layers.section));
+      byId('plane-marks').disabled = byId('level-slice').disabled = !layers.section;
+      for (const btn of all('[data-projection]'))
+        btn.setAttribute('aria-pressed', String((btn.dataset.projection === 'perspective') === pose.perspective));
+    }
+    split.value = Math.round((lesson.carve ? pose.slice : pose.spread) * 100);
+    split.disabled = !!lesson.carve && !layers.section;
+  }
   split.oninput = () => {
     pause(false);
-    SphereStudies.pose.spread = Number(split.value) / 100;
+    SphereStudies.pose[lesson.carve ? 'slice' : 'spread'] = Number(split.value) / 100;
     draw();
     save();
   };
@@ -417,7 +456,7 @@
   };
   byId('reset-view').onclick = () => {
     SphereStudies.reset(lesson);
-    split.value = 0;
+    syncModelTools();
     draw();
     save();
   };
@@ -669,7 +708,7 @@
   };
   byId('btn-export-png').onclick = async () => {
     byId('export-dialog').close();
-    const name = lesson.id + '-step' + (active + 1) + '.png';
+    const name = lesson.id + (lesson.carve ? '-subtract' : '') + '-step' + (active + 1) + '.png';
     const scale = lesson.spheres ? 1 : 2;
     const width = canvas.width * scale, height = canvas.height * scale;
     notify('正在生成 PNG…');
@@ -699,7 +738,7 @@
       ? '<svg xmlns="http://www.w3.org/2000/svg" ' + size + '><image ' + size + ' href="' + canvas.toDataURL() + '"/></svg>'
       : SketchEngine.exportSVG(ops, plan.sample(elapsed).position, layers, lesson.title,
         { realistic: lesson.id === 'cone-cross' });
-    download(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), lesson.id + '-step' + (active + 1) + '.svg');
+    download(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), lesson.id + (lesson.carve ? '-subtract' : '') + '-step' + (active + 1) + '.svg');
   };
 
   reduced.addEventListener('change', () => {

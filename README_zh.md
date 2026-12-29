@@ -24,12 +24,21 @@
 
 | 课程 | 试一试 | 直达链接 |
 | --- | --- | --- |
-| **青椒** | 拖动旋转 3D 体块，拉动「合拢/拆开」滑块，点「画法对照」比较三维与二维起稿 | [打开青椒课](https://leozlh.github.io/sketch-studio/#lesson=pepper&step=7) |
+| **青椒** | 在「加法 · 叠体块」和「减法 · 削外形」之间切换，对照截面与纸上留白 | [打开青椒课](https://leozlh.github.io/sketch-studio/#lesson=pepper&step=7) |
 | **人脸** | 从颅球、下颌块到五官曲面，对照 12 步三维雕刻与二维起稿 | [打开人脸课](https://leozlh.github.io/sketch-studio/#lesson=face&step=12) |
 | **几何静物** | 打开可旋转 3D 模型找切点，核对底座与圆柱共线前沿 | [打开几何静物课](https://leozlh.github.io/sketch-studio/#lesson=still-life&step=14) |
 | **柱锥穿插** | 第 10 步把视距从 23 调到 12，观察椭圆长轴倾斜变化；第 18–23 步分六步练习明暗与投影 | [打开椭圆示例](https://leozlh.github.io/sketch-studio/#lesson=cone-cross&step=10&dist=12) |
 | **方柱穿插** | 拖动画纸换视角，检查同组棱线如何收向左右灭点 VP1 / VP2 | [打开方柱穿插课](https://leozlh.github.io/sketch-studio/#lesson=geo-combo&step=5) |
 | **割圆法** | 降低视平线高度，观察上圆怎样一步步压成一条直线 | [打开割圆法课](https://leozlh.github.io/sketch-studio/#lesson=cut-circle&step=5) |
+
+## 用青椒练位置和透视
+
+1. 在青椒课里选「减法 · 削外形」。第一步先把果柄留在框外，比较果身的宽、高、深，再削竖棱、收底和切肩。蓝框在六步中保持不动。
+2. 在第三步把截面从中间移到底部，比较左图的宽、深百分比。它们沿原框的两组边测量，不随观察角度改变。
+3. 开启「共面四点」，在「正投影」和「透视」之间切换。A、B、C、D 等高，在纸上通常不等高。点「平视截面」观察四个点的投影排成一线，再移动截面看看发生了什么。
+4. 点「二维画法」，比较肩部和果底的三角形留白。先画长切线，接着用短线细分，最后补上切线够不到的凹口。二维稿是独立练习，和三维模型按教学阶段对照。
+
+加减法和二维、三维分别记进度。可在本地打开 [三维截面示例](index.html#lesson=pepper&method=subtract&step=6&projection=perspective&marks=1&slice=0.68) 或 [二维切角示例](index.html#lesson=pepper&method=subtract&mode=2d&step=3)。
 
 ## 视觉展示
 

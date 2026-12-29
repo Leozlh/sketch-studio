@@ -80,3 +80,23 @@ test('All referenced local scripts, stylesheets and assets exist on disk', () =>
     assert(fs.existsSync(path.join(root, rel)), 'Missing referenced file: ' + rel);
   }
 });
+
+test('Pepper carving has independent checkpoints and old links still open the additive lesson', () => {
+  const solid = { id:'pepper', spheres:true, carve:true };
+  const paper = { id:'pepper', carve:true };
+  session.restorePose(solid, { pitch:.14, slice:1.5, spread:.75, perspective:true, marks:true });
+  session.save(solid,{source:4},null,'guided',1,false);
+  session.save(paper,{source:2},null,'guided',1,false);
+  assert.equal(session.read('pepper').mark.source,2);
+  assert.equal(session.read('pepper',false).mark.source,4);
+  const route = session.route(new URL(session.link(solid,5),location.href).hash);
+  assert(route.carve && route.marks && route.perspective && !route.flat);
+  assert.equal(route.slice,1);
+  assert.equal(route.spread,undefined);
+  assert.equal(session.route('#lesson=pepper&step=5').carve,false);
+  assert.equal(session.route('#lesson=cone-cross&method=subtract').carve,undefined);
+  session.save(SphereStudies.models.pepper,{source:8},null,'guided',1,false);
+  assert.equal(session.read('pepper').mark.source,8);
+  assert.equal(session.read('pepper',false,true).mark.source,4);
+  assert.equal(session.read('pepper',true,true).mark.source,2);
+});

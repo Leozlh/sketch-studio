@@ -406,6 +406,15 @@ kbd { padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5d1; box-shado
 #model-view canvas:active { cursor: grabbing; }
 #model-view p { font-size: 13px; margin-bottom: 0; }
 .model-switch { margin: 12px 0; }
+#pepper-method, #pepper-view { margin: 0; }
+#pepper-view { padding: 0; background: transparent; border: 1px solid var(--line); }
+#plane-marks, #level-slice { border-left: 1px solid var(--line); }
+#pepper-view button { padding: 6px 0; min-height: 36px; white-space: nowrap; }
+#pepper-view button:nth-child(n+3) { flex: 1.4; }
+#plane-marks::before { content: "＋ "; }
+#plane-marks[aria-pressed="true"]::before { content: "✓ "; }
+#pepper-view [aria-pressed="true"] { color: var(--accent); background: var(--wash); box-shadow: none; }
+#pepper-method button { min-height: 34px; }
 
 @media (min-width: 1150px) and (min-height: 620px) {
   [data-study="still-life"]:not(.paper-only) .study-pair {

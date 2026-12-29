@@ -88,7 +88,7 @@
         </div>
         <div class="pencil-legend">
           <div class="sphere-tools" hidden>
-            <label>合拢 <input type="range" min="0" max="100" value="0" id="split-balls" aria-label="拆开基本形体"> 拆开</label>
+            <label><span id="slider-start">合拢</span> <input type="range" min="0" max="100" value="0" id="split-balls" aria-label="拆开基本形体"> <span id="slider-end">拆开</span></label>
             <label class="plaster-toggle"><input type="checkbox" id="plaster-mode">黑白石膏</label>
             <button id="reset-view" type="button">复位</button>
           </div>
@@ -176,6 +176,16 @@
             <h2 class="lesson-heading" id="lesson-title">青椒：基本图形概括</h2>
             <button id="switch-mode" class="ghost-btn" hidden>二维画法</button>
             <button id="open-model" class="ghost-btn" hidden>看 3D 模型</button>
+          </div>
+          <div id="pepper-method" class="model-switch" role="group" aria-label="青椒造型方法" hidden>
+            <button type="button" data-method="add">加法 · 叠体块</button>
+            <button type="button" data-method="subtract">减法 · 削外形</button>
+          </div>
+          <div id="pepper-view" class="model-switch" role="group" aria-label="青椒投影方式" hidden>
+            <button type="button" data-projection="parallel">正投影</button>
+            <button type="button" data-projection="perspective">透视</button>
+            <button type="button" id="plane-marks" aria-pressed="false" title="对照截面上的四个等高点">共面四点</button>
+            <button type="button" id="level-slice" title="将视点移到当前截面高度">平视截面</button>
           </div>
           <p class="lesson-lead" id="lesson-desc"></p>
           <div class="presets" role="group" aria-label="课程节奏" hidden>
@@ -311,6 +321,7 @@
   <script src="hatching.js"></script>
   <script src="classroom.js"></script>
   <script src="sighting.js"></script>
+  <script src="pepper-carving.js"></script>
   <script src="sphere-studies.js"></script>
   <script src="playback.js"></script>
   <script src="study-renderer.js"></script>
