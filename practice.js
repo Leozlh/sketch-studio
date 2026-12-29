@@ -35,7 +35,9 @@ window.Practice = (() => {
       const { cam, groups } = scene;
       const base = groups[0].map(cam.project);
       const tip = cam.project(groups[1].at(-1));
-      const foot = groups[2].map(cam.project).reduce((a,b) => a.y>b.y ? a : b);
+      const { base:center,u,v,r } = scene.solids[2];
+      const rim = PE.buildCuttingCircle(cam,center,u,v,r);
+      const foot = rim.circle.reduce((a,b) => a.y>b.y ? a : b);
       crop = [-130,0,1060];
       targets = [
         point(tip,'圆锥尖','比较锥尖到上边的距离，再检查它在底座上方的水平位置。'),

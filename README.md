@@ -50,7 +50,7 @@ Click any lesson below to jump straight into that view in the live workbench:
 | [**几何静物 · Geometric Still Life**](https://leozlh.github.io/sketch-studio/#lesson=still-life&step=14) | Multi-solid proportion & tangent points | Open the rotatable **3D 模型** dialog and inspect ground alignment |
 | [**柱锥穿插 · Cylinder-Cone Studio**](https://leozlh.github.io/sketch-studio/#lesson=cone-cross&step=10&dist=12) | Sighting, tilted ellipses & 6-stage shading | At step 10, move `dist` from `23` to `12` to watch the major axis tilt; steps 18–23 isolate tonal passes |
 | [**方柱穿插 · Two-Point Intersections**](https://leozlh.github.io/sketch-studio/#lesson=geo-combo&step=5) | Two-point convergence & piercing planes | Drag the drawing sheet to verify parallel edges converging to `VP1` / `VP2` |
-| [**割圆法 · Inscribed Perspective Circle**](https://leozlh.github.io/sketch-studio/#lesson=cut-circle&step=5) | Eight-point octagon cutting & eye-level shift | Lower eye height (`视平线高度`) to watch the top ellipse compress into a straight line |
+| [**割圆法 · Inscribed Perspective Circle**](https://leozlh.github.io/sketch-studio/#lesson=cut-circle&step=5) | Circular center projection and foreshortening | Change viewing distance in step 2 to compare the projected circle center with the ellipse center. Use **平视柱顶** in step 5 to see the upper ellipse collapse to a line. |
 
 ---
 

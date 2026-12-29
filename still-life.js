@@ -1534,6 +1534,7 @@
     const stepDefs = pierce ? classroomSteps : [...common, finish];
     return {
       id: pierce ? 'cone-cross' : 'still-life',
+      columnHeight: column.base.y + column.h,
       title: pierce ? '柱锥穿插 · 实景素描' : '几何静物 · 从整体到局部',
       desc: pierce
         ? '先量比例、找切点，再画出穿插处的交线。最后分六步铺明暗，观察窗光下的投影。'

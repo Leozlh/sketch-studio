@@ -221,13 +221,29 @@
     const d = Math.SQRT1_2;
     const diagCirclePts3 = [pt(-d, -d), pt(d, -d), pt(d, d), pt(-d, d)];
 
-    // Smooth projected circle (72 points)
-    const circle3 = [];
-    const segs = 72;
-    for (let i = 0; i < segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      circle3.push(pt(Math.cos(a), Math.sin(a)));
+    // Retain the eight construction contacts. On a horizontal ring, insert
+    // exact side, near and far contacts between the regular stroke samples.
+    // They depend only on the plan view, so both ends of a vertical cylinder
+    // keep matching vertices, even as one passes through the horizon.
+    const turn = 2 * Math.PI;
+    const angles = Array.from({length:72},(_,i)=>i*turn/72);
+    if (uAxis.y===0 && vAxis.y===0) {
+      const eye = sub(cam.camPos,center);
+      const x = dot(eye,uAxis), z = dot(eye,vAxis);
+      const distance = Math.hypot(x,z);
+      if (distance>r) {
+        // At a tangent the radius is perpendicular to the sight line.
+        const bearing = Math.atan2(z,x), offset = Math.acos(r/distance);
+        const toward = { x:-Math.sin(cam.yaw), y:0, z:Math.cos(cam.yaw) };
+        const nearest = Math.atan2(dot(toward,vAxis),dot(toward,uAxis));
+        for (const angle of [bearing-offset,bearing+offset,nearest,nearest+Math.PI]) {
+          const a = (angle+turn)%turn;
+          if (!angles.some(b=>Math.min(Math.abs(a-b),turn-Math.abs(a-b))<1e-10)) angles.push(a);
+        }
+        angles.sort((a,b)=>a-b);
+      }
     }
+    const circle3 = angles.map(a=>pt(Math.cos(a),Math.sin(a)));
 
     const sqCorners = sqCorners3.map(cam.project);
     const midpoints = midpoints3.map(cam.project);
@@ -236,7 +252,7 @@
     const circle = circle3.map(cam.project);
     const center2 = cam.project(c3);
 
-    // Determine screen-space leftmost & rightmost points of the ellipse for tangent vertical generators
+    // Left/right extrema anchor the vertical silhouette generators.
     let minIdx = 0;
     let maxIdx = 0;
     for (let i = 1; i < circle.length; i++) {
@@ -252,6 +268,7 @@
       octCorners,
       diagCirclePts,
       circle,
+      circle3,
       leftTangent: circle[minIdx],
       rightTangent: circle[maxIdx],
       leftIdx: minIdx,

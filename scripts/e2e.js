@@ -208,6 +208,46 @@ async function checkCarving(page, baseUrl) {
   await page.setViewportSize({width:1440,height:900});
 }
 
+async function checkEyeHeight(page,baseUrl) {
+  await page.setViewportSize({width:1280,height:720});
+  for (const [id,step,height] of [['geo-combo',4,1.88],['cone-cross',11,4.65],['still-life',12,3.36],['cut-circle',5,1.35]]) {
+    const eye = +(height+1).toFixed(2);
+    await page.goto(baseUrl+'/#lesson='+id+'&step='+step+'&eyeY='+eye+'&yawDeg=37&dist=14');
+    await waitIdle(page);
+    const stepLabel = await page.textContent('#step-readout');
+    const control = page.locator('#btn-level-cam');
+    const tip = page.locator('#ellipse-guide');
+    assert.equal(await page.textContent('#eye-relation'),'高于柱顶 1.00');
+    assert((await page.locator('#practice-open').boundingBox()).y<675,'practice inaccessible at '+id);
+    await control.click();
+    await waitIdle(page);
+    assert.equal(await page.inputValue('#ctrl-eye'),String(height));
+    assert.equal(await page.textContent('#eye-relation'),'与柱顶等高');
+    assert.equal(await control.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.textContent('#step-readout'),stepLabel);
+    if (id==='cut-circle') {
+      assert.match(await tip.getAttribute('aria-label'),/平视成线/);
+      assert.match(await page.textContent('#tip-body'),/收成了一条线/);
+    }
+    await page.locator('#ctrl-yaw').fill('31');
+    await waitIdle(page);
+    await control.click();
+    await waitIdle(page);
+    assert.equal(await page.inputValue('#ctrl-eye'),String(eye));
+    assert.equal(await page.inputValue('#ctrl-yaw'),'31');
+    assert.equal(await page.inputValue('#ctrl-dist'),'14');
+    assert.equal(await page.textContent('#step-readout'),stepLabel);
+  }
+  await page.locator('.step-item').nth(1).click();
+  for (const [dist,offset] of [[7.2,'9.4%'],[18,'3.8%']]) {
+    await page.locator('#ctrl-dist').fill(String(dist));
+    await waitIdle(page);
+    assert((await page.getAttribute('#ellipse-guide','aria-label')).includes(offset));
+    assert((await page.textContent('#tip-body')).includes(offset));
+  }
+  await page.setViewportSize({width:1440,height:900});
+}
+
 async function checkPractice(page,baseUrl) {
   await page.goto(baseUrl+'/#lesson=pepper&method=subtract&projection=perspective&slice=0.68&step=6');
   await waitIdle(page);
@@ -391,6 +431,7 @@ async function checkTouch(browser, url) {
     await checkTouch(browser, baseUrl);
     await checkCarving(page, baseUrl);
     await checkPractice(page,baseUrl);
+    await checkEyeHeight(page,baseUrl);
 
     // Test deep link reload stability + PNG/SVG exports
     await page.goto(baseUrl + '/#lesson=cone-cross&step=10&dist=12');

@@ -9,6 +9,7 @@
 
   const P = global.SketchEngine.PALETTE;
   const PE = global.PerspectiveEngine;
+  const columnHeight = 1.88, upperRingHeight = 1.35;
 
   // ===========================================================================
   // Lesson 2A: 几何组合全流程（两点透视 + 穿插体 + 割圆圆柱）
@@ -107,7 +108,7 @@
     // 2) Horizontal piercing beam along X (穿插横梁)
     const hB = { x0: -1.55, x1: 1.45, y0: 0.85, y1: 1.56, z0: -0.32, z1: 0.32 };
     // 3) Upright cylinder placed front-right (完整割圆法圆柱体)
-    const cyl = { cx: 2.55, cz: 1.32, r: 0.64, h: 1.88 };
+    const cyl = { cx: 2.55, cz: 1.32, r: 0.64, h: columnHeight };
 
     const vBox = PE.buildBox(cam, vB);
     const beamParts = PE.splitBeamAlongX(cam, vB, hB);
@@ -899,8 +900,8 @@
     faceShadow('gc-shadow-top', upper, far, 'top', 'y', hB.y1, [pillarMask, nearMask]);
     const cylinderMask = PE.hull(cylBot.circle.concat(cylTop.circle));
     const dark = cylBotArcs.front.filter((p) => {
-      const angle = (cylBot.circle.indexOf(p) * 2 * Math.PI) / cylBot.circle.length;
-      return Math.cos(angle) * light.x + Math.sin(angle) * light.z <= 0;
+      const surface = cylBot.circle3[cylBot.circle.indexOf(p)];
+      return (surface.x-cyl.cx)*light.x + (surface.z-cyl.cz)*light.z <= 0;
     });
     if (dark.length >= 2)
       push({
@@ -920,14 +921,7 @@
 
     const ground = (p) => cast(p, 'y', 0);
     const masks = [nearMask, pillarMask, PE.hull(far.p), cylinderMask];
-    const cylinderVerts = cylBot.circle.flatMap((_, i) => {
-      const angle = (2 * Math.PI * i) / cylBot.circle.length;
-      return [0, cyl.h].map((y) => ({
-        x: cyl.cx + cyl.r * Math.cos(angle),
-        y,
-        z: cyl.cz + cyl.r * Math.sin(angle),
-      }));
-    });
+    const cylinderVerts = cylBot.circle3.concat(cylTop.circle3);
     for (const verts of [vBox.verts, near.verts, far.verts, cylinderVerts]) {
       const points = PE.hull(verts.map(ground));
       push({
@@ -1006,7 +1000,7 @@
     // A second circle of equal radius, higher and closer to the horizon.
     const ccTop = PE.buildCuttingCircle(
       cam,
-      { x: 0, y: 1.35, z: 0 },
+      { x: 0, y: upperRingHeight, z: 0 },
       { x: 1, y: 0, z: 0 },
       { x: 0, y: 0, z: 1 },
       1.35,
@@ -1346,8 +1340,8 @@
       t1: 0.82,
       layer: 'final',
       type: 'polyline',
-      closed: cam.eyeY > 1.35,
-      points: cam.eyeY > 1.35 ? ccTop.circle : [ccTop.leftTangent, ccTop.rightTangent],
+      closed: cam.eyeY > upperRingHeight,
+      points: cam.eyeY > upperRingHeight ? ccTop.circle : [ccTop.leftTangent, ccTop.rightTangent],
       color: P.graphite,
       width: 2.6,
       roughness: 0.35,
@@ -1395,6 +1389,32 @@
     });
 
     const bounds = PE.screenBounds(ccBot.sqCorners.concat(ccTop.sqCorners));
+    // This circle is centered on the camera target. Its projected center
+    // and its image's symmetry center share x, but differ along y. Measure
+    // the gap on the rendered ring, independently of the diagonal crossing.
+    const bottom = PE.screenBounds(ccBot.circle);
+    const top = PE.screenBounds(ccTop.circle);
+    const symmetry = {x:(bottom.minX+bottom.maxX)/2,y:(bottom.minY+bottom.maxY)/2};
+    const offset = (symmetry.y-ccBot.center.y)/bottom.h;
+    // Round sub-pixel projection noise away before displaying a half-tie.
+    const percent = (Math.round(offset*1000+1e-9)/10).toFixed(1)+'%';
+    const centers = {kind:'centers',circle:ccBot.circle,corners:ccBot.sqCorners,
+      projected:ccBot.center,symmetry,bottom,offset,percent,
+      description:'底面椭圆中心在圆心投影下方，间距为椭圆高度的 '+percent+'。'};
+    const openings = [ccTop,ccBot].map(({circle},i)=>{
+      const box = i ? bottom : top;
+      const ratio = box.h/box.w;
+      const label = (i?'下圆':'上圆')+' · '+(box.h<1e-7?'平视成线':(ratio*100).toFixed(1)+'%');
+      return {circle,box,ratio,label};
+    });
+    ops.ellipses = {1:centers,3:centers,4:{kind:'openings',openings,
+      description:'椭圆高度相对宽度的比例。'+openings.map(o=>o.label).join('，')+'。'}};
+    ops.notes = {
+      1:[{at:1,text:'对角线交点 O 是圆心的投影。用它向两侧灭点连线找四个切点。'+centers.description}],
+      3:[{at:3,text:'顺着八个切点连圆弧，左右两端要圆转。椭圆上下边界的正中是 E。缩短视距，观察 O 和 E 的间距占比怎样变。'}],
+      4:[{at:4,text:'用高除以宽来比较开口。两个圆一样大，上圆离视平线更近。'+
+        (top.h<1e-7?'现在视点与柱顶等高，上圆收成了一条线。':'点「平视柱顶」，看上圆怎样收成一条线。')}]
+    };
     ops.practice = {
       bounds,
       points: [
@@ -1410,6 +1430,7 @@
   global.GeoLessons = {
     'geo-combo': {
       id: 'geo-combo',
+      columnHeight,
       title: '几何组合与两点透视',
       desc: '从取景框开始，先用两点透视立起主穿插方柱，再给右侧圆柱割圆。拖动画纸，观察同组棱线如何收向灭点。',
       isPerspective: true,
@@ -1453,8 +1474,9 @@
     },
     'cut-circle': {
       id: 'cut-circle',
+      columnHeight: upperRingHeight,
       title: '割圆法画圆与椭圆专题',
-      desc: '在透视方框里找切点，比较圆心的投影与椭圆中心。拖动视平线高度，观察上下两个圆的开口变化。',
+      desc: '在透视方框里找切点，比较圆心的投影与椭圆中心。拖动视点高度，观察上下两个圆的开口变化。',
       isPerspective: true,
       defaultCam: { yawDeg: 36, eyeY: 2.55, dist: 10.6 },
       layers: [
@@ -1487,7 +1509,7 @@
         {
           title: '视平线对比（上下两圆）',
           short: '离视平线越近，椭圆越扁',
-          tip: '两个圆在空间里一样大。上圆更靠近视平线，开口更窄。把视平线高度降到 1.35，看看上圆如何收成一条线。',
+          tip: '两个圆在空间里一样大。上圆更靠近视平线，开口更窄。点「平视柱顶」，看看上圆如何收成一条线。',
         },
       ],
       build: buildCutCircleFocusOps,

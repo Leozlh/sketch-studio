@@ -31,12 +31,13 @@
   const split = byId('split-balls');
   const plasterMode = byId('plaster-mode');
   const fields = { yawDeg: byId('ctrl-yaw'), eyeY: byId('ctrl-eye'), dist: byId('ctrl-dist') };
+  const levelCamera = byId('btn-level-cam');
   const paceButtons = all('[data-pace]');
 
   let lesson, camera, ops, plan, layers, pace, speed;
   let playing = false, elapsed = 0, stopAt = Infinity, lastTime, animation;
   let active = -1, lastSave = 0, pending = false, initial;
-  let drag, cameraFrame, settleTimer;
+  let drag, cameraFrame, settleTimer, previousHeight;
 
   function save() {
     if (!plan || initial) return;
@@ -58,10 +59,16 @@
     byId('val-yaw').textContent = Math.round(camera.yawDeg) + '°';
     byId('val-eye').textContent = camera.eyeY.toFixed(2);
     byId('val-dist').textContent = camera.dist.toFixed(1);
+    const delta = camera.eyeY - lesson.columnHeight;
+    const height = Math.abs(delta)<.005 ? '不足 0.01' : Math.abs(delta).toFixed(2);
+    byId('eye-relation').textContent = !delta ? '与柱顶等高' : (delta>0?'高于':'低于')+'柱顶 '+height;
+    levelCamera.setAttribute('aria-pressed',String(!delta));
+    levelCamera.title = !delta ? '恢复先前的视点高度' : '将视点调到圆柱顶面高度 '+lesson.columnHeight.toFixed(2);
   }
 
   function configureCamera() {
     const bounds = lesson.cameraLimits || {};
+    previousHeight = lesson.defaultCam.eyeY;
     fields.yawDeg.min = bounds.minYaw ?? 15;
     fields.yawDeg.max = bounds.yaw ?? 75;
     fields.eyeY.min = bounds.minEye ?? 1.35;
@@ -494,7 +501,9 @@
       status(true);
     }
     StudyRenderer.cancel();
-    camera = session.cameraFor(lesson, value);
+    const next = session.cameraFor(lesson, value);
+    if (next.eyeY===lesson.columnHeight && camera.eyeY!==next.eyeY) previousHeight = camera.eyeY;
+    camera = next;
     cameraFrame ??= requestAnimationFrame(previewCamera);
     clearTimeout(settleTimer);
     if (!drag) settleTimer = setTimeout(prepare, 130);
@@ -510,6 +519,12 @@
   }
   byId('btn-reset-cam').onclick = () => {
     changeCamera(lesson.defaultCam);
+    syncCamera();
+    prepare();
+  };
+  levelCamera.onclick = () => {
+    const eyeY = camera.eyeY===lesson.columnHeight ? previousHeight : lesson.columnHeight;
+    changeCamera({ ...camera,eyeY });
     syncCamera();
     prepare();
   };

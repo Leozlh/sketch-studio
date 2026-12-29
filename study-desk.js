@@ -237,12 +237,10 @@ window.StudyDesk = (() => {
     const proof = document.getElementById('ellipse-guide');
     proof.hidden = !shape;
     if (!shape) return;
+    proof.setAttribute('aria-label',shape.description || '当前视角的椭圆长轴、外框对角线与切点');
     const ctx = proof.getContext('2d');
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 300, 108);
-    const { rect, center, circle, axes, cuts } = shape;
-    const scale = Math.min(166 / (rect[1].x - rect[0].x), 88 / (rect[2].y - rect[0].y));
-    const at = p => [94 + (p.x - center.x) * scale, 54 + (p.y - center.y) * scale];
     function stroke(points, color, width, dash = []) {
       ctx.beginPath();
       ctx.setLineDash(dash);
@@ -251,15 +249,69 @@ window.StudyDesk = (() => {
       for (const [x, y] of points) ctx.lineTo(x, y);
       ctx.stroke();
     }
-    function dot(x, y) {
+    function dot(x, y, color = '#b4432b', radius = 2.3) {
       ctx.beginPath();
-      ctx.arc(x, y, 2.3, 0, 2 * Math.PI);
-      ctx.fillStyle = '#b4432b';
+      ctx.arc(x, y, radius, 0, 2 * Math.PI);
+      ctx.fillStyle = color;
       ctx.fill();
     }
     const major = '#086952', ink = '#243431', gray = '#8c948d';
     ctx.font = '12px system-ui, sans-serif';
     ctx.fillStyle = ink;
+    ctx.textAlign = 'left';
+    if (shape.kind === 'centers') {
+      const {corners,circle,bottom,projected,symmetry,offset} = shape;
+      const box = PerspectiveEngine.screenBounds(corners);
+      const k = Math.min(142/box.w,88/box.h);
+      const map = p => [78+(p.x-box.minX-box.w/2)*k,54+(p.y-box.minY-box.h/2)*k];
+      const red = '#b4432b';
+      stroke([...corners,corners[0]].map(map),'#7794a6',1);
+      for (let i=0;i<2;i++) stroke([corners[i],corners[i+2]].map(map),gray,1,[4,3]);
+      stroke([...circle,circle[0]].map(map),ink,1.5);
+      const [x,y] = map(symmetry), half = k*bottom.h/8;
+      const top = map(projected)[1];
+      // A ruler magnifies the middle quarter of the vertical diameter, so
+      // very small offsets can be read without exaggerating the ellipse.
+      ctx.fillStyle = '#e0ede5';
+      ctx.fillRect(163,12,20,84);
+      for (const sign of [-1,1]) stroke([[x+5,y+sign*half],[163,54+sign*42]],gray,.8,[3,3]);
+      dot(x,y,major,3);
+      dot(x,top,red,2);
+      const row = 54-336*offset;
+      stroke([[163,row],[187,row]],red,1.5);
+      stroke([[163,54],[187,54]],major,1.5);
+      dot(173,row,red);
+      dot(173,54,major);
+      ctx.fillStyle = red;
+      ctx.fillText('O  圆心投影',193,Math.min(row+4,36));
+      ctx.fillStyle = major;
+      ctx.fillText('E  椭圆中心',193,62);
+      ctx.fillStyle = ink;
+      ctx.fillText('间距占高 '+shape.percent,193,90);
+      return;
+    }
+    if (shape.kind === 'openings') {
+      const k = Math.min(...shape.openings.flatMap(o=>[130/o.box.w,65/o.box.h]));
+      ctx.textAlign = 'center';
+      for (const [i,{circle,box,label}] of shape.openings.entries()) {
+        const cx = 75+i*150, cy = 42;
+        const map = p => [cx+(p.x-box.minX-box.w/2)*k,cy+(p.y-box.minY-box.h/2)*k];
+        const w = k*box.w/2, h = k*box.h/2;
+        if (h>0) {
+          stroke([[cx-w,cy-h],[cx+w,cy-h],[cx+w,cy+h],[cx-w,cy+h],[cx-w,cy-h]],gray,1,[4,3]);
+          stroke([...circle,circle[0]].map(map),ink,1.5);
+          stroke([[cx,cy-h],[cx,cy+h]],major,1.5);
+        } else stroke([[cx-w,cy],[cx+w,cy]],ink,1.8);
+        dot(cx,cy-h,major);
+        dot(cx,cy+h,major);
+        ctx.fillStyle = major;
+        ctx.fillText(label,cx,96);
+      }
+      return;
+    }
+    const { rect, center, circle, axes, cuts } = shape;
+    const scale = Math.min(166 / (rect[1].x - rect[0].x), 88 / (rect[2].y - rect[0].y));
+    const at = p => [94 + (p.x - center.x) * scale, 54 + (p.y - center.y) * scale];
     if (!circle) {
       stroke(rect.slice(0, 2).map(at), ink, 2);
       rect.slice(0, 2).forEach(p => dot(...at(p)));

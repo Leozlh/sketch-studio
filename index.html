@@ -195,6 +195,28 @@
           </div>
         </div>
 
+        <div class="inspector-section" id="perspective-panel" hidden>
+          <div class="section-label-row">
+            <h3 class="section-label">两点透视</h3>
+            <span id="eye-relation"></span>
+            <button class="text-btn" id="btn-level-cam" aria-pressed="false">平视柱顶</button>
+            <button class="text-btn" id="btn-reset-cam">复位</button>
+          </div>
+
+          <label class="slider-row">
+            <span>水平偏转角 <strong id="val-yaw">34°</strong></span>
+            <input type="range" id="ctrl-yaw" min="15" max="75" step="1" value="34" />
+          </label>
+          <label class="slider-row">
+            <span>视点高度 <strong id="val-eye">2.95</strong></span>
+            <input type="range" id="ctrl-eye" aria-describedby="eye-relation" min="1.35" max="4.4" step="0.01" value="2.95" />
+          </label>
+          <label class="slider-row">
+            <span>视距<strong id="val-dist">11.0</strong></span>
+            <input type="range" id="ctrl-dist" min="7.2" max="18.0" step="0.2" value="11.0" />
+          </label>
+        </div>
+
         <div class="inspector-section tip-card" id="current-tip">
           <div class="section-label-row">
             <h3 class="tip-title" id="tip-title" aria-live="polite">本步要点</h3>
@@ -212,26 +234,6 @@
             <label class="layer-toggle"><input id="step-stop" type="checkbox">每步停笔</label>
           </div>
           <ol class="step-list" id="step-list"></ol>
-        </div>
-
-        <div class="inspector-section" id="perspective-panel" hidden>
-          <div class="section-label-row">
-            <h3 class="section-label">两点透视参数</h3>
-            <button class="text-btn" id="btn-reset-cam">复位</button>
-          </div>
-
-          <label class="slider-row">
-            <span>水平偏转角 <strong id="val-yaw">34°</strong></span>
-            <input type="range" id="ctrl-yaw" min="15" max="75" step="1" value="34" />
-          </label>
-          <label class="slider-row">
-            <span>视平线高度 <strong id="val-eye">2.95</strong></span>
-            <input type="range" id="ctrl-eye" min="1.35" max="4.4" step="0.05" value="2.95" />
-          </label>
-          <label class="slider-row">
-            <span>视距（灭点宽窄）<strong id="val-dist">11.0</strong></span>
-            <input type="range" id="ctrl-dist" min="7.2" max="18.0" step="0.2" value="11.0" />
-          </label>
         </div>
 
         <div class="inspector-section">
