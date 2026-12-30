@@ -98,6 +98,10 @@ Download **`Sketch-Studio-Standalone.html`** (one self-contained HTML file with 
 
 ## Controls & Exports
 
+In the portrait and four geometry lessons, select **定位分解** or press **L** with the paper focused. Step through the current construction, zoom out with 看整体, or use 自己试 to place the next point without the underdrawing. Press Enter to check it. The red dashed segment leads back to a guide and the green segment follows that guide to the target. 修正 keeps the original point for another attempt. The construction uses a separate camera and leaves playback paused.
+
+Try [the cone and cylinder](index.html#lesson=cone-cross&step=16) to follow two intersection loops through a horizontal slice. In [the 3D portrait](index.html#lesson=face&step=12&probe=eyes&projection=perspective&pitch=0.32), compare three equal-height samples while tilting the model. Select 平视截面 to put the camera at section height. The separate 2D portrait uses measurements from its own drawing.
+
 With the crosshair grid active, tap a point on the drawing to pause and measure its position from the left and top as percentages of the full sheet. Focus the paper and use Shift with the arrow keys to adjust the mark or Home to center it. The mark stays on the sheet through zooming and panning. It is excluded from exports.
 
 - **Playback**: `Space` Play / Pause · `←` / `→` Previous / Next step · `R` Replay · `F` Paper-only focus mode · `G` Cycle proportion grid (`Off` / `Thirds` / `Crosshair`)
@@ -135,6 +139,8 @@ node scripts/e2e.js
 | [`hatching.js`](hatching.js) · [`sighting.js`](sighting.js) · [`classroom.js`](classroom.js) | Directional tonal hatching, thumb-span sighting poses & seated studio hand choreography |
 | [`sphere-studies.js`](sphere-studies.js) · [`study-comparison.js`](study-comparison.js) | Progressive 3D organic sculpting (`pepper`, `face`) and 3D↔2D milestone pairing |
 | [`pepper-carving.js`](pepper-carving.js) | Supporting planes, live horizontal mesh sections, coplanar landmarks and 2D negative-space exercises |
+| [`face-section.js`](face-section.js) | Live mesh cuts, plan view, visibility and camera leveling for three portrait heights |
+| [`placement.js`](placement.js) · [`placement-lessons.js`](placement-lessons.js) · [`placement-view.js`](placement-view.js) | Paper coordinates, chapter-specific diagrams, local camera and guided point corrections |
 | [`practice.js`](practice.js) | Reference crops, projection drills and point feedback. Each four-point round reports the mean first-attempt distance as a percentage of sheet width. Closing the dialog clears attempts. |
 | [`playback.js`](playback.js) · [`study-session.js`](study-session.js) · [`study-renderer.js`](study-renderer.js) | Unified chapter clock, pacing presets, `localStorage`/hash state & Web Worker orchestration |
 
