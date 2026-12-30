@@ -49,7 +49,7 @@
     pending = busy;
     board.setAttribute('aria-busy', String(busy));
     byId('render-status').hidden = !busy || lesson.id !== 'cone-cross';
-    for (const el of all('.transport button, #timeline, #speed-select, #repeat-step, #practice-open, #btn-share, #btn-export, #open-model, [data-pace]'))
+    for (const el of all('.transport button, #timeline, #speed-select, #repeat-step, #practice-open, #place-open, #btn-share, #btn-export, #open-model, [data-pace]'))
       el.disabled = busy;
     steps.inert = layerList.inert = busy;
   }
@@ -334,6 +334,7 @@
 
   function loadLesson(id, options = {}) {
     if (byId('practice').open) byId('practice').close();
+    if (byId('placement').open) byId('placement').close();
     const state = session.read(id, options.flat, options.carve);
     const lessonToLoad = state.carve ? (state.flat ? PepperCarving.drawing : PepperCarving.model)
       : (!state.flat && SphereStudies.models[id]) || lessons[id];
@@ -359,6 +360,7 @@
     mode.hidden = !SphereStudies.models[id];
     byId('pepper-view').hidden = !lesson.carve || !lesson.spheres;
     byId('pepper-method').hidden = id !== 'pepper';
+    byId('place-open').hidden = id === 'pepper';
     for (const btn of all('[data-method]'))
       btn.setAttribute('aria-pressed', String((btn.dataset.method === 'subtract') === !!lesson.carve));
     comparisons.select(lesson);
@@ -414,6 +416,16 @@
   }
 
   const openPractice = Practice.setup();
+  const openPlacement = PlacementView.setup();
+  byId('place-open').onclick = () => {
+    if (pending || !plan || lesson.id==='pepper') return;
+    pause();
+    cancelGesture();
+    const chapter = plan.chapters[active];
+    // The last drawing step can expand into several shading chapters.
+    // Its final shadow is a useful time to revisit the contact plane.
+    openPlacement(lesson,camera,chapter.phase === 5 ? 2 : chapter.source+1);
+  };
   byId('practice-open').onclick = () => {
     if (pending || !plan) return;
     pause();
@@ -671,6 +683,7 @@
       ' ': togglePlay, arrowleft: previous, arrowright: next, r: replay,
       f: () => document.querySelector('.study-focus').click(),
       g: () => desk.cycleGrid(), p: () => byId('practice-open').click(),
+      l: () => byId('place-open').click(),
       '+': () => desk.zoom(1), '=': () => desk.zoom(1), '-': () => desk.zoom(-1), '0': () => desk.zoom(0)
     };
     if (!Object.hasOwn(shortcuts, key)) return;

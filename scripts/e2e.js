@@ -357,6 +357,100 @@ async function checkPractice(page,baseUrl) {
   assert.equal(await frame(),initial,'practice changed current lesson');
 }
 
+async function checkPlacement(page,baseUrl) {
+  const paper=page.locator('#place-paper'), dialog=page.locator('#placement');
+  const active=()=>page.inputValue('#place-topic');
+  const snapshot=()=>page.evaluate(()=>['timeline','ctrl-yaw','ctrl-eye','ctrl-dist'].map(id=>
+    document.getElementById(id).value).concat(document.getElementById('tip-title').textContent));
+  const select=id=>page.selectOption('#place-topic',id);
+  for (const [route,topic] of [['face&mode=2d&step=4','eyes'],['face&step=3','jaw'],
+    ['still-life&step=2','table'],['geo-combo&step=3','seam'],['cut-circle&step=1','square'],
+    ['cone-cross&step=5','axis']]) {
+    await page.goto(baseUrl+'/#lesson='+route);
+    await waitIdle(page);
+    await page.click('#place-open');
+    assert.equal(await active(),topic);
+    // Walk every SVG state, including the unassisted and corrected views.
+    const failed=await dialog.evaluate(d=>{
+      const menu=d.querySelector('select');
+      const order=Array.from(menu.options,o=>o.value);
+      const paper=d.querySelector('#place-paper');
+      const bad=[];
+      for (const id of order) {
+        menu.value=id;
+        menu.dispatchEvent(new Event('change'));
+        for (const button of d.querySelectorAll('#place-stages button')) {
+          button.click();
+          if (!paper.querySelector('.place-front path') || /NaN|Infinity/.test(paper.innerHTML)) bad.push(id);
+        }
+        d.querySelector('#place-try').click();
+        if (paper.querySelector('.place-ghost path')) bad.push(id+' leaked the drawing');
+        d.querySelector('[data-shift]').click();
+        d.querySelector('#place-next').click();
+        if (!paper.querySelector('.pin-target')) bad.push(id+' missing result');
+        d.querySelector('#place-try').click();
+      }
+      return bad;
+    });
+    assert.deepEqual(failed,[]);
+    await page.keyboard.press('Escape');
+  }
+  await page.goto(baseUrl+'/#lesson=cone-cross&step=16');
+  await waitIdle(page);
+  const before=await snapshot();
+  await page.locator('#sketch-canvas').focus();
+  await page.keyboard.press('l');
+  assert.equal(await active(),'joint');
+  await page.click('#place-stages button:nth-child(3)');
+  const count=()=>paper.locator('.place-pin').count();
+  assert.equal(await count(),4);
+  await page.focus('#place-slice');
+  await page.keyboard.press('End');
+  assert.equal(await count(),2);
+  await page.click('#place-level');
+  assert(await page.isDisabled('#place-try'));
+  await page.click('#place-level');
+  assert(!await page.isDisabled('#place-try'));
+  await page.click('#place-reset');
+  assert.equal(await count(),4);
+  await page.uncheck('#place-reference');
+  assert.equal(await paper.locator('.place-ghost path').count(),0);
+  await page.check('#place-whole');
+  await select('cone');
+  await page.click('#place-try');
+  assert(await page.isDisabled('#place-next'));
+  for (const [i,[width,height]] of [[390,844],[844,390],[320,568]].entries()) {
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(50);
+    const xy=await paper.evaluate((svg,i)=>{
+      const id='cone-cross', l=StudioLessons[id];
+      const t=PlacementLessons.build(id,l.defaultCam).topics.find(t=>t.id==='cone');
+      const {width,height}=svg.viewBox.baseVal;
+      const p=Placement.viewBox(t.focus,width,height).toView(t.trials[i].target);
+      const q=new DOMPoint(p.x,p.y).matrixTransform(svg.getScreenCTM());
+      return [q.x,q.y];
+    },i);
+    await page.mouse.click(...xy);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    assert.match(await page.textContent('#place-answer'),/已对准/);
+    assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1 && d.scrollHeight<=d.clientHeight+1));
+    await page.click('#place-next');
+  }
+  assert(await page.isVisible('#place-stages'));
+  await page.click('#place-adjust');
+  assert(await page.isVisible('#place-eye'));
+  await page.focus('#place-yaw');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:1440,height:900});
+  // Restoring the classroom also restores its timed observation pauses.
+  await page.waitForFunction(()=>document.querySelector('.board-area').classList.contains('classroom'));
+  await waitIdle(page);
+  assert.deepEqual(await snapshot(),before,'examining a plane changed the drawing');
+}
+
 async function checkTouch(browser, url) {
   const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   try {
@@ -406,6 +500,14 @@ async function checkTouch(browser, url) {
       const bar = await page.locator('.transport').boundingBox();
       assert(bar.y + bar.height <= height + 1, 'playback outside viewport at ' + width);
     }
+    await page.goto(url+'/#lesson=still-life&step=3');
+    await waitIdle(page);
+    await page.tap('#place-open');
+    await page.tap('#place-try');
+    await page.tap('#place-paper');
+    await page.tap('[data-shift="ArrowRight"]');
+    await page.tap('#place-next');
+    assert(await page.isVisible('#place-paper .pin-target'));
   } finally { await page.close(); }
 }
 
@@ -471,6 +573,7 @@ async function checkTouch(browser, url) {
     await checkCarving(page, baseUrl);
     await checkPractice(page,baseUrl);
     await checkEyeHeight(page,baseUrl);
+    await checkPlacement(page,baseUrl);
 
     // Test deep link reload stability + PNG/SVG exports
     await page.goto(baseUrl + '/#lesson=cone-cross&step=10&dist=12');
@@ -514,6 +617,11 @@ async function checkTouch(browser, url) {
       assert.equal(await page.textContent('#step-readout'), '步骤 10 / 23');
       assert.equal(await page.textContent('#val-dist'), '12.0');
       assert.equal(await page.evaluate(() => document.getElementById('ellipse-guide').hidden), false);
+      await page.click('#place-open');
+      assert.equal(await page.inputValue('#place-topic'),'base-rim');
+      await page.selectOption('#place-topic','joint');
+      assert(await page.isVisible('#place-inset'));
+      await page.keyboard.press('Escape');
     }
 
     assert.deepEqual(errors, [], 'Unexpected console/page errors: ' + errors.join('; '));

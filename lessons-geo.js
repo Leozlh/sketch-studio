@@ -73,23 +73,7 @@
     return ops;
   }
 
-  function buildGeoComboOps(camParams) {
-    const ops = [];
-    const push = op => addStroke(ops, op);
-    const pushRect = (base) => {
-      const { x, y, w, h, t0 = 0, t1 = 1, id, ...style } = base;
-      const dt = (t1 - t0) / 4;
-      const edges = [
-        [x, y, x + w, y],
-        [x, y + h, x + w, y + h],
-        [x, y, x, y + h],
-        [x + w, y, x + w, y + h],
-      ];
-      edges.forEach(([x1, y1, x2, y2], i) =>
-        push({ ...style, id: `${id}-${i}`, type: 'line', x1, y1, x2, y2, t0: t0 + dt * i, t1: t0 + dt * (i + 1) }),
-      );
-    };
-
+  function comboGeometry(camParams) {
     // Classic balanced 2-point perspective where both VP1 & VP2 are clearly readable
     const cam = PE.createCamera({
       yawDeg: camParams.yawDeg,
@@ -128,6 +112,27 @@
       { x: 0, y: 0, z: 1 },
       cyl.r,
     );
+    return { cam, vB, hB, cyl, vBox, beamParts, seams, cylBot, cylTop };
+  }
+
+  function buildGeoComboOps(camParams) {
+    const ops = [];
+    const push = op => addStroke(ops, op);
+    const pushRect = (base) => {
+      const { x, y, w, h, t0 = 0, t1 = 1, id, ...style } = base;
+      const dt = (t1 - t0) / 4;
+      const edges = [
+        [x, y, x + w, y],
+        [x, y + h, x + w, y + h],
+        [x, y, x, y + h],
+        [x + w, y, x + w, y + h],
+      ];
+      edges.forEach(([x1, y1, x2, y2], i) =>
+        push({ ...style, id: `${id}-${i}`, type: 'line', x1, y1, x2, y2, t0: t0 + dt * i, t1: t0 + dt * (i + 1) }),
+      );
+    };
+
+    const { cam, vB, hB, cyl, vBox, beamParts, seams, cylBot, cylTop } = comboGeometry(camParams);
     const cylBotArcs = PE.splitHorizontalCircleFrontBack(cylBot.circle);
     const cylTopArcs = PE.splitHorizontalCircleFrontBack(cylTop.circle);
 
@@ -972,10 +977,7 @@
   // ===========================================================================
   // Lesson 2B: 割圆法画圆与椭圆专题放大 (Square -> Diagonals -> Tangents -> Octagon -> Smooth Ellipse)
   // ===========================================================================
-  function buildCutCircleFocusOps(camParams) {
-    const ops = [];
-    const push = op => addStroke(ops, op);
-
+  function cutGeometry(camParams) {
     // Fit the nearest bottom corner while keeping the horizon and both VPs coherent.
     const angle = (camParams.yawDeg * Math.PI) / 180;
     const closest = camParams.dist - 1.35 * (Math.sin(angle) + Math.cos(angle));
@@ -1006,6 +1008,14 @@
       1.35,
     );
 
+    return { cam, ccBot, ccTop };
+  }
+
+  function buildCutCircleFocusOps(camParams) {
+    const ops = [];
+    const push = op => addStroke(ops, op);
+
+    const { cam, ccBot, ccTop } = cutGeometry(camParams);
     // Horizon line reference
     push({
       id: 'cc-hl',
@@ -1470,6 +1480,7 @@
           tip: '辅助线退淡，把最前方的轮廓棱线加重加实（近实远虚）。最后按左前上方主光给暗面与桌面投影铺一层单向轻排线，体量感就稳稳立住了。',
         },
       ],
+      geometry: comboGeometry,
       build: buildGeoComboOps,
     },
     'cut-circle': {
@@ -1512,6 +1523,7 @@
           tip: '两个圆在空间里一样大。上圆更靠近视平线，开口更窄。点「平视柱顶」，看看上圆如何收成一条线。',
         },
       ],
+      geometry: cutGeometry,
       build: buildCutCircleFocusOps,
     },
   };

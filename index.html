@@ -221,6 +221,7 @@
         <div class="inspector-section tip-card" id="current-tip">
           <div class="section-label-row">
             <h3 class="tip-title" id="tip-title" aria-live="polite">本步要点</h3>
+            <button id="place-open" class="text-btn" aria-haspopup="dialog" title="本课定位分解 (L)" hidden>定位分解</button>
             <button class="text-btn" id="repeat-step">重看本步</button>
           </div>
           <canvas id="ellipse-guide" width="600" height="216" hidden aria-label="当前视角的椭圆长轴、外框对角线与切点"></canvas>
@@ -245,6 +246,74 @@
       </aside>
     </main>
   </div>
+
+  <dialog id="placement" aria-labelledby="place-title">
+    <div class="place-heading">
+      <h2 id="place-title">定位分解</h2>
+      <select id="place-topic" aria-label="选择要定位的部位"></select>
+      <button class="close" aria-label="退出定位分解" data-close>×</button>
+    </div>
+    <div class="place-layout">
+      <div class="place-desk">
+        <svg id="place-paper" tabindex="0" role="group" aria-label="分步作图" aria-describedby="place-instruction"></svg>
+      </div>
+      <div class="place-panel">
+        <div id="place-stages" role="group" aria-label="分解步骤"></div>
+        <div class="place-reading" aria-live="polite">
+          <h3 id="place-name"></h3>
+          <p id="place-instruction"></p>
+        </div>
+        <figure id="place-small" hidden>
+          <svg id="place-inset" role="img" aria-labelledby="place-caption"></svg>
+          <figcaption id="place-caption"></figcaption>
+        </figure>
+        <div id="place-controls">
+          <div class="section-label-row">
+            <strong>试调视角</strong>
+            <button id="place-level" class="text-btn" hidden>平视此面</button>
+            <button id="place-reset" class="text-btn">恢复原视角</button>
+          </div>
+          <label id="place-section" class="slider-row" hidden>
+            <span>截面高度 <strong id="place-section-value"></strong></span>
+            <input id="place-slice" type="range" min="-100" max="100" value="0" />
+          </label>
+          <label class="slider-row">
+            <span>水平角 <strong id="place-yaw-value"></strong></span>
+            <input id="place-yaw" type="range" />
+          </label>
+          <label class="slider-row">
+            <span>视点高度 <strong id="place-eye-value"></strong></span>
+            <input id="place-eye" type="range" />
+          </label>
+          <label class="slider-row">
+            <span>视距 <strong id="place-dist-value"></strong></span>
+            <input id="place-dist" type="range" />
+          </label>
+        </div>
+        <div id="place-feedback" hidden>
+          <p id="place-answer" role="status"></p>
+          <div class="place-nudge" role="group" aria-label="微调落点">
+            <button data-shift="ArrowLeft" aria-label="左移">←</button>
+            <button data-shift="ArrowRight" aria-label="右移">→</button>
+            <button data-shift="ArrowUp" aria-label="上移">↑</button>
+            <button data-shift="ArrowDown" aria-label="下移">↓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="place-foot">
+      <div class="place-options">
+        <label class="layer-toggle"><input id="place-reference" type="checkbox" checked>结构底稿</label>
+        <label class="layer-toggle"><input id="place-whole" type="checkbox">看整体</label>
+        <button id="place-adjust" class="text-btn" aria-controls="place-controls" aria-pressed="false">调视角</button>
+      </div>
+      <div class="place-actions">
+        <button id="place-try" class="text-btn">自己试</button>
+        <button id="place-prev" class="ghost-btn">上一笔</button>
+        <button id="place-next" class="action primary">下一笔</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="practice" aria-labelledby="practice-title">
     <div class="section-label-row">
@@ -334,6 +403,7 @@
     <dl class="shortcuts">
       <dt>播放 / 暂停</dt><dd><kbd>空格</kbd></dd>
       <dt>打开落点练习</dt><dd><kbd>P</kbd></dd>
+      <dt>打开本课定位分解（青椒以外）</dt><dd><kbd>L</kbd></dd>
       <dt>上一步 / 下一步</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
       <dt>从头重播 / 专注画纸</dt><dd><kbd>R</kbd> <kbd>F</kbd></dd>
       <dt>切换参考网格</dt><dd><kbd>G</kbd></dd>
@@ -382,6 +452,9 @@
   <script src="study-session.js"></script>
   <script src="study-desk.js"></script>
   <script src="study-comparison.js"></script>
+  <script src="placement.js"></script>
+  <script src="placement-lessons.js"></script>
+  <script src="placement-view.js"></script>
   <script src="practice.js"></script>
   <script src="app.js"></script>
 </body>
