@@ -36,9 +36,14 @@ window.Placement = (() => {
     const total = length(a,b);
     return total<1e-7 ? '重合' : percent(length(p,a)/total);
   }
-  // Signed perpendicular distance to each construction line is independent
-  // of the zoom and of which pair of endpoints represents a vanishing ray.
-  function deviation(p,trial,span) {
+  function bearing(a,b) {
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const h=dx>0?'右':'左',v=dy>0?'下':'上';
+    return '向'+(Math.abs(dx)<Math.abs(dy)*.12?v:Math.abs(dy)<Math.abs(dx)*.12?h:h+v);
+  }
+  // The perpendicular foot is independent of zoom and of the two endpoints
+  // used to describe a receding line. Both distances use the same page width.
+  function deviation(p,trial,span,visible=()=>true) {
     const offsets = trial.checks.flatMap(({name,a,b})=>{
       const len=length(a,b);
       if (len<1e-7) return [];
@@ -49,10 +54,13 @@ window.Placement = (() => {
     const {target:t}=trial;
     const error=length(t,p)/span;
     if (error < .005) return {error,offsets,text:'已对准。落点与目标相距不到图宽的 0.5%。'};
-    const bearing = Math.abs(p.x-t.x)>Math.abs(p.y-t.y)
-      ? (p.x>t.x?'向左':'向右') : (p.y>t.y?'向上':'向下');
-    const note=offsets[0]?.error>.004 ? '先检查'+offsets[0].name+'，' : '';
-    return {error,offsets,text:note+bearing+'修正。与目标相距图宽的 '+percent(error)+'。'};
+    const first=offsets.find(o=>o.error>.004 && visible(o.foot));
+    const total='总偏差为图宽的 '+percent(error)+'。';
+    if (!first) return {error,offsets,text:bearing(p,t)+'修正。'+total};
+    const along=length(first.foot,t)/span;
+    if (along<.005) return {error,offsets,text:bearing(p,t)+'回到'+first.name+'。'+total};
+    const text='先'+bearing(p,first.foot)+'移到'+first.name+'，再沿线'+bearing(first.foot,t)+'找到绿点。'+total;
+    return {error,offsets,text,foot:first.foot};
   }
   // Uniform fit even for very flat or edge-on planes. Limit a magnified
   // detail to the requested geometry. The context can be shown at full size.

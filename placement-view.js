@@ -102,8 +102,13 @@ window.PlacementView = (() => {
       const base=el('reference').checked && !trial ? study.base : [];
       const marks=trial ? task().marks.slice() : current().marks;
       if (trial && checked) {
+        const {target}=task();
         for (const c of task().checks) marks.push(Placement.guide(c.a,c.b));
-        marks.push(Placement.edge(task().target,guess,'error'),Placement.dot(task().target,'','target'));
+        if (checked.foot) {
+          marks.push(Placement.edge(guess,checked.foot,'error'),Placement.edge(checked.foot,target,'teal'),
+            Placement.dot(checked.foot,'','blue'));
+        } else marks.push(Placement.edge(guess,target,'error'));
+        marks.push(Placement.dot(target,'','target'));
       }
       fit=paint(paper,focus,base,marks,animate);
       if (!fit) return;
@@ -172,7 +177,7 @@ window.PlacementView = (() => {
       el('try').title=t.trials.length?'遮住答案，自己找点':'正平视时交点重合，请先改变视点高度';
       el('try').textContent=trial?'回到分解':'自己试';
       el('prev').disabled=trial?!guess:step===0 && which===0;
-      el('prev').textContent=trial?'重试':'上一笔';
+      el('prev').textContent=trial?(checked?'修正':'清除'):'上一笔';
       el('next').disabled=trial && !guess;
       const afterCheck=question+1<t.trials.length?'下一点':'看分解';
       el('next').textContent=trial?(checked?afterCheck:'核对') : last?(which===study.topics.length-1?'回到开头':'下一组'):'下一笔';
@@ -219,7 +224,10 @@ window.PlacementView = (() => {
         if (!guess) return;
         if (!checked) {
           pointer=null;
-          checked=Placement.deviation(guess,task(),fit.span);
+          checked=Placement.deviation(guess,task(),fit.span,p=>{
+            const {x,y}=fit.toView(p);
+            return x>6 && y>6 && x<fit.w-6 && y<fit.h-6;
+          });
         } else if (question+1<topic().trials.length) {
           question++;
           guess=null;
@@ -231,7 +239,12 @@ window.PlacementView = (() => {
       refresh(true);
     }
     function prev() {
-      if (trial) { pointer=guess=null; checked=false; }
+      if (trial) {
+        pointer=null;
+        if (!checked) guess=null;
+        checked=false;
+        paper.focus({preventScroll:true});
+      }
       else if (step>0) step--;
       else if (which>0) return select(which-1,true);
       panel.scrollTop=0;

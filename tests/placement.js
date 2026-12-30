@@ -138,7 +138,13 @@ test('A trial reports the largest perpendicular slip and fits an edge-on diagram
   const err=deviation({x:33,y:21},trial,100);
   assert.equal(err.offsets[0].name,'水平线');
   close(err.offsets[0].foot,{x:33,y:11});
+  close(err.foot,{x:33,y:11});
   assert.match(err.text,/向上.*10.0%/);
+  const slant={target:{x:0,y:0},checks:[Placement.check('斜边',{x:0,y:0},{x:3,y:3})]};
+  const diag=deviation({x:0,y:8},slant,100);
+  close(diag.foot,{x:4,y:4});
+  assert.match(diag.text,/向右上.*斜边.*向左上/);
+  assert(!deviation({x:0,y:8},slant,100,()=>false).foot);
   assert.deepEqual(clipLine({x:5,y:8},{x:5,y:14},70,60,3),[{x:5,y:3},{x:5,y:57}]);
   assert.equal(clipLine(p,p,70,60),null);
   const fit=viewBox([p,{x:48,y:11}],320,65,22);

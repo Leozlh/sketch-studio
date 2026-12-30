@@ -540,6 +540,13 @@ async function checkTouch(browser, url) {
     await page.tap('[data-shift="ArrowRight"]');
     await page.tap('#place-next');
     assert(await page.isVisible('#place-paper .pin-target'));
+    const cursor=page.locator('#place-paper .place-cursor');
+    const placed=await cursor.getAttribute('transform');
+    await page.tap('#place-prev');
+    assert.equal(await cursor.getAttribute('transform'),placed);
+    assert(!await page.isVisible('#place-paper .pin-target'));
+    await page.tap('#place-prev');
+    assert(await page.isDisabled('#place-next'));
   } finally { await page.close(); }
 }
 
