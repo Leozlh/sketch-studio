@@ -76,7 +76,7 @@ window.Sighting = (() => {
   }
 
   function locate(params, paper) {
-    const { cam, groups } = S.scene(params, true);
+    const { cam, groups, support, touch, low } = S.scene(params, true);
     const project = cam.project;
     const projected = groups.map(g => g.map(project));
     const [corners] = projected;
@@ -161,12 +161,24 @@ window.Sighting = (() => {
     for (const x of [coneBox.minX, coneBox.maxX])
       line(peak, { x, y: (coneBox.maxY + project(S.upright.base).y) / 2 }, .19, 1.38);
 
-    note = '立柱的左右边是两条竖切线。沿两侧向下比高，再用横线定上下界。检查它与底座之间的空隙。';
+    note = '立柱的左右边是两条竖切线。沿两侧向下比高，再用横线定上下界。检查它与底座之间的空隙或重叠。';
     for (const x of [cylinder.minX, cylinder.maxX]) vertical(cylinder, x);
     for (const y of [cylinder.minY, cylinder.maxY]) horizontal(cylinder, y);
 
-    note = '横柱在空间中水平，纸上会倾斜。先顺两端中心的方向轻拉轴线，再分别定端面的高低。';
-    line(project(S.cross.base), project(end(S.cross)), .26, 1.3, P.red);
+    const gap=distance(touch,low)/unit;
+    note = '从底座前沿顺势延长，这次正好擦到柱底。'+(gap<.005?'前切点与最低点重合，转动视角再比较。':
+      '前切点与纸上最低点相距约柱宽的 '+Math.round(100*gap)+'%。两物同在桌上，底边在纸上仍有高低。');
+    sight(corners[3],touch,.21);
+    sight(corners[2],touch,.22);
+    line(project(S.column.base),touch,.21);
+    tick(touch,false,6);
+    tick(low,true,7);
+    const endA=project(S.cross.base),endB=project(end(S.cross));
+    const parallel=Math.abs(endA.depth-endB.depth)<1e-7;
+    note = (parallel?'横轴平行画面，两端中心等高。':Math.abs(endA.y-endB.y)<1e-7?
+      '视点与横轴等高，轴线落在视平线上。':'横柱在空间中水平，纸上两端中心仍有高低。')+
+      '横轴比底座横棱偏转 6°，要单独找退向。';
+    line(endA,endB,.26,1.3,P.red);
     for (const upper of [false, true]) {
       const face = PE.screenBounds(S.ring(S.cross, upper).map(project));
       vertical(face, (face.minX + face.maxX) / 2);
@@ -174,7 +186,9 @@ window.Sighting = (() => {
 
     step = 2;
     const box = PE.screenBounds(corners);
-    const order = [4, 5, 6, 7].sort((a, b) => corners[a].depth - corners[b].depth);
+    // Use adjacency, not a depth sort. A straight-on view has ties.
+    const order = cam.yaw<0 ? [6,7,5,4] : [7,6,4,5];
+    const level=Math.abs(cam.eyeY-S.box.y1)<1e-7;
     const base = PE.buildBox(cam, S.box);
     const frontTopIdx = order[0];
     const farTopIdx = order[3];
@@ -187,14 +201,16 @@ window.Sighting = (() => {
       const height = Math.round(100 * (box.maxY - p.y) / box.h);
       note = (above ? '底面' : '顶面') + ['左后', '右后', '右前', '左前'][i % 4] + '角：' +
         (above
-          ? '由对应顶角垂直下落核对，同组底棱与顶棱向同一灭点微收且斜度略陡（离视平线更远）。'
+          ? (cam.vpR.parallel?'沿对应顶角向下吊垂线。前后横棱平行画面，进深棱朝同一灭点收。':
+              '由对应顶角垂直下落。底棱和对应顶棱共用灭点，再比较它们各自离视平线的距离。')
           : i === frontTopIdx
             ? '先定最近前顶角（横向约占底座宽度的 ' + portion + '%），再向两侧比出顶棱斜度。'
             : i === farTopIdx
-              ? '由左右两个侧顶角顺两点透视方向向后微收，交出远端顶角。'
+              ? (level?'视点与顶面等高，顶棱重合。横向量到框宽的 '+portion+'%，再从对应底角向上复核。':
+                  '从相邻两角沿各自的退向延长，交出远角。')
               : '顺前顶角向侧边拉出透视斜度，横向约在 ' + portion + '% 处落点。') +
         (hidden ? '被挡住的背角按透视推算，轻点标记。' :
-          '高度约占底座总高 ' + height + '%。');
+          '从框底向上量约 '+height+'%。');
       if (above) {
         // Drop vertical plumb line straight DOWN from top corner to bottom corner!
         line(above, p, .19, 1.15, P.blue);
@@ -205,6 +221,9 @@ window.Sighting = (() => {
         // Anchor the nearest top corner with a short plumb & height tick.
         line({ x: p.x, y: Math.max(2, box.minY - 18) }, p, .18, 1.15, P.blue);
         tick(p, true, 6, .48);
+      } else if (i===farTopIdx && level) {
+        line(corners[i-4],p,.2,1.15,P.blue);
+        tick(p,false,5,.44);
       } else if (i === farTopIdx) {
         // Intersect two receding perspective rays from the adjacent top corners.
         for (const sIdx of sideTopIdxs) sight(corners[sIdx], p, .20);
@@ -220,23 +239,29 @@ window.Sighting = (() => {
     step = 3;
     const cone = S.upright, apex = project(end(cone));
     const foot = PE.buildCuttingCircle(cam, cone.base, cone.u, cone.v, cone.r);
-    note = '先从锥尖吊一条垂线。沿底座侧边量出锥心的前后位置，再按顶面横棱方向退过去。两线相交处才是锥心。';
-    const side = { ...cone.base, x: cam.yaw < 0 ? S.box.x1 : S.box.x0 };
-    const depth = project(side);
+    note = level?'锥底平视成线，锥尖垂线与这一行相交处是锥心投影。要比较前后深度，先抬高视点。':
+      '从锥尖吊垂线。在纸上较长的侧棱上，从前向后量 '+(100*support.fraction).toFixed(1)+
+      '%。过这个点沿顶面横棱的退向作线，交出锥心。';
+    const {depth,front}=support;
     line(apex, foot.center, .26, 1.35, P.red);
-    line(project({ ...side, z: S.box.z1 }), depth, .3);
+    line(front,depth,.3);
     tick(depth, true);
     line(depth, foot.center, .25);
     tick(foot.center, true);
-    note = '沿顶面两组退线，从锥心向四边比半径。近半径和远半径在纸上不等长。检查前切点探出底座多少，再顺着平行于底座的方向找方框角。';
-    for (const [index, p] of foot.midpoints.entries()) {
-      sight(foot.center, p, .22);
-      const q = foot.sqCorners[index];
-      const tangent = mix(p, q, .18);
-      line(tangent, mix(p, tangent, -1), .42, 1.46, P.graphiteMid);
-    }
-    for (const [i, q] of foot.sqCorners.entries()) {
-      for (const k of [i, (i + 3) % 4]) line(mix(q, foot.midpoints[k], .19), q, .26);
+    if (level) {
+      note='锥底的切点压在同一行，先比量左右极限。此时不能从重合的对角线推断深度。';
+      for (const p of [foot.leftTangent,foot.rightTangent]) tick(p,false,7);
+    } else {
+      note = '沿顶面两组退线，从锥心向四边比半径。检查前切点探出底座多少，再按底座的两个退向找方框角。';
+      for (const [index, p] of foot.midpoints.entries()) {
+        sight(foot.center, p, .22);
+        const q = foot.sqCorners[index];
+        const tangent = mix(p, q, .18);
+        line(tangent, mix(p, tangent, -1), .42, 1.46, P.graphiteMid);
+      }
+      for (const [i, q] of foot.sqCorners.entries()) {
+        for (const k of [i, (i + 3) % 4]) line(mix(q, foot.midpoints[k], .19), q, .26);
+      }
     }
 
     step = 4;

@@ -145,3 +145,63 @@ test('A trial reports the largest perpendicular slip and fits an edge-on diagram
   close(fit.toPaper(fit.toView(p)),p);
   assert.equal(fit.toView(p).y,32.5);
 });
+
+test('Main block-in marks measure silhouettes and the last corner follows the first three',()=>{
+  const lesson=GeoLessons['geo-combo'];
+  for (const camera of views(lesson)) {
+    const {vBox,beamParts,cylBot,cylTop,cam}=lesson.geometry(camera);
+    const all=[...vBox.p,...beamParts.leftPart.p,...beamParts.rightPart.p,...cylBot.circle,...cylTop.circle];
+    const ops=lesson.build(camera), get=id=>ops.find(o=>o.id===id);
+    const bounds=Placement.bounds(all), rim=Placement.bounds(cylBot.circle.concat(cylTop.circle));
+    assert.equal(get('gc-pos-cyl-0').x1,rim.minX);
+    assert.equal(get('gc-pos-cyl-0').x2,rim.maxX);
+    const [low,high,left,right]=[0,1,2,3].map(i=>get('gc-stop-'+i));
+    for (const p of [low,high,left,right]) assert(all.some(q=>length(p,q)<1e-7));
+    assert.deepEqual([low.y,high.y,left.x,right.x],[bounds.maxY,bounds.minY,bounds.minX,bounds.maxX]);
+    for (const [i,vp] of [cam.vpL,cam.vpR].entries()) {
+      const off=vp.x<24 || vp.x>1096;
+      assert.equal(get('gc-vp'+(i+1)+'-marker').type,off?'polyline':'dot');
+    }
+  }
+  const cut=GeoLessons['cut-circle'];
+  for (const camera of views(cut)) {
+    const ops=cut.build(camera),get=id=>ops.find(o=>o.id===id);
+    const {ccBot,cam}=cut.geometry(camera);
+    const d=get('cc-corner-3');
+    assert(get('cc-given').t1<d.t0);
+    for (const i of [0,1]) {
+      const [from,to]=get('cc-meet-'+i).points;
+      close(to,d);
+      onLine(from,d,i===0?cam.vpR:cam.vpL);
+    }
+    close(d,ccBot.sqCorners[3]);
+  }
+});
+
+test('Portrait guides sit on the actual ellipse, eye corners and final mouth',()=>{
+  const ops=OrganicLessons.face.build();
+  const get=id=>ops.find(o=>o.id==='fc-'+id);
+  const {cx,cy,rx,ry,rot}=get('side-plane'), axis=get('side-v');
+  const ellipse=SketchEngine.sampleEllipse(cx,cy,rx,ry,rot,4);
+  close({x:axis.x1,y:axis.y1},ellipse[3]);
+  close({x:axis.x2,y:axis.y2},ellipse[1]);
+  assert.equal(get('third-chin').y1,get('final-head-l').points.at(-1).y);
+  const [a,b,c]=get('lip-plumb').points;
+  assert.equal(a.x,b.x);
+  assert.equal(b.y,c.y);
+  close(a,get('eye-r').points[0]);
+  close(c,get('lip-line').points.at(-1));
+  close(c,byId(build('face'),'features').trials[0].target);
+});
+
+test('The readable depth edge agrees in the still life and its construction after turning',()=>{
+  for (const lesson of Object.values(StudioLessons)) for (const pose of views(lesson)) {
+    const {support:s,groups,cam}=StillLife.scene(pose,lesson.id==='cone-cross');
+    const [a,b,c,d]=groups[0].slice(4).map(cam.project);
+    assert(Math.abs(length(s.front,s.back)-Math.max(length(d,a),length(c,b)))<1e-7);
+    assert(s.fraction>0 && s.fraction<1);
+    close(s.depth,mix(s.front,s.back,s.fraction));
+    const trials=byId(build(lesson.id,pose),'cone').trials;
+    if (trials.length>1) close(trials[1].target,s.depth);
+  }
+});

@@ -134,7 +134,19 @@
       cx: paper.width / 2 - (scale * (bounds.minX + bounds.maxX)) / 2,
       horizonY: top - scale * bounds.minY,
     });
-    return { cam, groups, solids };
+    // Compare the two depth edges on paper. The nearer edge can shrink
+    // almost to a point when it is directed at the observer.
+    const [leftBack,rightBack,rightFront,leftFront]=groups[0].slice(4).map(cam.project);
+    const span=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+    const useLeft=span(leftFront,leftBack)>span(rightFront,rightBack);
+    const front=useLeft?leftFront:rightFront, back=useLeft?leftBack:rightBack;
+    const depth=cam.project({...upright.base,x:useLeft?box.x0:box.x1});
+    const support={front,back,depth,fraction:span(front,depth)/span(front,back)};
+    // Only this arrangement has the foot tangent to the extension of the
+    // front edge. The low point on paper is the point closest in depth.
+    const touch=cam.project(point(column.base.x,0,box.z1));
+    const low=cam.project(rim(column,Math.PI/2+cam.yaw));
+    return { cam, groups, solids, support, touch, low };
   }
 
   const common = [
@@ -1070,7 +1082,7 @@
 
   function build(params, pierce, options) {
     if (pierce) return buildClassroomCross(params, options);
-    const { cam, groups, solids } = scene(params, pierce);
+    const { cam, groups, solids, support, touch, low } = scene(params, pierce);
     const proj = cam.project,
       eye = cam.camPos,
       base = PE.buildBox(cam, box);
@@ -1196,10 +1208,9 @@
       );
     }
     step = 1;
-    // The closest table contacts share z, so this sightline follows a box edge.
-    const contact = proj(point(column.base.x, 0, box.z1));
-    pencil([base.p[3], contact], { ...guide, dash: [6, 6], color: P.teal, fadeAfter: 4, fadeTo: 0.1 });
-    dotAt(contact);
+    pencil([base.p[3], touch], { ...guide, dash: [6, 6], color: P.teal, fadeAfter: 4, fadeTo: 0.1 });
+    pencil([proj(column.base),touch],{...guide,dash:[4,4],fadeTo:0});
+    dotAt(touch);
     const columnSides = sides(column, eye).sort((a, b) => proj(a[0]).x - proj(b[0]).x);
     const rails = columnSides.map((pair) => pair.map(proj));
     // Keep each block-in until the corresponding form is developed.
@@ -1242,7 +1253,8 @@
     step = 2;
     const corners = base.p;
     const fromRight = cam.yawDeg < 0;
-    const order = fromRight ? [6, 7, 4, 5] : [7, 6, 5, 4];
+    // First the near angle, then its two neighbors, then their opposite.
+    const order = fromRight ? [6, 7, 5, 4] : [7, 6, 4, 5];
     const limitsBox = PE.screenBounds(corners);
     const topGuide = limitsBox.minY - 23,
       leftGuide = limitsBox.minX - 28;
@@ -1333,9 +1345,7 @@
     const apex = proj(end(upright)),
       c = foot.center;
     pencil([apex, { x: c.x, y: c.y + 18 }], axis);
-    const sideX = fromRight ? box.x1 : box.x0;
-    const depthMark = proj(point(sideX, box.y1, upright.base.z));
-    const corner = proj(point(sideX, box.y1, box.z1));
+    const {depth:depthMark,front:corner}=support;
     pencil([corner, depthMark], { ...guide, width: 2.6, color: P.teal });
     dotAt(depthMark, 'marks', P.teal);
     pencil([depthMark, c], { ...guide, dash: [6, 4], color: P.teal });
@@ -1406,6 +1416,16 @@
     }
     ops.ellipses = { 10: measured[1], 11: measured[0] };
     ops.notes = [];
+    const width=rails[1][0].x-rails[0][0].x;
+    const percent=n=>(n*100).toFixed(1)+'%';
+    const distance=Math.hypot(touch.x-low.x,touch.y-low.y);
+    ops.notes[1]=[{at:1,text:'这组摆放里，底座前沿的延长线与柱底相切。红点是前切点，它和纸面最低点相距柱宽的 '+
+      percent(distance/width)+'。共用桌面不等于底边在纸上等高。'}];
+    const nearCorner=base.p[order[0]];
+    ops.notes[2]=[{at:2,text:'最近的顶角距底座框左边 '+percent((nearCorner.x-limitsBox.minX)/limitsBox.w)+
+      '，距框顶 '+percent((nearCorner.y-limitsBox.minY)/limitsBox.h)+'。先把这两段距离量出来，再用相邻两角检查远角的退向。'}];
+    ops.notes[4]=[{at:4,text:'从锥尖吊垂线。选纸上较长的侧棱，从前向后量 '+percent(support.fraction)+
+      ' 处点出同深点。沿顶面前沿的退向作线，交在锥心。检查底圆往前探出多少。'}];
     for (const [i, shape] of measured.reverse().entries()) {
       step = 10 + i;
       ops.notes[step] = [{ at: step, text: ellipseGuide(shape, i === 1, cam.eyeY) }];

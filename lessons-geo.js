@@ -140,12 +140,12 @@
     const allPts = vBox.p
       .concat(beamParts.leftPart.p)
       .concat(beamParts.rightPart.p)
-      .concat(cylBot.sqCorners)
-      .concat(cylTop.sqCorners);
+      .concat(cylBot.circle)
+      .concat(cylTop.circle);
     const overall = PE.screenBounds(allPts);
     const vBounds = PE.screenBounds(vBox.p);
     const hBounds = PE.screenBounds(beamParts.leftPart.p.concat(beamParts.rightPart.p));
-    const cBounds = PE.screenBounds(cylBot.sqCorners.concat(cylTop.sqCorners));
+    const cBounds = PE.screenBounds(cylBot.circle.concat(cylTop.circle));
 
     // Clamp visible VP marker coordinates to sheet edges so off-sheet VPs show clean directional cue
     const vpOnSheet = (vp) => {
@@ -280,19 +280,17 @@
       fadeTo: 0.38,
     });
 
-    // Vanishing points VP1 & VP2
-    push({
-      id: 'gc-vp1-dot',
-      step: 0,
-      t0: 0.72,
-      t1: 0.94,
-      layer: 'perspective',
-      type: 'dot',
-      x: vpLVis.x,
-      y: vpLVis.y,
-      r: 4.5,
-      ring: true,
-      color: P.teal,
+    // A clipped point is not a vanishing point. Use an arrow at the edge
+    // when the true intersection of a family of lines is off the paper.
+    [vpLVis,vpRVis].forEach(({x,y,isClamped},i)=>{
+      const dx=i?-9:9;
+      push({
+        id:'gc-vp'+(i+1)+'-marker',step:0,t0:.72+i*.04,t1:.96,
+        layer:'perspective',color:P.teal,
+        ...(isClamped ? {type:'polyline',width:1.8,
+          points:[{x:x+dx,y:y-6},{x,y},{x:x+dx,y:y+6}]} :
+          {type:'dot',x,y,r:4.5,ring:true})
+      });
     });
     push({
       id: 'gc-vp1-lbl',
@@ -308,19 +306,6 @@
       text: vpLVis.isClamped ? '← VP1（画外左灭点）' : 'VP1 左灭点',
     });
 
-    push({
-      id: 'gc-vp2-dot',
-      step: 0,
-      t0: 0.76,
-      t1: 0.96,
-      layer: 'perspective',
-      type: 'dot',
-      x: vpRVis.x,
-      y: vpRVis.y,
-      r: 4.5,
-      ring: true,
-      color: P.teal,
-    });
     push({
       id: 'gc-vp2-lbl',
       step: 0,
@@ -338,17 +323,27 @@
     // -------------------------------------------------------------------------
     // STEP 1: 控制位置与占位框 (Bounding boxes, center axes, ground line)
     // -------------------------------------------------------------------------
-    // Overall composite bounding box inside viewfinder
+    // The supports touch the actual contours before any perspective
+    // squares are constructed. A square corner would overstate the width.
+    const extreme=(key,side)=>allPts.reduce((a,b)=>side*(a[key]-b[key])>0?a:b);
+    const stops=[extreme('y',1),extreme('y',-1),extreme('x',-1),extreme('x',1)];
+    stops.forEach(({x,y},i)=>{
+      const dx=i<2?13:0,dy=i<2?0:13;
+      const style={step:1,t0:i*.045,t1:i*.045+.085,layer:'viewfinder',
+        color:P.red,fadeAfter:2.1,fadeTo:0};
+      push({...style,id:'gc-limit-'+i,type:'line',width:1.9,x1:x-dx,y1:y-dy,x2:x+dx,y2:y+dy});
+      push({...style,id:'gc-stop-'+i,type:'dot',r:3.5,x,y});
+    });
     pushRect({
       id: 'gc-ov-box',
       step: 1,
-      t0: 0.0,
-      t1: 0.34,
+      t0: 0.21,
+      t1: 0.42,
       layer: 'viewfinder',
-      x: overall.minX - 6,
-      y: overall.minY - 6,
-      w: overall.w + 12,
-      h: overall.h + 12,
+      x: overall.minX,
+      y: overall.minY,
+      w: overall.w,
+      h: overall.h,
       color: P.blue,
       width: 1.25,
       dash: [6, 4],
@@ -360,8 +355,8 @@
     pushRect({
       id: 'gc-pos-pillar',
       step: 1,
-      t0: 0.22,
-      t1: 0.5,
+      t0: 0.42,
+      t1: 0.57,
       layer: 'viewfinder',
       x: vBounds.minX,
       y: vBounds.minY,
@@ -377,8 +372,8 @@
     pushRect({
       id: 'gc-pos-beam',
       step: 1,
-      t0: 0.38,
-      t1: 0.64,
+      t0: 0.57,
+      t1: 0.72,
       layer: 'viewfinder',
       x: hBounds.minX,
       y: hBounds.minY,
@@ -395,8 +390,8 @@
     pushRect({
       id: 'gc-pos-cyl',
       step: 1,
-      t0: 0.52,
-      t1: 0.78,
+      t0: 0.72,
+      t1: 0.87,
       layer: 'viewfinder',
       x: cBounds.minX,
       y: cBounds.minY,
@@ -408,12 +403,12 @@
       fadeAfter: 3.2,
       fadeTo: 0.12,
     });
-    // Cylinder vertical axis line (crucial for perpendicular ellipse major axes!)
+    // This is the projection of the physical axis, not an ellipse symmetry axis.
     push({
       id: 'gc-cyl-axis',
       step: 1,
-      t0: 0.64,
-      t1: 0.88,
+      t0: 0.86,
+      t1: 0.99,
       layer: 'cutcircle',
       type: 'line',
       x1: cylTop.center.x,
@@ -439,7 +434,7 @@
       y: overall.maxY + 26,
       align: 'center',
       color: P.blue,
-      text: '定最高、最低、最左、最右点 → 控制各体块占位比例与遮挡',
+      text: '柱宽算一份，整组宽 '+(overall.w/cBounds.w).toFixed(2)+' 份，高 '+(overall.h/cBounds.w).toFixed(2)+' 份',
       fadeAfter: 2.1,
       fadeTo: 0,
     });
@@ -962,6 +957,17 @@
       text: '↖ 左上主光',
     });
 
+    const portion=n=>Math.round(n*100)+'%';
+    ops.notes = {
+      0:[{at:0,text:'先定视平线。圈点标出纸内的灭点，箭头指向纸外的灭点。延长退线时要朝真正的交点收拢。'}],
+      1:[{at:1,text:'四个红点先定下、上、左、右。让外框四边刚好碰到它们。轮廓和框边接触的位置往往偏离框角。'},
+        {at:1.42,text:'立柱占全组宽的 '+portion(vBounds.w/overall.w)+'。先量它到左界的距离，再找横梁上下沿。圆柱占位贴住两侧轮廓，稍后再画外切方框。'}],
+      2:[{at:2,text:Math.abs(cam.eyeY-vB.y1)<1e-7?'立柱顶面正好压在视平线上。先找底角，沿竖棱往上推，不能靠顶面两组重合的线来定深度。':
+          '先找立柱近角。沿两组退向交出对角，再沿竖线定下方四点。把横梁前上棱轻轻延伸到柱内。'},
+        {at:2.62,text:'入口与出口在立柱的两个侧面上。过入口顶角沿梁的长棱延伸，与出口竖边相交。看红线，背后的部分画虚。'}],
+      3:[{at:3,text:'先用外切方框的对角线找圆心投影。两个圆共用竖直母线，开口分别量。'+
+        (cam.eyeY===cyl.h?'此时正对柱顶高度，上圆收到一条线上。':'看看方框的角比圆柱占位多伸出了多少。')}]
+    };
     ops.practice = {
       bounds: overall,
       points: [
@@ -971,7 +977,7 @@
         [cylBot.rightTangent, '圆柱右侧底部切点', '沿最右侧母线向下找它与底部椭圆的接点。']
       ]
     };
-    return layoutLabels(ops, [vBounds, hBounds, PE.screenBounds(cylBot.circle.concat(cylTop.circle))]);
+    return layoutLabels(ops, [vBounds,hBounds,cBounds]);
   }
 
   // ===========================================================================
@@ -1047,42 +1053,35 @@
       text: '视平线 HL（越接近视平线，椭圆越扁）',
     });
 
-    // Step 0: Perspective Square + VP rays
-    push({
-      id: 'cc-sq-bot',
-      step: 0,
-      t0: 0.1,
-      t1: 0.65,
-      layer: 'viewfinder',
-      type: 'polyline',
-      closed: true,
-      points: ccBot.sqCorners,
-      color: P.blue,
-      width: 2.0,
+    // Measure three consecutive corners, then extend the missing two
+    // sides back from their vanishing directions to the fourth corner.
+    const [a,b,c,d]=ccBot.sqCorners;
+    const known={step:0,layer:'viewfinder',color:P.blue};
+    [a,b,c,d].forEach(({x,y},i)=>{
+      const start=[.18,.25,.32,.86][i];
+      push({...known,id:'cc-corner-'+i,type:'dot',x,y,r:i===3?5:3.6,
+        color:i===3?P.red:P.blue,t0:start,t1:start+.08,fadeAfter:1.1,fadeTo:0});
     });
-    // Corner convergence rays to VP1/VP2
-    [
-      [ccBot.sqCorners[0], cam.vpR],
-      [ccBot.sqCorners[3], cam.vpR],
-      [ccBot.sqCorners[0], cam.vpL],
-      [ccBot.sqCorners[1], cam.vpL],
-    ].forEach(([pt, vp], i) => {
+    push({...known,id:'cc-given',type:'polyline',points:[a,b,c],width:2,t0:.33,t1:.53});
+    [[a,cam.vpR],[c,cam.vpL],[c,cam.vpR],[a,cam.vpL]].forEach(([pt, vp], i) => {
       push({
         id: `cc-ray-${i}`,
         step: 0,
-        t0: 0.42 + i * 0.05,
-        t1: 0.88,
+        t0: 0.38 + i * 0.07,
+        t1: 0.54 + i * 0.07,
         layer: 'perspective',
         type: 'line',
         x1: pt.x,
         y1: pt.y,
         ...rayEnd(pt, vp),
-        color: P.teal,
+        color: vp===cam.vpR?P.blue:P.teal,
         width: 0.85,
-        alpha: 0.32,
+        alpha: 0.54,
         roughness: 0.15,
       });
     });
+    [c,a].forEach((from,i)=>push({...known,id:'cc-meet-'+i,type:'polyline',
+      points:[from,d],width:2,t0:.66+i*.12,t1:.78+i*.12}));
     push({
       id: 'cc-lbl-0',
       step: 0,
@@ -1094,7 +1093,7 @@
       y: Math.max(110, ccBot.sqCorners[0].y - 6),
       align: 'right',
       color: P.blue,
-      text: '① 两点透视正方形',
+      text: '① 量三个角，交出近角',
     });
 
     // Step 1: Diagonals & perspective center + midlines (4 exact tangent points)
@@ -1420,7 +1419,12 @@
     ops.ellipses = {1:centers,3:centers,4:{kind:'openings',openings,
       description:'椭圆高度相对宽度的比例。'+openings.map(o=>o.label).join('，')+'。'}};
     ops.notes = {
+      0:[{at:0,text:'先量连续三个角，轻连两边。蓝色辅助线退向右灭点，绿色辅助线退向左灭点。'},
+        {at:.58,text:'从右角和左角分别沿对应退线往近处延伸。红点是交出的第四角。若近角太低，回查两组边的斜度。'}],
       1:[{at:1,text:'对角线交点 O 是圆心的投影。用它向两侧灭点连线找四个切点。'+centers.description}],
+      2:[{at:2,text:'在原正方形里，圆周在半对角线约七成处。透视后这张图从 O 到右角应取 '+
+        (100*Math.hypot(ccBot.diagCirclePts[2].x-ccBot.center.x,ccBot.diagCirclePts[2].y-ccBot.center.y)/
+          Math.hypot(c.x-ccBot.center.x,c.y-ccBot.center.y)).toFixed(1)+'%。让切边擦过这个点，八边形的顶点留在圆外。'}],
       3:[{at:3,text:'顺着八个切点连圆弧，左右两端要圆转。椭圆上下边界的正中是 E。缩短视距，观察 O 和 E 的间距占比怎样变。'}],
       4:[{at:4,text:'用高除以宽来比较开口。两个圆一样大，上圆离视平线更近。'+
         (top.h<1e-7?'现在视点与柱顶等高，上圆收成了一条线。':'点「平视柱顶」，看上圆怎样收成一条线。')}]

@@ -726,10 +726,12 @@
     const ops = [];
     const push = (op) => ops.push(op);
 
-    // Harmonious classical Loomis cranial sphere (equal 三庭: 192 / 286 / 382 / 480)
+    // These heights are landmarks in this drawing, not fixed anatomical ratios.
     const cx = 562;
     const cy = 274;
     const R = 144;
+    const side = {cx:626,cy:282,rx:56,ry:92,rot:-.05};
+    const sideDX = -side.ry*Math.sin(side.rot), sideDY = side.ry*Math.cos(side.rot);
 
     const faceProfileLeft = [
       { x: 470, y: 196 }, // forehead left
@@ -792,7 +794,14 @@
       fadeAfter: 4.1,
       fadeTo: 0.18,
     });
-    // True 3/4 Loomis side-plane cut: foreshortened vertical ellipse tucked inside cranium!
+    // Locate the side plane with respect to the center of the skull.
+    const aid = {layer:'guide',color:P.teal,alpha:.78,fadeTo:0,roughness:.14};
+    push({...aid,id:'fc-diameter',step:0,t0:.04,t1:.22,type:'line',width:1.15,
+      x1:cx-R,y1:cy,x2:cx+R,y2:cy,dash:[5,5],fadeAfter:1});
+    push({...aid,id:'fc-sphere-origin',step:0,t0:.11,t1:.22,type:'dot',x:cx,y:cy,r:3,fadeAfter:1});
+    push({...aid,id:'fc-offset',step:0,t0:.43,t1:.55,type:'polyline',width:1.8,fadeAfter:1,
+      points:[{x:cx,y:cy},{x:side.cx,y:cy},{x:side.cx,y:side.cy}]});
+    push({...aid,id:'fc-side-origin',step:0,t0:.52,t1:.62,type:'dot',x:side.cx,y:side.cy,r:3,fadeAfter:2});
     push({
       id: 'fc-side-plane',
       step: 0,
@@ -800,11 +809,7 @@
       t1: 0.88,
       layer: 'shapes',
       type: 'ellipse',
-      cx: 626,
-      cy: 282,
-      rx: 56,
-      ry: 92,
-      rot: -0.05,
+      ...side,
       color: P.blue,
       width: 1.5,
       alpha: 0.85,
@@ -826,7 +831,7 @@
       fadeTo: 0,
     });
 
-    // Step 1: Centerline & equal 三庭 proportion lines (发际 192 / 眉弓 286 / 鼻底 382 / 下巴 480)
+    // Step 1: Midline on the face versus horizontal measurements on paper.
     push({
       id: 'fc-mid-curve',
       step: 1,
@@ -854,10 +859,10 @@
       t1: 0.5,
       layer: 'axis',
       type: 'line',
-      x1: 632,
-      y1: 190,
-      x2: 622,
-      y2: 374,
+      x1: side.cx-sideDX,
+      y1: side.cy-sideDY,
+      x2: side.cx+sideDX,
+      y2: side.cy+sideDY,
       color: P.red,
       width: 1.15,
       dash: [5, 4],
@@ -874,7 +879,7 @@
       type: 'curve',
       points: [
         { x: 454, y: 284 },
-        { x: 488, y: 288 },
+        { x: 486, y: 286 },
         { x: 556, y: 286 },
         { x: 626, y: 282 },
       ],
@@ -887,7 +892,7 @@
       { id: 'hair', y: 192, lbl: '发际线', t0: 0.54 },
       { id: 'brow', y: 286, lbl: '眉弓线', t0: 0.63 },
       { id: 'nose', y: 382, lbl: '鼻底线', t0: 0.72 },
-      { id: 'chin', y: 480, lbl: '下巴底', t0: 0.81 },
+      { id: 'chin', y: faceProfileLeft.at(-1).y, lbl: '下巴底', t0: 0.81 },
     ];
     for (const th of thirds) {
       push({
@@ -934,8 +939,8 @@
       points: [
         { x: 378, y: 192 },
         { x: 368, y: 192 },
-        { x: 368, y: 480 },
-        { x: 378, y: 480 },
+        { x: 368, y: thirds[3].y },
+        { x: 378, y: thirds[3].y },
       ],
       color: P.teal,
       width: 1.05,
@@ -954,12 +959,16 @@
       y: 334,
       align: 'right',
       color: P.teal,
-      text: '三庭基本等长',
+      text: '本稿三段近似等长',
       fadeAfter: 3.1,
       fadeTo: 0,
     });
 
-    // Step 2: Jaw wedge (left & right BOTH top -> bottom) + ear strictly aligned brow (286) to nose (382)
+    // Step 2: Check the jaw below the side plane, then sight the ear.
+    const jaw=faceJawRight[1];
+    push({...aid,id:'fc-jaw-plumb',step:2,t0:.04,t1:.26,type:'line',width:1.25,
+      x1:side.cx,y1:side.cy,x2:side.cx,y2:jaw.y,dash:[4,4],fadeAfter:3});
+    push({...aid,id:'fc-jaw-stop',step:2,t0:.23,t1:.32,type:'dot',x:jaw.x,y:jaw.y,r:3.2,fadeAfter:3});
     push({
       id: 'fc-jaw-l',
       step: 2,
@@ -1083,7 +1092,7 @@
       x: 724,
       y: 334,
       color: P.teal,
-      text: '耳顶齐眉弓、耳底齐鼻底',
+      text: '对照耳顶与眉弓、耳垂与鼻底',
       fadeAfter: 3.1,
       fadeTo: 0,
     });
@@ -1091,10 +1100,10 @@
     // Step 3: Geometric feature blocks (眼窝梯形、鼻楔三棱柱、口轮匝肌)
     const cutStyle = { step: 3, layer: 'cuts', color: P.red, width: 1.25, alpha: 0.8, fadeAfter: 4.3, fadeTo: 0.14 };
     [
-      [458, 285, 484, 288],
-      [456, 318, 480, 320],
+      [458, 285, 486, 288],
+      [456, 318, 484, 320],
       [458, 285, 456, 318],
-      [484, 288, 480, 320],
+      [486, 288, 484, 320],
     ].forEach(([x1, y1, x2, y2], i) =>
       push({ ...cutStyle, id: 'fc-socket-l-' + i, type: 'line', x1, y1, x2, y2, t0: i * 0.05, t1: 0.06 + i * 0.05 }),
     );
@@ -1173,9 +1182,9 @@
       t1: 0.92,
       layer: 'cuts',
       type: 'line',
-      x1: 472,
+      x1: 474,
       y1: 426,
-      x2: 530,
+      x2: 528,
       y2: 422,
       color: P.red,
       width: 1.35,
@@ -1737,6 +1746,17 @@
       width: 1.05,
     });
 
+    // Use the authored eye and lip contours, so editing either moves the
+    // comparison marks too. They disappear before the contour is finished.
+    const feature=id=>ops.find(o=>o.id==='fc-'+id).points;
+    const far=feature('eye-l'), near=feature('eye-r'), lip=feature('lip-line').at(-1);
+    for (const [i,p] of [far[0],far.at(-1),near[0],near.at(-1),lip].entries()) {
+      const start=i===4?.86:.32+.035*i;
+      push({...aid,id:'fc-landmark-'+i,step:3,t0:start,t1:start+.09,type:'dot',
+        x:p.x,y:p.y,r:2.9,fadeAfter:4.14,fadeDur:.28});
+    }
+    push({...aid,id:'fc-lip-plumb',step:3,t0:.58,t1:.86,type:'polyline',width:1.4,
+      points:[near[0],{x:near[0].x,y:lip.y},lip],dash:[4,4],fadeAfter:4.1,fadeDur:.3});
     return compareShapes(ops);
   }
 
@@ -1795,13 +1815,13 @@
       id: 'face',
       seconds: 3.7,
       title: '人脸：Loomis 几何概括',
-      desc: '从四分之三侧面观察头像。先用正圆定颅骨、透视椭圆切侧面，再沿中轴等分三庭，确定下颌与五官位置。',
+      desc: '用颅球和侧面椭圆判断转向。沿面中线比较三段高度，再用眼角、嘴角和下巴互相校准。',
       isPerspective: false,
       layers: [
         { id: 'ref', label: '淡灰轮廓参照', color: '#9aa3aa', defaultOn: false },
         { id: 'shapes', label: '颅骨球体与下颌', color: P.blue, defaultOn: true },
         { id: 'axis', label: '中轴与眉弓十字线', color: P.red, defaultOn: true },
-        { id: 'guide', label: '三庭比例参考线', color: P.teal, defaultOn: true },
+        { id: 'guide', label: '比量与三庭参考线', color: P.teal, defaultOn: true },
         { id: 'cuts', label: '五官几何块面', color: P.red, defaultOn: true },
         { id: 'final', label: '成稿结构线', color: P.graphite, defaultOn: true },
         { id: 'compare', label: '基本形对照', color: P.blue, defaultOn: true },
@@ -1811,27 +1831,27 @@
         {
           title: '正圆定颅，椭圆切侧',
           short: '确定头颅体量与朝向',
-          tip: '先画正圆概括颅骨，再在右侧球面内画一个纵向压缩的透视椭圆作为太阳穴削平面——3/4 侧面下切面呈椭圆而非正圆。',
+          tip: '量出颅球直径。从球心向右移约两成直径，略往下点出侧面中心。观察这张范画里横向收窄的椭圆，宽约为高的六成。',
         },
         {
           title: '十字中轴与三庭',
           short: '发际、眉弓、鼻底、下巴',
-          tip: '沿球面从上往下画出弯曲的面部中轴线与眉弓线，等分标出发际、眉弓、鼻底与下巴四条水平参考线，建立经典三庭比例。',
+          tip: '从发际量到下巴，先分三段，再逐段修正眉弓和鼻底的高度。绿线量纸面高度，红线沿脸转弯。遇到俯仰，重新比较三段长度。',
         },
         {
           title: '接下颌楔形与耳朵',
           short: '把球体延伸成完整头型',
-          tip: '分左右两侧从上往下拉出颧骨与下颌角折线收向下巴；在侧面椭圆的后下象限放置耳朵，使耳顶齐眉弓、耳底齐鼻底。',
+          tip: '从侧面中心向下吊垂线，低于鼻底约三分之一庭处落下颌角。斜收至下巴。再横看耳顶与眉弓、耳垂与鼻底分别相差多少。',
         },
         {
           title: '五官几何定位',
           short: '梯形眼窝、三棱鼻、双圆定嘴',
-          tip: '不要直接画睫毛和眼珠！先用梯形定眼窝体块、三棱楔形分出鼻梁正面与侧面、双圆定口轮匝肌厚度，注意远窄近宽的透视压缩。',
+          tip: '先标眼窝内的四个眼角。范画中远眼不到近眼的一半宽。从近眼内角垂直往下，向右偏约四成眼宽定位嘴角，再用鼻底和下巴复核高度。',
         },
         {
           title: '轮廓与五官收线',
           short: '加重骨点与关键转折',
-          tip: '退淡几何起稿线，顺着骨点交代额角、颧骨、下颌角与发型体块；刻画眉眼时注意上眼睑遮住虹膜上缘，鼻翼和嘴角随曲面自然收进。',
+          tip: '沿额角、颧骨、下颌角收线。眼睑从两眼角之间拱起，压住虹膜上缘。比较鼻尖与鼻底的左右偏移，再沿口部双圆接出口缝。',
         },
         {
           title: '对照基本形与五官',

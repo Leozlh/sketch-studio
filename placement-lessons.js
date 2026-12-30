@@ -84,12 +84,10 @@ window.PlacementLessons = (() => {
   }
 
   function table(scene,chapters) {
-    const {cam,groups,solids:[,,column]}=scene;
+    const {cam,groups,touch,low,solids:[,,column]}=scene;
     const p=groups[0].map(cam.project);
     const [a,b]=[p[3],p[2]];
-    const rim=circle(cam,column), o=rim.center, low=limits(rim.circle)[3];
-    // In this particular still life, z(center) + r equals the front edge z.
-    const touch=rim.midpoints[2], back=rim.midpoints[0];
+    const rim=circle(cam,column), o=rim.center, back=rim.midpoints[0];
     const diff=length(touch,low)/(rim.rightTangent.x-rim.leftTangent.x);
     const plane=loop([p[0],p[1],b,a],'wash');
     const direction=[guide(a,b),guide(o,back,'depth')];
@@ -116,12 +114,10 @@ window.PlacementLessons = (() => {
 
   function conePosition(scene,chapters) {
     const {cam,solids:[box,cone]}=scene;
-    const p=scene.groups[0].map(cam.project).slice(4), [a,b,c,d]=p;
+    const p=scene.groups[0].map(cam.project).slice(4), [,,c,d]=p;
     const tip=cam.project(end(cone)), center=cam.project(cone.base);
     const mid=cam.project({x:(box.x0+box.x1)/2,y:box.y1,z:(box.z0+box.z1)/2});
-    // Use the side whose depth edge occupies more space on this sheet.
-    const [f,r]=length(a,d)>length(b,c)?[d,a]:[c,b];
-    const s=cam.project({...cone.base,x:f===d?box.x0:box.x1});
+    const {front:f,back:r,depth:s}=scene.support;
     const t=circle(cam,cone).midpoints[2];
     const flat=Math.abs(box.y1-cam.eyeY)<1e-7;
     const support=[loop(p,'wash'),dot(tip,'V'),dot(s,'S')];
