@@ -37,7 +37,7 @@
   let lesson, camera, ops, plan, layers, pace, speed;
   let playing = false, elapsed = 0, stopAt = Infinity, lastTime, animation;
   let active = -1, lastSave = 0, pending = false, initial;
-  let drag, cameraFrame, settleTimer, previousHeight;
+  let drag, cameraFrame, settleTimer, previousHeight, previousTilt;
 
   function save() {
     if (!plan || initial) return;
@@ -182,7 +182,13 @@
   function draw() {
     if (pending || !plan) return;
     const frame = plan.sample(elapsed);
-    if (lesson.spheres) SphereStudies.draw(ctx, lesson, frame.position, layers);
+    if (lesson.spheres) {
+      const caption=SphereStudies.draw(ctx, lesson, frame.position, layers);
+      if (lesson.id==='face' && SphereStudies.pose.probe) {
+        const readout=byId('head-readout');
+        if (readout.textContent!==caption) readout.textContent=caption;
+      }
+    }
     else {
       const tip = SketchEngine.renderFrame(ctx, ops, frame.position, layers, {
         realistic: lesson.id === 'cone-cross',
@@ -359,6 +365,8 @@
     classroom.select(id);
     mode.hidden = !SphereStudies.models[id];
     byId('pepper-view').hidden = !lesson.carve || !lesson.spheres;
+    byId('head-tools').hidden = id !== 'face' || !lesson.spheres;
+    previousTilt = .28;
     byId('pepper-method').hidden = id !== 'pepper';
     byId('place-open').hidden = id === 'pepper';
     for (const btn of all('[data-method]'))
@@ -447,7 +455,7 @@
     pause();
     showModel(camera, lesson.id === 'cone-cross');
   };
-  function inspectPepper(change) {
+  function inspectModel(change) {
     pause(false);
     change(SphereStudies.pose);
     syncModelTools();
@@ -455,13 +463,40 @@
     save();
     desk.returnToPaper();
   }
-  for (const btn of all('[data-projection]')) btn.onclick = () => inspectPepper(pose => {
+  for (const btn of all('[data-projection]')) btn.onclick = () => inspectModel(pose => {
     pose.perspective = btn.dataset.projection === 'perspective';
   });
-  byId('plane-marks').onclick = () => inspectPepper(pose => { pose.marks = !pose.marks; });
-  byId('level-slice').onclick = () => inspectPepper(pose => { pose.pitch = PepperCarving.levelPitch(pose); });
+  byId('plane-marks').onclick = () => inspectModel(pose => { pose.marks = !pose.marks; });
+  byId('level-slice').onclick = () => inspectModel(pose => { pose.pitch = PepperCarving.levelPitch(pose); });
+  const headLevel=pose=>pose.probe && Math.abs(pose.pitch-FaceSection.levelPitch(pose))<.0001;
+  function syncTilt(pose) {
+    const btn=byId('head-level');
+    btn.disabled=!pose.probe;
+    btn.textContent=headLevel(pose)?'恢复俯仰':'平视截面';
+    btn.title=btn.disabled?'先选眼部、鼻底或口部':headLevel(pose)?'恢复上一次俯仰角':'让视点与当前截面等高';
+  }
+  for (const btn of all('[data-probe], [data-head-project]')) btn.onclick = () => inspectModel(pose=>{
+    const level=headLevel(pose);
+    if (btn.hasAttribute('data-probe')) pose.probe=btn.dataset.probe;
+    else pose.perspective=btn.dataset.headProject==='perspective';
+    if (level && pose.probe) pose.pitch=FaceSection.levelPitch(pose);
+  });
+  byId('head-level').onclick=()=>inspectModel(pose=>{
+    if (headLevel(pose)) pose.pitch=previousTilt;
+    else { previousTilt=pose.pitch; pose.pitch=FaceSection.levelPitch(pose); }
+  });
   function syncModelTools() {
     const pose = SphereStudies.pose;
+    if (lesson.id==='face' && lesson.spheres) {
+      syncTilt(pose);
+      byId('head-readout').hidden=!pose.probe;
+      for (const btn of all('[data-probe]'))
+        btn.setAttribute('aria-pressed',String(btn.dataset.probe===pose.probe));
+      for (const btn of all('[data-head-project]'))
+        btn.setAttribute('aria-pressed',String((btn.dataset.headProject==='perspective')===pose.perspective));
+      byId('lesson-desc').textContent=pose.probe?
+        '绿线沿可见表面走。橙点取在正中，蓝点在两侧等距取样。上下拖动，再平视截面，比较三点的纸面高度。':lesson.desc;
+    }
     if (lesson.carve) {
       byId('plane-marks').setAttribute('aria-pressed', String(pose.marks && layers.section));
       byId('plane-marks').disabled = byId('level-slice').disabled = !layers.section;
@@ -545,6 +580,7 @@
     if (lesson.spheres) {
       SphereStudies.pose.yaw = pose.yaw + dx * 6 / width;
       SphereStudies.pose.pitch = Math.max(-1.45, Math.min(1.45, pose.pitch + dy * 4 / width));
+      if (lesson.id==='face') syncTilt(SphereStudies.pose);
       cameraFrame ??= requestAnimationFrame(previewCamera);
     } else if (camera) {
       changeCamera({ ...pose, yawDeg: pose.yawDeg + dx * 100 / width, eyeY: pose.eyeY - dy * 5.6 / width });

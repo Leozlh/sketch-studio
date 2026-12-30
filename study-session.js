@@ -24,7 +24,8 @@ window.StudySession = (() => {
     const result = { id, flat: query.get('mode') === '2d' && !!SphereStudies.models[id] };
     if (id === 'pepper') result.carve = query.get('method') === 'subtract';
     if (result.carve) result.marks = query.get('marks') === '1';
-    if (result.carve) result.perspective = query.get('projection') === 'perspective';
+    if (id==='face' && !result.flat && FaceSection.valid(query.get('probe'))) result.probe=query.get('probe');
+    if (result.carve || id==='face' && !result.flat) result.perspective = query.get('projection') === 'perspective';
     const step = Number(query.get('step'));
     if (Number.isSafeInteger(step) && step >= 1) result.step = step;
     if (modes.includes(query.get('pace'))) result.pace = query.get('pace');
@@ -40,7 +41,8 @@ window.StudySession = (() => {
     if (lesson.carve) q.set('method', 'subtract');
     if (lesson.spheres) {
       if (lesson.carve && SphereStudies.pose.marks) q.set('marks','1');
-      if (lesson.carve && SphereStudies.pose.perspective) q.set('projection','perspective');
+      if ((lesson.carve || lesson.id==='face') && SphereStudies.pose.perspective) q.set('projection','perspective');
+      if (lesson.id==='face' && FaceSection.valid(SphereStudies.pose.probe)) q.set('probe',SphereStudies.pose.probe);
       for (const name of ['yaw', 'pitch', lesson.carve ? 'slice' : 'spread']) q.set(name, +SphereStudies.pose[name].toFixed(4));
     } else if (SphereStudies.models[lesson.id]) q.set('mode', '2d');
     if (lesson.isPerspective) {
@@ -98,7 +100,10 @@ window.StudySession = (() => {
     pose.pitch = finite(value?.pitch, pose.pitch, -1.45, 1.45);
     pose.spread = lesson.carve ? 0 : finite(value?.spread, 0, 0, 1);
     pose.marks = !!lesson.carve && value?.marks === true;
-    pose.perspective = !!lesson.carve && value?.perspective === true;
+    pose.perspective = (!!lesson.carve || lesson.id==='face') && value?.perspective === true;
+    pose.probe = lesson.id==='face' && FaceSection.valid(value?.probe) ? value.probe : '';
+    if (pose.probe && Math.abs(pose.pitch-FaceSection.levelPitch(pose))<.0001)
+      pose.pitch=FaceSection.levelPitch(pose);
     pose.slice = finite(value?.slice, .5, 0, 1);
   }
   return { route, link, last, read, save, cameraFor, restorePose };

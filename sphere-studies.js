@@ -47,7 +47,7 @@ window.SphereStudies = (() => {
 
   const pose={};
   function reset(model){
-    Object.assign(pose,{yaw:model.id==='pepper'?-.53:-.62,pitch:model.id==='pepper'?.355:.055,spread:0,slice:.5,perspective:false,marks:false});
+    Object.assign(pose,{yaw:model.id==='pepper'?-.53:-.62,pitch:model.id==='pepper'?.355:.055,spread:0,slice:.5,perspective:false,marks:false,probe:''});
   }
   // Shared depth buffer. Shade vertices before interpolation so a change of
   // triangle at a pixel cannot switch the material of an entire patch.
@@ -57,7 +57,7 @@ window.SphereStudies = (() => {
   const pen=buffer.getContext('2d'),pixels=pen.createImageData(N,N);
   const depth=new Float64Array(N*N);
   const points=new Float64Array(240*170*6);
-  let ca,sa,cb,sb,scale,monochrome=false,focal=0;
+  let ca,sa,cb,sb,scale,monochrome=false,focal=0,sectionCut=null;
   function triangle(a,b,c){
     const p=points,ax=p[a],ay=p[a+1],ux=p[b]-ax,uy=p[b+1]-ay,vx=p[c]-ax,vy=p[c+1]-ay;
     const det=ux*vy-uy*vx;
@@ -80,14 +80,17 @@ window.SphereStudies = (() => {
   // Use the same grid throughout a morph, including at the longitudinal seam.
   function surface(cols,rows,at,color,gloss=0){
     const p=points,stride=cols*6;
+    const raw=sectionCut?.reserve(cols*(rows+1));
     for(let j=0,i=0;j<=rows;j++)for(let k=0;k<cols;k++,i+=6){
       const [x,y,z,tint=1]=at(k*2*PI/cols,j/rows);
+      if(raw){raw[i/2]=x;raw[i/2+1]=y;raw[i/2+2]=z;}
       const d=ca*z-sa*x;
       p[i]=side+(ca*x+sa*z)*scale;
       p[i+1]=side-(cb*y-sb*d)*scale;
       p[i+2]=(sb*y+cb*d)*scale;
       p[i+3]=tint;
     }
+    if(sectionCut)sectionCut.collect(cols,rows);
     for(let j=0,i=0;j<=rows;j++)for(let k=0;k<cols;k++,i+=6){
       // Borrow the adjacent tangent at a collapsed pole.
       const ring=i+(j===0?stride:j===rows?-stride:0);
@@ -389,6 +392,7 @@ window.SphereStudies = (() => {
 
   function raster(id,time,layers,spread){
     pixels.data.fill(0);depth.fill(-Infinity);
+    if(sectionCut)sectionCut.segments.length=0;
     if(time>=7)sculpt(id,time);
     for(const p of solids[id]){
       if(layers['part'+p.group]===false || (time>=7 && isBody(id,p)))continue;
@@ -403,12 +407,12 @@ window.SphereStudies = (() => {
   let hold;
   function resample(id,yaw,pitch,time,plaster){
     const data=pixels.data;
-    if(!hold || hold.id!==id || hold.yaw!==yaw || hold.pitch!==pitch || hold.plaster!==plaster){
+    if(!hold || hold.id!==id || hold.yaw!==yaw || hold.pitch!==pitch || hold.plaster!==plaster || hold.focal!==focal){
       raster(id,6.81,{},0);
       const cutPixels=data.slice();
       raster(id,7,{},0);
-      hold={id,yaw,pitch,plaster,cutPixels,joined:data.slice()};
-    }
+      hold={id,yaw,pitch,plaster,focal,cutPixels,joined:data.slice()};
+    }else if(sectionCut)raster(id,7,{},0);
     const w=smooth((time-6.81)/.19);
     const {cutPixels:a,joined:b}=hold;
     for(let i=0;i<data.length;i+=4){
@@ -478,19 +482,25 @@ window.SphereStudies = (() => {
   function view(ctx,model,time,layers,yaw,pitch,spread,x,y,size,plaster=false,showGuides=false){
     ca=cos(yaw);sa=sin(yaw);cb=cos(pitch);sb=sin(pitch);
     if(model.carve)return carvedView(ctx,time,layers,yaw,x,y,size,plaster,showGuides);
-    scale=193/(1+.56*spread);
+    const face=showGuides && model.id==='face';
+    const perspective=face && pose.perspective;
+    const cut=face && pose.probe ? FaceSection.create(pose.probe) : null;
+    scale=(perspective?180:193)/(1+.56*spread);
+    focal=perspective?FaceSection.distance*scale:0;
+    sectionCut=cut;
     monochrome=!!plaster;
     try{
       if(time>6.81 && time<7)resample(model.id,yaw,pitch,time,monochrome);
       else raster(model.id,time,layers,spread);
-    }finally{monochrome=false;}
+    }finally{monochrome=false;focal=0;sectionCut=null;}
     pen.putImageData(pixels,0,0);
     ctx.drawImage(buffer,x-size/2,y-size/2,size,size);
+    if(cut)return FaceSection.draw(ctx,cut,pose,{depth,side,scale,x,y,size});
   }
   const sheet=document.createElement('canvas');
   sheet.width=1120;sheet.height=700;
   const ctx=sheet.getContext('2d');
-  let previous='';
+  let previous='',lastCaption='';
   function draw(output,model,time,layers){
     const step=max(0,Math.ceil(time)-1),current=model.steps[step];
     const hidden=model.layers.some(l=>layers[l.id]===false);
@@ -500,7 +510,7 @@ window.SphereStudies = (() => {
     const stamp=hidden?min(6,time):mix(time,min(6,time),smooth(pose.spread*2));
     const spread=time>6&&!hidden?max(0,pose.spread*2-1):pose.spread;
     const plaster=!!pose.plaster;
-    const key=[model.id,model.carve,pose.slice,pose.perspective,pose.marks,time,pose.yaw,pose.pitch,pose.spread,plaster,...model.layers.map(l=>layers[l.id]!==false)].join(',');
+    const key=[model.id,model.carve,pose.slice,pose.perspective,pose.marks,pose.probe,time,pose.yaw,pose.pitch,pose.spread,plaster,...model.layers.map(l=>layers[l.id]!==false)].join(',');
     if(key!==previous){
       SketchEngine.renderFrame(ctx,[],0,{},{});
       ctx.save();
@@ -509,16 +519,19 @@ window.SphereStudies = (() => {
       ctx.font='600 21px "PingFang SC", sans-serif';
       const phase=model.carve?(pose.perspective?'减法 · 透视':'减法 · 正投影'):inspection?'查看基本体':step<6?'组合':step===6?'切削':step===7?'融合':'塑形';
       ctx.fillText(inspection?phase:phase+'   /   '+current.title,560,63);
-      view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,model.carve?350:340,620,plaster,true);
+      const overlay=view(ctx,model,stamp,layers,pose.yaw,pose.pitch,spread,560,model.carve?350:340,620,plaster,true);
       ctx.font='500 19px "PingFang SC", sans-serif';
       ctx.fillStyle='#42504d';
       const level=model.carve && layers.section!==false && abs(pose.pitch-PepperCarving.levelPitch(pose))<.0001;
       const caption=level?'平视截面 · 等高点投影在同一直线上':current.short;
-      ctx.fillText(inspection?'合拢并打开全部图层，回到当前塑形进度':caption,560,649);
+      const guidance=inspection?'合拢并打开全部图层，回到当前塑形进度':caption;
+      lastCaption=typeof overlay==='string'?overlay:guidance;
+      ctx.fillText(lastCaption,560,649);
       ctx.restore();
       previous=key;
     }
     output.drawImage(sheet,0,0);
+    return lastCaption;
   }
   function thumb(ctx,model,i){
     const size=ctx.canvas.width;

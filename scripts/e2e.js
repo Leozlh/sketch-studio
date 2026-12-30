@@ -357,6 +357,38 @@ async function checkPractice(page,baseUrl) {
   assert.equal(await frame(),initial,'practice changed current lesson');
 }
 
+async function checkFacePlanes(page,baseUrl) {
+  const read=()=>page.textContent('#head-readout');
+  await page.goto(baseUrl+'/#lesson=face&step=12&probe=eyes&projection=perspective&pitch=.37');
+  await waitIdle(page);
+  assert.equal(await page.getAttribute('[data-probe="eyes"]','aria-pressed'),'true');
+  assert.match(await read(),/眼部.*透视.*纸上高差/);
+  await page.click('#head-level');
+  assert.match(await read(),/同一行/);
+  await page.click('[data-probe="mouth"]');
+  assert.match(await read(),/口部.*同一行/);
+  await page.click('#btn-share');
+  const url=await page.inputValue('#share-link');
+  assert(url.includes('probe=mouth') && url.includes('projection=perspective'));
+  await page.keyboard.press('Escape');
+  await page.click('#head-level');
+  assert.equal(await page.evaluate(()=>SphereStudies.pose.pitch),.37);
+  await page.goto(url);
+  await waitIdle(page);
+  assert.match(await read(),/口部.*透视.*同一行/);
+  await page.setViewportSize({width:390,height:844});
+  await page.click('[data-probe="nose"]');
+  await page.click('[data-head-project="parallel"]');
+  assert(await page.isVisible('#head-readout'));
+  assert.match(await read(),/鼻底.*正投影.*同一行/);
+  assert.equal(await page.evaluate(()=>SphereStudies.pose.pitch),0);
+  await checkNoOverflow(page,'3D face section');
+  await page.click('#reset-view');
+  assert(await page.isDisabled('#head-level'));
+  assert(!await page.isVisible('#head-readout'));
+  await page.setViewportSize({width:1440,height:900});
+}
+
 async function checkPlacement(page,baseUrl) {
   const paper=page.locator('#place-paper'), dialog=page.locator('#placement');
   const active=()=>page.inputValue('#place-topic');
@@ -573,6 +605,7 @@ async function checkTouch(browser, url) {
     await checkCarving(page, baseUrl);
     await checkPractice(page,baseUrl);
     await checkEyeHeight(page,baseUrl);
+    await checkFacePlanes(page,baseUrl);
     await checkPlacement(page,baseUrl);
 
     // Test deep link reload stability + PNG/SVG exports
@@ -622,12 +655,17 @@ async function checkTouch(browser, url) {
       await page.selectOption('#place-topic','joint');
       assert(await page.isVisible('#place-inset'));
       await page.keyboard.press('Escape');
+      await page.goto(pathToFileURL(standalone).href + '#lesson=face&step=12&probe=nose&projection=perspective&pitch=.32');
+      await waitIdle(page);
+      assert.match(await page.textContent('#head-readout'),/鼻底.*透视.*纸上高差/);
+      await page.click('#head-level');
+      assert.match(await page.textContent('#head-readout'),/同一行/);
     }
 
     assert.deepEqual(errors, [], 'Unexpected console/page errors: ' + errors.join('; '));
     assert.deepEqual(warnings, [], 'Unexpected console warnings: ' + warnings.join('; '));
     assert.deepEqual(failed, [], 'Failed network requests: ' + failed.join('; '));
-    console.log('E2E checks passed: 6 lessons, subtractive pepper, placement exercises, plaster mode, grid overlay, wheel zoom, exports, mobile & standalone HTML');
+    console.log('E2E checks passed: 6 lessons, pepper carving, head sections, constructions, placement exercises, plaster mode, grid overlay, wheel zoom, exports, mobile & standalone HTML');
   } finally {
     await browser.close();
     server.close();

@@ -425,6 +425,14 @@ kbd { padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5d1; box-shado
 #model-view p { font-size: 13px; margin-bottom: 0; }
 .model-switch { margin: 12px 0; }
 #pepper-method, #pepper-view { margin: 0; }
+#head-tools { display: grid; gap: 5px; }
+#head-tools .model-switch { margin: 0; }
+#head-tools button { min-height: 34px; }
+#head-tools .model-switch + .model-switch { background: transparent; border: 1px solid var(--line); padding: 0; }
+#head-tools .model-switch + .model-switch [aria-pressed="true"] { background: var(--wash); color: var(--accent); box-shadow: none; }
+#head-level { border-left: 1px solid var(--line); }
+#head-readout { display: none; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+@media (max-width: 980px) { #head-readout { display: block; } }
 #pepper-view { padding: 0; background: transparent; border: 1px solid var(--line); }
 #plane-marks, #level-slice { border-left: 1px solid var(--line); }
 #pepper-view button { padding: 6px 0; min-height: 36px; white-space: nowrap; }

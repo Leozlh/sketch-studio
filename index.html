@@ -188,6 +188,20 @@
             <button type="button" id="plane-marks" aria-pressed="false" title="对照截面上的四个等高点">共面四点</button>
             <button type="button" id="level-slice" title="将视点移到当前截面高度">平视截面</button>
           </div>
+          <div id="head-tools" hidden>
+            <div class="model-switch" role="group" aria-label="头像水平截面">
+              <button data-probe="">无截面</button>
+              <button data-probe="eyes">眼部</button>
+              <button data-probe="nose">鼻底</button>
+              <button data-probe="mouth">口部</button>
+            </div>
+            <div class="model-switch" role="group" aria-label="头像投影方式">
+              <button data-head-project="parallel">正投影</button>
+              <button data-head-project="perspective">透视</button>
+              <button id="head-level" title="让视线与所选截面等高">平视截面</button>
+            </div>
+            <p id="head-readout" hidden></p>
+          </div>
           <p class="lesson-lead" id="lesson-desc"></p>
           <div class="presets" role="group" aria-label="课程节奏" hidden>
             <button data-pace="quick">快速演示<small></small></button>
@@ -446,6 +460,7 @@
   <script src="classroom.js"></script>
   <script src="sighting.js"></script>
   <script src="pepper-carving.js"></script>
+  <script src="face-section.js"></script>
   <script src="sphere-studies.js"></script>
   <script src="playback.js"></script>
   <script src="study-renderer.js"></script>
